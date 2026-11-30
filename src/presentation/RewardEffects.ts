@@ -1,16 +1,22 @@
 import { required } from './elements.js';
 import type { GamifyView } from './GamifyView.js';
 import type { EffectEntry, FeedbackContext, Point } from './types.js';
+import { CoinEffect, coinDestination, goldCounter, COIN_SELECTORS } from './CoinEffect.js';
 
 /**
  * Reward and completion feedback: line effects, toasts, sparkles and the
- * coin flight. Caret coordination goes through the host's delegating methods
- * so previews can override them.
+ * settlement reward. The coin burst itself (timings, geometry, DOM, counter
+ * flash) lives in CoinEffect; this class only decides *when* it runs, where it
+ * starts and what it says. Caret coordination goes through the host's
+ * delegating methods so previews can override them.
  */
 export class RewardEffects {
   effects = new Set<EffectEntry>();
+  readonly coin: CoinEffect;
   toastTimer?: number;
-  constructor(private readonly host: GamifyView) {}
+  constructor(private readonly host: GamifyView) {
+    this.coin = new CoinEffect(host);
+  }
   visibleTodo({ blockId, element }: FeedbackContext = {}) {
     const candidates = element?.isConnected
       ? [element]
@@ -93,20 +99,10 @@ export class RewardEffects {
     const message =
       (host.testMode ? '模拟' : '') +
       (known ? `获得 ${gold.toFixed(2)} 金币` : '已获得 Habitica 奖励');
-    const field = required(host.root, '.particles');
-    const cardRect = host.card.getBoundingClientRect();
-    const source = this.visibleTodo(context)?.getBoundingClientRect();
+    const amount =
+      (host.testMode ? '模拟 ' : '') + (known ? `+${gold.toFixed(2)} 金币` : '获得奖励');
     const caret = context.caret ? host.caretPoint(context) : null;
-    const origin =
-      caret ||
-      (source && !context.caret
-        ? {
-            x: Math.min(innerWidth - 90, source.left + Math.min(190, source.width / 2)),
-            y: Math.max(35, source.top + Math.min(28, source.height / 2)),
-          }
-        : host.card.hidden
-          ? { x: innerWidth - 150, y: innerHeight - 140 }
-          : { x: cardRect.left + cardRect.width / 2, y: cardRect.top + 145 });
+    const origin = caret || this.rewardOrigin(context);
     // Editing and TODO rewards share the same settlement feedback. The caret
     // also keeps its brief gold sweep; approaching a reward never calls here.
     if (caret) {
@@ -114,44 +110,27 @@ export class RewardEffects {
       host.caretFeedback(caret, true, 0, !!context.maintenance);
     }
     this.feedback(message, true, undefined, false);
-    required(host.root, '.toast').classList.add('coin-toast');
-    const goldNode = !host.card.hidden && !host.isSettings ? required(host.root, '.gold') : null;
-    const dock = document.querySelector('[data-type="gamify-for-siyuancompanion"]');
-    const destination = (goldNode || dock)?.getBoundingClientRect();
-    const end = destination?.width
-      ? { x: destination.left + destination.width / 2, y: destination.top + destination.height / 2 }
-      : { x: innerWidth - 25, y: innerHeight - 60 };
-    const loot = document.createElement('div');
-    loot.className = 'loot-number';
-    loot.textContent =
-      (host.testMode ? '模拟 ' : '') + (known ? `+${gold.toFixed(2)} 金币` : '获得奖励');
-    loot.style.cssText = `left:${Math.max(85, Math.min(innerWidth - 100, origin.x))}px;top:${origin.y - 22}px`;
-    field.append(loot);
-    host.later(() => loot.remove(), 1800);
+    // The gold toast skin belongs to the coin effect, so it is applied after
+    // the base toast render: feedback() resets the toast class list.
+    required(host.root, '.toast').classList.add(COIN_SELECTORS.toast.slice(1));
+    const counter = goldCounter(host.root, host.card, host.isSettings);
+    // The loot label always appears; coins and the counter flash respect motion.
+    this.coin.loot(amount, origin);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.sparkles(origin, 24, true);
-    const available = Math.max(0, 96 - field.childElementCount);
-    for (let i = 0; i < Math.min(16, available); i++) {
-      const coin = document.createElement('i');
-      coin.className = 'coin-flight';
-      coin.innerHTML = '<span>✧</span>';
-      const angle = i * 2.39996,
-        radius = 32 + (i % 5) * 12;
-      coin.style.cssText = `left:${origin.x}px;top:${origin.y}px;--burst-x:${Math.cos(angle) * radius}px;--burst-y:${Math.sin(angle) * radius - 45}px;--land-x:${end.x - origin.x}px;--land-y:${end.y - origin.y}px;--coin-delay:${i * 28}ms;--turn:${i * 70}deg`;
-      field.append(coin);
-      host.later(() => coin.remove(), 1900 + i * 28);
-    }
-    if (goldNode)
-      host.later(() => {
-        const animation = goldNode.animate(
-          [
-            { color: '#fff2bb', textShadow: '0 0 14px #ffd166', transform: 'scale(1.2)' },
-            { color: 'inherit', textShadow: 'none', transform: 'scale(1)' },
-          ],
-          { duration: 550 },
-        );
-        animation.finished.catch(() => {});
-      }, 1000);
+    this.coin.burst({ origin, end: coinDestination(counter), counter });
+  }
+  /** Where the reward is fired from when the caret is not involved. */
+  private rewardOrigin(context: FeedbackContext): Point {
+    const source = this.visibleTodo(context)?.getBoundingClientRect();
+    if (source && !context.caret)
+      return {
+        x: Math.min(innerWidth - 90, source.left + Math.min(190, source.width / 2)),
+        y: Math.max(35, source.top + Math.min(28, source.height / 2)),
+      };
+    if (this.host.card.hidden) return { x: innerWidth - 150, y: innerHeight - 140 };
+    const cardRect = this.host.card.getBoundingClientRect();
+    return { x: cardRect.left + cardRect.width / 2, y: cardRect.top + 145 };
   }
   sparkles(point: Point, count = 9, gold = false) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;

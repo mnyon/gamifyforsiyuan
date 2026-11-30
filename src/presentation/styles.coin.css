@@ -1,0 +1,130 @@
+/* Coin reward effect: rising loot number, flying coins, gold toast skin.
+   The host (src/presentation/CoinEffect.ts) owns the contract:
+   - `.particles` receives `--coin-flight-duration` and `--coin-loot-duration`
+     from COIN_TIMING; do not hard-code those durations here again;
+   - the coin remains in the DOM for animation + stagger + cleanup margin;
+   - coin-collect percentages 12% / 35%..48% / 88% match the lane contract.
+   Tuning: geometry and counts live in CoinEffect.ts COIN; colours live here. */
+
+.particles .loot-number {
+  position: absolute;
+  white-space: nowrap;
+  color: #ffe7a0;
+  font-size: 25px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+  text-shadow:
+    0 2px 0 #8b581b,
+    0 0 16px #e6ad3f88;
+  transform: translateX(-50%);
+  animation: loot-rise var(--coin-loot-duration, 1750ms) ease-out both;
+}
+
+.particles .coin-flight {
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  margin: -8px 0 0 -8px;
+  animation: coin-collect var(--coin-flight-duration, 1250ms) cubic-bezier(0.25, 0.65, 0.4, 1)
+    var(--coin-delay) both;
+  text-shadow: none;
+  will-change: transform, opacity;
+}
+
+/* The coin face. Same delay as the flight so the spin starts with the coin. */
+.coin-flight span {
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  font: 700 12px/1 sans-serif;
+  color: #a06a14;
+  background: radial-gradient(circle at 32% 25%, #fff7c5, #ffe28b 32%, #edac36 73%);
+  border: 1px solid #ffeaaa;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 2px #bd7f293d,
+    1px 2px 0 #a36f24,
+    0 0 13px #ffcf6655;
+  animation: coin-spin 450ms linear infinite;
+  animation-delay: var(--coin-delay);
+}
+
+/* Gold toast skin. Applied after the base `.celebrate` toast is rendered. */
+.coin-toast.celebrate {
+  border-color: #ffd16666;
+  background: linear-gradient(110deg, #3c301df5, #282220fa);
+  color: #ffe7a0;
+  box-shadow:
+    0 8px 35px #0004,
+    0 0 24px #f7c65b18;
+}
+
+.coin-toast svg {
+  color: #ffd166;
+}
+
+.coin-toast span {
+  font-weight: 650;
+  letter-spacing: 0.4px;
+}
+
+@keyframes loot-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.6);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -13px) scale(1.12);
+  }
+  30%,
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -52px) scale(0.96);
+  }
+}
+
+@keyframes coin-collect {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+  }
+  35%,
+  48% {
+    opacity: 1;
+    transform: translate(var(--burst-x), var(--burst-y)) scale(1.15);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--land-x), var(--land-y)) scale(0.35);
+  }
+}
+
+@keyframes coin-spin {
+  0% {
+    transform: rotateY(0) rotate(-15deg);
+  }
+  100% {
+    transform: rotateY(360deg) rotate(15deg);
+  }
+}
+
+/* Motion is globally disabled under this preference (see styles.css). The
+   loot number still appears, just without the rise, at a smaller size. */
+@media (prefers-reduced-motion: reduce) {
+  .particles .loot-number {
+    font-size: 19px;
+  }
+}
