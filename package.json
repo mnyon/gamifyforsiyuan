@@ -14,6 +14,9 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tools/**/*.ts\" \"tests/**/*.ts\"",
     "typecheck:tools": "tsc -p tsconfig.tools.json --noEmit",
     "typecheck:tests": "tsc -p tsconfig.tests.json --noEmit",
+    "build:note-world": "node --import tsx tools/build-note-world.ts",
+    "preview:note-world": "npm run build:note-world && node --import tsx dev/note-world/server.ts",
+    "verify:note-world": "node --import tsx tools/verify-note-world.ts",
     "verify:adventure": "node --import tsx tools/verify-adventure.ts",
     "verify:activity": "node --import tsx tools/verify-activity.ts"
   },
