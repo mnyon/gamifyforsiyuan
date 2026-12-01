@@ -15,10 +15,23 @@ const browser = await chromium.launch({
   headless: true,
 });
 try {
-  for (const name of ['caret-playground', 'page-terrain']) {
+  for (const name of ['caret-playground', 'page-terrain', 'reward-treatments', 'reward-shaders']) {
     const page = await browser.newPage();
     const errors: string[] = [];
-    let requests = 0;
+    const blocked = new Set<string>();
+    // Count real draw calls: a shader that never renders would still pass every
+    // DOM assertion, so the frame loop has to be observed from the inside.
+    await page.addInitScript(() => {
+      const scope = window as unknown as { __draws: number };
+      scope.__draws = 0;
+      const proto = window.WebGL2RenderingContext?.prototype;
+      if (!proto) return;
+      const drawArrays = proto.drawArrays;
+      proto.drawArrays = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+        scope.__draws++;
+        return Reflect.apply(drawArrays, this, args);
+      } as typeof proto.drawArrays;
+    });
     page.on('pageerror', (error) => errors.push(error.message));
     const html = await readFile(
       new URL('../dist/previews/' + name + '.html', import.meta.url),
@@ -27,7 +40,8 @@ try {
     await page.route('**/*', (route) => {
       if (route.request().isNavigationRequest())
         return route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' });
-      requests++;
+      if (route.request().url().endsWith('/favicon.ico')) return route.abort();
+      blocked.add(new URL(route.request().url()).host);
       return route.abort();
     });
     await page.goto('http://localhost:9876/' + name);
@@ -42,6 +56,102 @@ try {
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
       await page.locator('#demo').click();
       await page.locator('#demo').click();
+    } else if (name === 'reward-treatments') {
+      assert.equal(await page.locator('#treatments button').count(), 6);
+      let previous = 0;
+      for (const id of ['sigil', 'orbit', 'stamp', 'fountain', 'log', 'halo']) {
+        await page.locator(`[data-treatment="${id}"]`).click();
+        const status = (await page.locator('#status').textContent()) || '';
+        const balance = Number(/余额 ([\d.]+)/.exec(status)?.[1]);
+        assert.ok(balance > previous, id + ' must settle a reward');
+        // The pill in the card must show the same number the effect announced.
+        assert.equal(
+          await page.evaluate(
+            () =>
+              document.querySelector('#gamify-for-siyuan-view')!.shadowRoot!.querySelector('.gold')!
+                .textContent,
+          ),
+          balance.toFixed(2),
+          id + ' must write the same balance into the counter',
+        );
+        previous = balance;
+        await page.waitForTimeout(60);
+      }
+      await page.locator('#amount').fill('5');
+      await page.locator('#amount').dispatchEvent('input');
+      assert.equal(await page.locator('#amount-out').textContent(), '+5.00');
+      await page.locator('#burst').click();
+      await page.locator('.protyle-wysiwyg').click();
+      await page.keyboard.type('光标在这里');
+      assert.match((await page.locator('#status').textContent()) || '', /光标停在哪里/);
+
+      // Reduced motion must keep the numbers and drop every displacement.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.locator('[data-treatment="fountain"]').click();
+      assert.match((await page.locator('#status').textContent()) || '', /已退化为静态/);
+      assert.equal(
+        await page.evaluate(
+          () =>
+            document
+              .querySelector('#gamify-for-siyuan-view')!
+              .shadowRoot!.querySelectorAll('.fx-mote, .fx-arc, .fx-glyph, .fx-ring').length,
+        ),
+        0,
+        'reduced motion must not spawn moving parts',
+      );
+      assert.equal(
+        await page.evaluate(
+          () =>
+            document
+              .querySelector('#gamify-for-siyuan-view')!
+              .shadowRoot!.querySelectorAll('.fx-still').length,
+        ),
+        1,
+        'reduced motion must leave one static caption',
+      );
+      await page.locator('#reduce').click();
+      assert.match((await page.locator('#status').textContent()) || '', /临时开启动效/);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.locator('#reduce').click();
+      assert.match((await page.locator('#status').textContent()) || '', /减少动态效果/);
+    } else if (name === 'reward-shaders') {
+      const draws = () => page.evaluate(() => (window as unknown as { __draws: number }).__draws);
+      const capability = await page.locator('#capability').getAttribute('data-state');
+      if (capability === 'missing') {
+        // Headless machines without WebGL2 must at least show the fallback.
+        assert.ok(await page.locator('.fx-fallback').first().isVisible());
+      } else {
+        assert.equal(capability, 'ready', 'every pass must compile');
+        for (const pass of ['wisp', 'lumen', 'bloom', 'pool']) {
+          const before = await draws();
+          await page.locator(`[data-pass="${pass}"]`).click();
+          await page.waitForTimeout(320);
+          assert.ok((await draws()) > before, pass + ' must render frames');
+          const status = (await page.locator('#status').textContent()) || '';
+          assert.match(status, /余额 /, pass + ' must settle a reward');
+        }
+        // Switching to the live coin effect keeps working and stops the loop.
+        await page.locator('[data-treatment="coin"]').click();
+        await page.waitForTimeout(260);
+        const settled = await draws();
+        await page.waitForTimeout(220);
+        assert.equal(await draws(), settled, 'the coin mode must not keep drawing');
+        // Reduced motion: exactly one snapshot per settle, never a loop.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const snapshot = await draws();
+        await page.locator('[data-treatment="shader"]').click();
+        await page.waitForTimeout(300);
+        assert.equal(await draws(), snapshot + 1, 'reduced motion draws one frame');
+        assert.match((await page.locator('#status').textContent()) || '', /已退化为单帧/);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      assert.equal(await page.locator('#passes button').count(), 4);
+      assert.equal(await page.locator('#treatments button').count(), 2);
+      await page.locator('#amount').fill('5');
+      await page.locator('#amount').dispatchEvent('input');
+      assert.equal(await page.locator('#amount-out').textContent(), '+5.00');
+      await page.locator('#reduce').click();
+      assert.match((await page.locator('#status').textContent()) || '', /减少动态效果/);
     } else {
       assert.equal(await page.locator('#page-select option').count(), 95);
       await page.locator('#add').click();
@@ -56,7 +166,17 @@ try {
     }
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     assert.deepEqual(errors, [], name);
-    assert.equal(requests, 0, name + ' must work offline');
+    // Effects must render offline; only Habitica's avatar art may touch the network.
+    const art = ['cdn.habitica.com', 'habitica-assets.s3.amazonaws.com'];
+    const allowed =
+      name === 'reward-treatments' || name === 'reward-shaders'
+        ? [...blocked].filter((host) => art.includes(host))
+        : [];
+    assert.deepEqual(
+      [...blocked].filter((host) => !host.startsWith('localhost')),
+      allowed,
+      name + ' must run offline',
+    );
     await page.close();
     console.log(name + ': offline interactions passed');
   }

@@ -9,6 +9,8 @@ for (const [directory, source, name] of [
   ['dev/equip-studio', 'equipStudio.ts', 'equip-studio'],
   ['dev/reward-tint', 'rewardTint.ts', 'reward-tint'],
   ['dev/scene-feedback', 'sceneFeedback.ts', 'scene-feedback'],
+  ['dev/reward-treatments', 'treatments.ts', 'reward-treatments'],
+  ['dev/reward-shaders', 'rewardShaders.ts', 'reward-shaders'],
 ]) {
   const result = await build({
     entryPoints: [`${directory}/${source}`],

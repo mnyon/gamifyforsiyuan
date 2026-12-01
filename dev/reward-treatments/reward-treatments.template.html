@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>奖励形态 · 六种候选</title>
+<style>
+:root{color-scheme:dark;--bg:#171b1c;--panel:#202626;--paper:#1c2222;--text:#e2e9e5;--muted:#8a9a92;--line:#ffffff12;--mint:#b5f0d8;--gold:#ffd166;--soft:#ffffff05}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}button,input{font:inherit}button{cursor:pointer;color:var(--text);border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:9px 15px}button:hover{border-color:var(--mint)}button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+main{max-width:1120px;margin:auto;padding:38px 40px 28px}.top{display:flex;justify-content:space-between;align-items:center}.brand{font-size:12px;letter-spacing:3px;color:var(--muted)}.brand b{color:var(--gold);font-size:21px;margin-right:10px}.quiet{font-size:12px;color:var(--muted)}
+h1{font-size:clamp(27px,3.6vw,40px);font-weight:450;letter-spacing:1px;line-height:1.4;margin:42px 0 10px}.intro{color:var(--muted);margin:0 0 30px;max-width:760px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}.left{display:grid;gap:18px}
+.stage-panel{position:relative;background:radial-gradient(120% 90% at 50% 0%,#242c29,#191e1e);border:1px solid var(--line);border-radius:16px;padding:26px 20px 10px;display:grid;place-items:start center;height:646px;overflow:hidden}
+.paper{background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden}.paper-top{padding:13px 24px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:1px;color:var(--muted)}.dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--gold);margin-right:8px}.protyle-wysiwyg{padding:20px 24px;font-size:15px;line-height:2;min-height:380px;outline:none;caret-color:var(--mint);white-space:pre-wrap;overflow-wrap:anywhere}
+.controls{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 20px;position:sticky;top:20px}.section-label{font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:10px}
+#treatments{display:grid;gap:8px}#treatments button{display:grid;gap:3px;text-align:left;padding:11px 13px;border-radius:11px;transition:border-color .18s,background .18s}
+#treatments .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}#treatments b{font-size:13px;font-weight:500;letter-spacing:.4px}#treatments .row i{font-style:normal;font-size:9px;color:var(--muted);white-space:nowrap}
+#treatments small{font-size:10.5px;color:var(--muted);line-height:1.6}#treatments em{font-style:normal;font-size:9.5px;color:#6f8078;letter-spacing:.3px}
+#treatments button.on{border-color:#ffd16688;background:#ffd16610}#treatments button.on b{color:var(--gold)}
+.amount{display:flex;align-items:center;gap:10px;margin:16px 0 10px}.amount label{font-size:10px;letter-spacing:2px;color:var(--muted)}.amount input{flex:1;accent-color:var(--gold)}.amount output{font-weight:650;color:var(--gold);font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.actions button{font-size:12px;padding:11px 12px}.actions button:first-child{grid-column:span 2;border-color:#ffd16655;color:#ffe7a0}.actions button small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+.status{font-size:11px;color:var(--gold);min-height:40px;margin:12px 0 0;line-height:1.7}.hint{font-size:10px;color:var(--muted);margin:0;line-height:1.7}
+footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:26px;font-size:11px;color:var(--muted)}details{margin-top:18px;font-size:11px;color:var(--muted)}summary{cursor:pointer}details p{max-width:800px}details b{color:var(--text);font-weight:500}
+@media(max-width:900px){main{padding:26px 18px}.layout{grid-template-columns:1fr}.controls{position:static}}
+</style>
+</head>
+<body><main data-type="gamify-for-siyuancompanion">
+<div class="top"><div class="brand"><b>✦</b> GAMIFY / REWARD TREATMENTS</div><div class="quiet">形态研究 · 独立预览 · 不修改插件</div></div>
+<h1>同一笔奖励，六种呈现。</h1>
+<p class="intro">现行插件只有一种奖励反馈：金币从光标飞出，落进右下角的金数。但真正的满足感往往来自"信息"，不只是"金光"。下面六种形态共用同一份结算数据——金额、余额、聚焦时长、连携段数、升级进度——只是换一种说法。点击左侧或右侧任意位置，效果就从那里出发。</p>
+<div class="layout">
+  <div class="left">
+    <section class="stage-panel" aria-label="角色卡片预览区"><div id="stage"></div></section>
+    <section class="paper" aria-label="书写区">
+      <div class="paper-top"><i class="dot"></i>在这里点一个光标位置，奖励就从那里出发</div>
+      <div class="protyle-wysiwyg" contenteditable="true" role="textbox" aria-label="试着在这里输入文字" aria-multiline="true" spellcheck="false"><div data-node-id="20261130000001-ddddddd">每一次落笔都应该有个回声。
+点这里，再按右侧的"再来一次"，看看回声从哪里升起。</div></div>
+    </section>
+  </div>
+  <aside class="controls" aria-label="预览控制">
+    <div class="section-label">形态</div>
+    <div id="treatments"></div>
+    <div class="amount"><label for="amount">金额</label><input id="amount" type="range" min="0.25" max="5" step="0.25" value="1.25"><output id="amount-out">+1.25</output></div>
+    <div class="actions">
+      <button id="settle">再来一次<small>沿当前形态重放</small></button>
+      <button id="burst">连发 ×5</button>
+      <button id="reduce">减少动态</button>
+    </div>
+    <p class="status" id="status" role="status"></p>
+    <p class="hint" id="caption"></p>
+  </aside>
+</div>
+<footer><span>全部效果为 DOM + CSS 关键帧，无 canvas、无依赖；离线可用。</span><span>不连接 Habitica · 不保存输入</span></footer>
+<details><summary>为什么是这六种</summary>
+<p><b>星辉纹章</b>取"祈愿"的语法：旋转光纹 + 向外漂散的碎屑，一次性的、不可重复的获得感；<b>环流收束</b>取卡牌合成与护甲充能的语法：能量沿着弧线被"吸"进计数器，强调归属与累积；<b>落印</b>取吉欧与祝福铭刻的语法：用下落的几何与衬线体给一个安静但沉重的确认；<b>光泉</b>取拾取喷雾的语法：光点沿抛物线落进计价器，恰好对应"金币≈专注秒数"的换算；<b>战报</b>完全放弃光效，把一次结算摊开成可读的清单，适合高频低额；<b>呼吸</b>取旅人与光遇的语法：光环漫过整张卡，最省 DOM、最不打扰。</p>
+<p>每种形态都读取同一个 <b>RewardInsight</b>（金额、余额、聚焦时长、连携、升级进度），所以在正式实现里换形态不牵动数据层；差异只在"如何表达"。注意：几何半径、延迟、时长都是常量，若采纳其中一种，应把数字集中到契约模块（与现有 CoinEffect 的做法一致），并保证 <b>prefers-reduced-motion</b> 时退化为纯数字。</p>
+</details>
+</main>
+<script>/* PREVIEW_RUNTIME */</script></body></html>

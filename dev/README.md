@@ -8,6 +8,8 @@
 - `equip-studio/` 包含装备穿戴交互的离线原型：虚构账户 + 模拟网关，演练穿戴/卸下、Avatar 即时重绘与"结果不确定→暂停→人工核对"安全语义，不请求真实 Habitica API。
 - `reward-tint/` 包含光标余晖配色候选：旧文档（维护类）奖励紫色余晖、新进展金色余晖、编写与删除共用绿色，供核定后决定是否进入插件。
 - `scene-feedback/` 包含场景反馈候选：奖励时角色欢呼、基座/轨道随进度发亮、持续写作后稀有流星/月晕彩蛋，供核定后决定是否进入插件。
+- `reward-treatments/` 包含金币之外的奖励呈现候选：星辉纹章、环流收束、落印、光泉、战报、呼吸六种形态，均共用"金额 → 余额/折算专注/连携"的洞察契约，含 reduced-motion 退化路径，供核定后决定是否进入插件。
+- `reward-shaders/` 包含原生 WebGL2 片元着色器候选：琥珀余烬、光丝收束、眩光绽放、光池回响四个 pass。零依赖（三个顶点、一个透明画布、四段 GLSL，合计约 7.7 KB），复用同一份洞察契约；WebGL2 缺失时退化为一行静态文字，reduced-motion 下只画单帧。
 - `plugin-simulation/` 包含测试插件、模拟控件和浏览器验证的共享入口。测试插件通过 `npm run build:test` 构建。
 
-在项目根目录执行 `npm run preview:build`，生成 `dist/previews/caret-playground.html`、`dist/previews/page-terrain.html`、`dist/previews/avatar-idle.html`、`dist/previews/equip-studio.html`、`dist/previews/reward-tint.html` 与 `dist/previews/scene-feedback.html`；生成后可直接用浏览器离线打开（角色素材需联网）。执行 `npm run verify:previews` 检查交互。
+在项目根目录执行 `npm run preview:build`，生成 `dist/previews/caret-playground.html`、`dist/previews/page-terrain.html`、`dist/previews/avatar-idle.html`、`dist/previews/equip-studio.html`、`dist/previews/reward-tint.html`、`dist/previews/scene-feedback.html`、`dist/previews/reward-treatments.html` 与 `dist/previews/reward-shaders.html`；生成后可直接用浏览器离线打开（角色素材需联网）。执行 `npm run verify:previews` 检查交互（着色器页在 headless Edge 下会真实计数 `drawArrays`，以防 DOM 断言自欺）。
