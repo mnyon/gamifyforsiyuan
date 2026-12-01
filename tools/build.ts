@@ -13,7 +13,10 @@ const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 const { build } = await import('esbuild');
 await build({
   entryPoints: [
-    path.join(root, testBuild ? 'dev/plugin-simulation/TestPlugin.ts' : 'src/plugin/main.ts'),
+    path.join(
+      root,
+      testBuild ? 'tests/fixtures/plugin-simulation/TestPlugin.ts' : 'src/plugin/main.ts',
+    ),
   ],
   outfile: path.join(out, 'index.js'),
   bundle: true,
@@ -26,7 +29,7 @@ await build({
   define: { TEST_BUILD: String(testBuild) },
 });
 await build({
-  entryPoints: [path.join(root, 'dev/plugin-simulation/preview.ts')],
+  entryPoints: [path.join(root, 'tests/fixtures/plugin-simulation/preview.ts')],
   outfile: path.join(root, 'dist/dev/preview.js'),
   bundle: true,
   platform: 'browser',

@@ -29,7 +29,6 @@ src/
     platform.ts       # 平台知识唯一登记处：前端检测、能力探测、WebView 怪癖
     siyuan.d.ts       # 仅声明实际使用的宿主接口
     styles.ts         # 样式资源入口（再导出 presentation/css.ts 的装配结果）
-dev/                  # 按 Feature 组织的模拟插件、Note World、历史预览与模板
 tools/                # 构建、开发服务、浏览器验证、示意图生成
 tests/                # 单元、集成、架构测试与虚构数据
 dist/                 # 生成的安装包、离线预览与调试文件（不提交）
@@ -71,19 +70,15 @@ ProgressWriter 在调用时复制状态，按顺序保存。保存失败或其�
 npm run check              # strict 运行时 + 工具 + 测试、全部测试与格式检查
 npm run build              # dist/package.zip
 npm run build:test         # dist/package-test.zip
-npm run preview:build      # 重建光标和历史地形的独立 HTML
 npm run verify:activity    # 桌面/手机输入、IME、光标、金币与清理
 npm run verify:adventure   # 桌面/手机技能、背包、商店、宝箱
-npm run verify:previews    # 两个独立 HTML 的离线交互
 ```
 
 check 分别使用 tsconfig.json、tsconfig.tools.json、tsconfig.tests.json，全部继承 strict。测试中的损坏 JSON 通过 unknown 或显式 invalidFixture 输入，不用 any、ts-ignore 或 ts-nocheck 隐藏错误；局部宿主替身只实现该场景实际使用的接口。
 
-构建通过 esbuild 的显式模块图打包，仅 siyuan 由宿主提供，CSS 作为文本资源。正式入口为 src/plugin/main.ts；模拟入口为 dev/plugin-simulation/TestPlugin.ts，继承宿主装配并提供 TestGamifyView 和模拟动作。构建保持思源要求的 CommonJS 类导出。
+构建通过 esbuild 的显式模块图打包，仅 siyuan 由宿主提供，CSS 作为文本资源。正式入口为 src/plugin/main.ts。模拟入口为 tests/fixtures/plugin-simulation/TestPlugin.ts，继承宿主装配并提供 TestGamifyView 和模拟动作。构建保持思源要求的 CommonJS 类导出。
 
 浏览器验证依赖 Chrome 和 Playwright，可用 GAMIFY_RENDER_NODE_MODULES 指向已有依赖目录；playwright-core 提供浏览器自动化接口与类型。验证使用虚构账户，不请求真实 Habitica 账户接口。
-
-光标实验的 HTML 模板和 TypeScript 位于 dev/caret-playground/，早期 Canvas 地图位于 dev/note-world/legacy/canvas/。执行 preview:build 后可直接打开 dist/previews/ 中的离线预览。当前 Note World 地图和素材画廊的入口位于 dev/note-world/presentation/。不要手改生成文件。
 
 ## 验证范围
 

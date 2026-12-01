@@ -1,5 +1,5 @@
 import { invalidFixture } from './support.js';
-import type TestPlugin from '../dev/plugin-simulation/TestPlugin.js';
+import type TestPlugin from './fixtures/plugin-simulation/TestPlugin.js';
 import { HabiticaError } from '../src/adapters/habitica/HabiticaError.js';
 import type { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.js';
 import type { GamifyView } from '../src/presentation/GamifyView.js';
@@ -38,7 +38,7 @@ test('build removes stale release output while preserving development sources', 
       fs.readFileSync('docs/Document.md', 'utf8'),
     );
   }
-  assert.ok(fs.existsSync('dev/plugin-simulation/TestPlugin.ts'));
+  assert.ok(fs.existsSync('tests/fixtures/plugin-simulation/TestPlugin.ts'));
 });
 function plugin(testBuild = true, extra: Record<string, unknown> = {}) {
   const memory = new Map<string, string>();

@@ -10,15 +10,12 @@
     "test": "node --import tsx --test \"tests/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run typecheck:tools && npm run typecheck:tests && npm test && npm run format:check",
-    "format": "prettier --write \"src/**/*.ts\" \"dev/**/*.ts\" \"tools/**/*.ts\" \"tests/**/*.ts\"",
-    "format:check": "prettier --check \"src/**/*.ts\" \"dev/**/*.ts\" \"tools/**/*.ts\" \"tests/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.ts\" \"tools/**/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tools/**/*.ts\" \"tests/**/*.ts\"",
     "typecheck:tools": "tsc -p tsconfig.tools.json --noEmit",
     "typecheck:tests": "tsc -p tsconfig.tests.json --noEmit",
-    "preview:build": "node --import tsx tools/build-previews.ts",
-    "preview:note-world": "node --import tsx dev/note-world/server.ts",
     "verify:adventure": "node --import tsx tools/verify-adventure.ts",
-    "verify:activity": "node --import tsx tools/verify-activity.ts",
-    "verify:previews": "node --import tsx tools/verify-previews.ts"
+    "verify:activity": "node --import tsx tools/verify-activity.ts"
   },
   "license": "MIT",
   "devDependencies": {

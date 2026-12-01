@@ -7,7 +7,6 @@
 | `src/`               | 正式插件源码；按功能划分 Domain、Application、Adapters、Presentation |
 | `tests/`             | 自动化测试、测试替身与虚构数据                                       |
 | `tools/`             | 构建、只读本地服务、浏览器检查及宣传图生成                           |
-| `dev/`               | 按 Feature 组织的开发模块、模拟插件、历史实验和 HTML 模板；不进入正式插件依赖图 |
 | `third_party/`       | 固定版本的第三方源码及许可证；不参与自有 TypeScript 迁移             |
 | `docs/`              | 架构与开发流程说明                                                   |
 | `assets/`、`images/` | 插件使用的美术资源和说明截图                                         |
@@ -25,12 +24,11 @@
 npm run check
 npm run build
 npm run build:test
-npm run preview:build
 ```
 
-正式安装包为 `dist/package.zip`，测试包为 `dist/package-test.zip`。构建会先清理对应生成目录，避免旧文件混入。离线实验页面在 `dist/previews/`。
+正式安装包为 `dist/package.zip`，测试包为 `dist/package-test.zip`。构建会先清理对应生成目录，避免旧文件混入。
 
-安装 Chrome 后可执行 `npm run verify:adventure`、`npm run verify:activity` 和 `npm run verify:previews`。这些检查使用虚构数据；运行前先生成上面的安装包和预览。
+安装 Chrome 后可执行 `npm run verify:adventure` 和 `npm run verify:activity`。这些检查使用虚构数据，运行前先执行 `npm run build`。
 
 ## 发布
 

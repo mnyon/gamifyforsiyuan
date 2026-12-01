@@ -80,7 +80,7 @@ try {
         const lib = new Function('require', 'module', code + ';return GamifyPreview;')(
           () => ({ Plugin: class {} }),
           { exports: {} },
-        ) as typeof import('../dev/plugin-simulation/preview.js');
+        ) as typeof import('../tests/fixtures/plugin-simulation/preview.js');
         const state = lib.newProgress();
         state.total = 14;
         let actions = 0;

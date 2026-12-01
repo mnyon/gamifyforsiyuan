@@ -35,7 +35,7 @@ try {
         const lib = new Function('require', 'module', code + '\nreturn GamifyPreview;')(
           () => ({ Plugin: class {} }),
           { exports: {} },
-        ) as typeof import('../dev/plugin-simulation/preview.js');
+        ) as typeof import('../tests/fixtures/plugin-simulation/preview.js');
         document.body.innerHTML = `<div class="protyle-wysiwyg" ${mobile ? '' : 'contenteditable="true"'}><div data-type="NodeListItem" data-node-id="20261101000001-bbbbbbb"><div class="protyle-action--task" contenteditable="false">□</div><div class="p" id="block" data-node-id="20261101000000-aaaaaaa" ${mobile ? 'contenteditable="true"' : ''}>旧的文字</div></div></div>`;
         window.state = lib.newProgress();
         window.activity = new lib.ActivityProgress(state);

@@ -1,6 +1,6 @@
-import GamifyForSiYuan from '../../src/plugin/main.js';
+import GamifyForSiYuan from '../../../src/plugin/main.js';
 import { TestGamifyView } from './TestGamifyView.js';
-import type { ViewOptions } from '../../src/presentation/types.js';
+import type { ViewOptions } from '../../../src/presentation/types.js';
 export default class TestPlugin extends GamifyForSiYuan {
   override createView(options: ViewOptions) {
     return new TestGamifyView({ ...options, onTestAction: (action) => this.testAction(action) });

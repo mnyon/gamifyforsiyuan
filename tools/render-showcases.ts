@@ -52,7 +52,7 @@ try {
         const lib = new Function('require', 'module', bundle + '\nreturn GamifyPreview;')(
           () => ({ Plugin: class {} }),
           { exports: {} },
-        ) as typeof import('../dev/plugin-simulation/preview.js');
+        ) as typeof import('../tests/fixtures/plugin-simulation/preview.js');
         const state = lib.newProgress();
         state.target = 12;
         state.total = 8;

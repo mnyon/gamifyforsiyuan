@@ -1,6 +1,6 @@
-import { GamifyView } from '../../src/presentation/GamifyView.js';
-import { required, errorMessage } from '../../src/presentation/elements.js';
-import type { ViewOptions, ViewSnapshot } from '../../src/presentation/types.js';
+import { GamifyView } from '../../../src/presentation/GamifyView.js';
+import { required, errorMessage } from '../../../src/presentation/elements.js';
+import type { ViewOptions, ViewSnapshot } from '../../../src/presentation/types.js';
 /** Simulation controls are reachable only from the test/preview entry graph. */
 export class TestGamifyView extends GamifyView {
   constructor(options: ViewOptions) {
