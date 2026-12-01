@@ -1,4 +1,5 @@
 import { required } from './elements.js';
+import { resolveCoinSkin } from './coin-skins/skins.js';
 import type { Point } from './types.js';
 
 /**
@@ -48,8 +49,6 @@ const COIN = {
   burstLift: 45,
   /** Stagger between consecutive coins in ms; also their spin phase offset. */
   staggerMs: 28,
-  /** Glyph rendered inside each coin. */
-  glyph: '✧',
 } as const;
 
 /** The particle field the coin burst renders into. */
@@ -132,7 +131,8 @@ export function goldCounter(
   settings: boolean,
 ): HTMLElement | null {
   if (card.hidden || settings) return null;
-  return required(root, COUNTER_SELECTOR);
+  const counter = required(root, COUNTER_SELECTOR);
+  return counter.closest('[hidden]') ? null : counter;
 }
 
 /**
@@ -149,10 +149,12 @@ export function coinDestination(counter: HTMLElement | null): Point {
 
 /** Coin burst driver. One instance per view, bound to the particle field. */
 export class CoinEffect {
-  private readonly field: HTMLElement;
   private readonly doc: Document;
-  constructor(private readonly host: CoinHost) {
-    this.field = required(host.root, FIELD_SELECTOR);
+  constructor(
+    private readonly host: Pick<CoinHost, 'root' | 'later'>,
+    private readonly field: HTMLElement = required(host.root, FIELD_SELECTOR),
+    private readonly contained = false,
+  ) {
     this.doc = this.field.ownerDocument;
     // One clock source: CSS reads these instead of hard-coding the durations.
     this.field.style.setProperty('--coin-flight-duration', `${COIN_FLIGHT_MS}ms`);
@@ -160,42 +162,49 @@ export class CoinEffect {
   }
 
   /** The `+n 金币` label. Returned so callers can assert it and its position. */
-  loot(amount: string, origin: Point): HTMLElement {
+  loot(amount: string, origin: Point, skin = resolveCoinSkin()): HTMLElement {
     const loot = this.doc.createElement('div');
     loot.className = 'loot-number';
     loot.textContent = amount;
-    const left = Math.max(LOOT_CLAMP.left, Math.min(innerWidth - LOOT_CLAMP.right, origin.x));
+    const left = this.contained
+      ? origin.x
+      : Math.max(LOOT_CLAMP.left, Math.min(innerWidth - LOOT_CLAMP.right, origin.x));
     loot.style.cssText = `left:${left}px;top:${origin.y - LOOT_RISE_OFFSET}px`;
+    skin.decorate(loot);
     this.field.append(loot);
     this.host.later(() => loot.remove(), LOOT_CLEANUP_MS);
     return loot;
   }
 
   /** Coins, their flight and the counter flash. Call only when motion is allowed. */
-  burst({ origin, end, counter }: CoinBurst): void {
+  burst({ origin, end, counter }: CoinBurst, skin = resolveCoinSkin()): void {
     const lanes = coinLanes();
     const available = Math.max(0, PARTICLE_LIMIT - this.field.childElementCount);
     for (const lane of lanes.slice(0, Math.min(COIN.maxCoins, available))) {
       const coin = this.doc.createElement('i');
       coin.className = 'coin-flight';
-      coin.innerHTML = `<span>${COIN.glyph}</span>`;
+      coin.append(skin.createFace(this.doc, lane.index));
       coin.style.cssText =
         `left:${origin.x}px;top:${origin.y}px` +
         `;--burst-x:${lane.burstX}px;--burst-y:${lane.burstY}px` +
         `;--land-x:${end.x - origin.x}px;--land-y:${end.y - origin.y}px` +
         `;--coin-delay:${lane.delayMs}ms`;
+      skin.decorate(coin, lane.index);
       this.field.append(coin);
       this.host.later(() => coin.remove(), coinLifetimeMs(lane));
     }
-    if (counter) this.flashCounter(counter);
+    if (counter) this.flashCounter(counter, skin);
   }
 
   /** Gold tint on the counter, fire-and-forget; a cancelled animation is fine. */
-  private flashCounter(counter: HTMLElement): void {
+  private flashCounter(
+    counter: HTMLElement,
+    { flash, accent }: ReturnType<typeof resolveCoinSkin>,
+  ): void {
     this.host.later(() => {
       const animation = counter.animate(
         [
-          { color: '#fff2bb', textShadow: '0 0 14px #ffd166', transform: 'scale(1.2)' },
+          { color: flash, textShadow: `0 0 14px ${accent}`, transform: 'scale(1.2)' },
           { color: 'inherit', textShadow: 'none', transform: 'scale(1)' },
         ],
         { duration: COUNTER_FLASH_MS },

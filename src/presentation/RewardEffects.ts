@@ -2,6 +2,7 @@ import { required } from './elements.js';
 import type { GamifyView } from './GamifyView.js';
 import type { EffectEntry, FeedbackContext, Point } from './types.js';
 import { CoinEffect, coinDestination, goldCounter, COIN_SELECTORS } from './CoinEffect.js';
+import { resolveCoinSkin } from './coin-skins/skins.js';
 
 /**
  * Reward and completion feedback: line effects, toasts, sparkles and the
@@ -13,6 +14,7 @@ import { CoinEffect, coinDestination, goldCounter, COIN_SELECTORS } from './Coin
 export class RewardEffects {
   effects = new Set<EffectEntry>();
   readonly coin: CoinEffect;
+  coinSkin = resolveCoinSkin();
   toastTimer?: number;
   constructor(private readonly host: GamifyView) {
     this.coin = new CoinEffect(host);
@@ -112,13 +114,15 @@ export class RewardEffects {
     this.feedback(message, true, undefined, false);
     // The gold toast skin belongs to the coin effect, so it is applied after
     // the base toast render: feedback() resets the toast class list.
-    required(host.root, '.toast').classList.add(COIN_SELECTORS.toast.slice(1));
+    const toast = required(host.root, '.toast');
+    toast.classList.add(COIN_SELECTORS.toast.slice(1));
+    this.coinSkin.decorate(toast);
     const counter = goldCounter(host.root, host.card, host.isSettings);
     // The loot label always appears; coins and the counter flash respect motion.
-    this.coin.loot(amount, origin);
+    this.coin.loot(amount, origin, this.coinSkin);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.sparkles(origin, 24, true);
-    this.coin.burst({ origin, end: coinDestination(counter), counter });
+    this.coin.burst({ origin, end: coinDestination(counter), counter }, this.coinSkin);
   }
   /** Where the reward is fired from when the caret is not involved. */
   private rewardOrigin(context: FeedbackContext): Point {
@@ -135,12 +139,13 @@ export class RewardEffects {
   sparkles(point: Point, count = 9, gold = false) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const field = required(this.host.root, '.particles');
+    const colors = gold ? this.coinSkin.sparkles : ['#a8e8c9', '#d5c1ff', '#e4fff1'];
     for (let i = 0; i < count; i++) {
       if (field.childElementCount > 72) break;
       const particle = document.createElement('i');
       particle.className = 'spark';
       particle.textContent = i % 3 ? '✦' : '·';
-      particle.style.cssText = `left:${point.x}px;top:${point.y}px;--dx:${Math.cos(i * 2.4) * (gold ? 100 : 56)}px;--dy:${Math.sin(i * 2.4) * (gold ? 85 : 42) - 24}px;--delay:${i * 8}ms;color:${gold ? ['#ffe7a0', '#ffd166', '#fff9d4'][i % 3] : ['#a8e8c9', '#d5c1ff', '#e4fff1'][i % 3]}`;
+      particle.style.cssText = `left:${point.x}px;top:${point.y}px;--dx:${Math.cos(i * 2.4) * (gold ? 100 : 56)}px;--dy:${Math.sin(i * 2.4) * (gold ? 85 : 42) - 24}px;--delay:${i * 8}ms;color:${colors[i % colors.length]}`;
       field.append(particle);
       this.host.later(() => particle.remove(), 1200);
     }
