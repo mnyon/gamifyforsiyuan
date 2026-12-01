@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>金币换皮 · 同一套动画，两副皮</title>
+<style>
+:root{color-scheme:dark;--bg:#131a1c;--panel:#1c2426;--text:#e3ebe7;--muted:#84978f;--line:#ffffff12;--gold:#ffd166;--ice:#9fe9ff;--soft:#ffffff05}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#1b2528,#121819 60%);color:var(--text);font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}button,input{font:inherit}button{cursor:pointer;color:var(--text);border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:9px 14px}button:hover{border-color:var(--ice)}button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+main{max-width:1140px;margin:auto;padding:38px 40px 30px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px}.brand{font-size:12px;letter-spacing:3px;color:var(--muted)}.brand b{color:var(--gold);font-size:21px;margin-right:10px}.quiet{font-size:12px;color:var(--muted)}
+h1{font-size:clamp(26px,3.4vw,38px);font-weight:450;letter-spacing:1px;line-height:1.45;margin:40px 0 12px}.intro{color:var(--muted);margin:0 0 26px;max-width:830px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:22px;align-items:start}
+.stages{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 16px 20px;display:grid;gap:12px}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;letter-spacing:1px}.panel-head b{font-weight:550}.panel-head .tag{font-size:10px;color:var(--muted)}
+.panel.gem .panel-head b{color:var(--ice)}.panel.coin .panel-head b{color:var(--gold)}
+.stage-box{position:relative;height:196px;border-radius:12px;border:1px dashed #ffffff1f;background:radial-gradient(70% 70% at 50% 60%,#ffffff08,#0000);display:grid;place-items:center;cursor:crosshair;overflow:hidden}
+.stage-box:hover{border-color:#ffffff33}.stage-box .hint{font-size:11px;color:var(--muted);pointer-events:none;text-align:center;line-height:1.8}
+.stage-box .hint em{font-style:normal;color:var(--text);opacity:.8}
+.controls{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 20px;position:sticky;top:20px}
+.section-label{font-size:10px;letter-spacing:2px;color:var(--muted);margin:0 0 10px}
+.amount{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin:4px 0 16px}.amount label{font-size:10px;letter-spacing:2px;color:var(--muted)}.amount input{accent-color:var(--gold)}.amount output{font-weight:650;color:var(--gold);font-variant-numeric:tabular-nums;min-width:54px;text-align:right}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.actions button{font-size:12px;padding:10px 11px}.actions .wide{grid-column:span 2}
+#fire-gold{border-color:#ffd16655;color:#ffe7a0}#fire-gem{border-color:#9fe9ff55;color:#e8fbff}
+.status{font-size:11px;color:var(--ice);min-height:46px;margin:14px 0 0;line-height:1.7}.hint-line{font-size:10px;color:var(--muted);margin:10px 0 0;line-height:1.8}
+table{width:100%;border-collapse:collapse;font-size:11px;margin:8px 0 0}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:500}td:first-child{white-space:nowrap;color:var(--text)}td.mono{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:var(--muted)}
+footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:26px;font-size:11px;color:var(--muted)}
+details{margin-top:20px;font-size:11px;color:var(--muted)}summary{cursor:pointer}details p{max-width:840px}details b{color:var(--text);font-weight:500}
+code{font:11px/1.5 ui-monospace,Consolas,monospace;background:#ffffff0a;padding:1px 5px;border-radius:4px}
+@media(max-width:900px){main{padding:26px 18px}.layout{grid-template-columns:1fr}.controls{position:static}.stages{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main data-type="gamify-for-siyuancompanion">
+<div class="top"><div class="brand"><b>✦</b> GAMIFY / COIN SKIN</div><div class="quiet">同一套 CoinEffect · 只换皮 · 不修改插件</div></div>
+<h1>同一套动画，换一副皮。</h1>
+<p class="intro">左右两个面板用的都是插件里真实的 <code>CoinEffect</code>：弹道、黄金角、16 枚、逐枚 28ms 错开、落点、计时清理、reduced-motion 出口，全部是原代码。区别只有一处——飞行物的"面"。左边照原样，右边把金币换成钻石：剪影、辉光、数字颜色、toast 皮肤、计数器闪光色。想看差异，点两边按钮、或者直接点中间那块虚线区域（从点击处发射）。</p>
+<div class="layout">
+  <div class="stages">
+    <section class="panel coin" aria-label="金币对照">
+      <div class="panel-head"><b>金币 · 原样</b><span class="tag">control</span></div>
+      <div class="stage-box" id="stage-gold"><span class="hint">点这里发射<br><em>走未经改动的原路径</em></span></div>
+      <div id="host-gold"></div>
+    </section>
+    <section class="panel gem" aria-label="钻石换皮">
+      <div class="panel-head"><b>钻石 · 换皮</b><span class="tag">skin</span></div>
+      <div class="stage-box" id="stage-gem"><span class="hint">点这里发射<br><em>同一套逻辑，另一种面</em></span></div>
+      <div id="host-gem"></div>
+    </section>
+  </div>
+  <aside class="controls" aria-label="预览控制">
+    <div class="section-label">发射</div>
+    <div class="amount"><label for="amount">金额</label><input id="amount" type="range" min="0.25" max="5" step="0.25" value="1.25"><output id="amount-out">+1.25</output></div>
+    <div class="actions">
+      <button id="fire-gold">金币来一次</button>
+      <button id="fire-gem">钻石来一次</button>
+      <button id="both" class="wide">同时来一次<small>两边从各自舞台中心发射，便于并排对比</small></button>
+      <button id="burst" class="wide">交替连发 ×6</button>
+    </div>
+    <p class="status" id="status" role="status">点任意舞台，或按上面按钮。</p>
+    <p class="hint-line">钻石面板的计数器闪光由本页 6 行代码重放，因为那组颜色写在 TypeScript 里（<code>CoinEffect.flashCounter</code>）；其余全部复用。</p>
+    <div class="section-label" style="margin-top:18px">差异清单</div>
+    <table>
+      <tr><th>项目</th><th>金币</th><th>钻石</th></tr>
+      <tr><td>弹道 / 数量</td><td class="mono">coinLanes()</td><td class="mono">同一函数</td></tr>
+      <tr><td>时机 / 清理</td><td class="mono">COIN_TIMING</td><td class="mono">同一常量</td></tr>
+      <tr><td>剪影</td><td>圆形</td><td class="mono">clip-path</td></tr>
+      <tr><td>面 / 辉光</td><td>金色渐变</td><td class="mono">冷色渐变 + 落地阴影</td></tr>
+      <tr><td>数字颜色</td><td>#ffe7a0</td><td class="mono">#eafcff</td></tr>
+      <tr><td>计数器闪光</td><td class="mono">CoinEffect</td><td class="mono">6 行 WAAPI</td></tr>
+    </table>
+  </aside>
+</div>
+<footer><span>零依赖：直接 import src/presentation/CoinEffect.ts 与 PLUGIN_CSS，没有复制一份动画。</span><span>不连接 Habitica · 不保存输入</span></footer>
+<details><summary>这份对照说明了什么，以及它没证明什么</summary>
+<p><b>换皮的成本在哪里。</b>金币的面写在 <code>styles.coin.css</code>：径向渐变、边框、<code>box-shadow</code>、字形 <code>✧</code>。换成钻石时，剪影用 <code>clip-path</code> 一刀切出来，代价是 <code>clip-path</code> 会连外发光一起裁掉，所以辉光必须从 <code>box-shadow</code> 挪到父元素的 <code>filter: drop-shadow()</code>——滤镜跟着裁剪后的轮廓走。这是换形状唯一的技巧点。</p>
+<p><b>TypeScript 里藏了一处颜色。</b>计数器闪光用 WAAPI 写关键帧，颜色是字面量（<code>#fff2bb</code> / <code>#ffd166</code>），CSS 覆盖不到。所以真要做皮肤层，颜色必须从皮肤表流进 <code>flashCounter</code>，否则就会出现"钻石在飞、计数器闪着金光"的半换皮。本页用 <code>iceFlash()</code> 复现了这 6 行，就是为了把这个缺口显式摆出来。</p>
+<p><b>旋转没有改。</b>钻石仍然跑 <code>coin-spin</code> 的 <code>rotateY(0→360deg)</code>。这在圆片上读作"硬币翻转"，在菱形上会在接近 90° 时收成一条线，于是循环里有一次"眨"。看起来像宝石闪光，也可以说像掉帧——要彻底解决，就需要给皮肤单独的关键帧，那已经是抽象层，不是换皮。</p>
+<p><b>它没证明的。</b>文案里的"钻石"只是示意单位，插件并不产生宝石奖励；账户余额也仍是金币。这里只回答一个问题：只换外观、不动逻辑，效果能到哪一步。</p>
+</details>
+</main>
+<script>/* PREVIEW_RUNTIME */</script></body></html>
