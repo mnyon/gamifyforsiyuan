@@ -841,18 +841,40 @@ export default class GamifyForSiYuan extends Plugin {
     if (this.disposed || client !== this.client) return;
     if (page === 'shop')
       try {
-        const [market, gear, seasonal] = await Promise.all([
-          client.shop('market'),
-          client.shop('market-gear'),
-          client.shop('seasonal'),
-        ]);
-        if (this.disposed || client !== this.client) return;
-        this.shops = { market, gear, seasonal };
-        this.render();
+        if (await this.fetchShops(client)) this.render();
       } catch (error) {
         keep(error);
       }
     if (failure) throw failure;
+  }
+  /**
+   * Reload the three shop snapshots for one client. Resolves false when the
+   * caller was superseded; it never mutates or renders on its own.
+   */
+  async fetchShops(client: HabiticaClient): Promise<boolean> {
+    const [market, gear, seasonal] = await Promise.all([
+      client.shop('market'),
+      client.shop('market-gear'),
+      client.shop('seasonal'),
+    ]);
+    if (this.disposed || client !== this.client) return false;
+    this.shops = { market, gear, seasonal };
+    return true;
+  }
+  /**
+   * A successful purchase always invalidates the shop cache, which empties the
+   * shelf until the next visit. Re-read it right away so the shop keeps showing
+   * goods (and the new prices/locks) instead of going blank.
+   */
+  async refreshShopSnapshot(client: HabiticaClient): Promise<void> {
+    try {
+      if (!(await this.fetchShops(client))) return;
+    } catch {
+      // The purchase already succeeded. The shelf keeps its retry affordance
+      // rather than turning a settled purchase into an error message.
+      return;
+    }
+    if (!this.disposed && client === this.client) this.render();
   }
   /** Prefetch the catalog after connecting so the skill list is ready when opened. */
   warmAdventure() {
@@ -904,12 +926,16 @@ export default class GamifyForSiYuan extends Plugin {
       throw new Error('正在同步奖励或处理请求，请稍后再试');
     if (this.adventureUncertain) throw new Error('上次操作结果尚未确认，请先在 Habitica 核对');
     const action = companionAction(kind, key);
-    const ports = this.companionPorts(this.client);
+    const client = this.client;
+    const ports = this.companionPorts(client);
     this.adventureBusy = true;
     this.render();
     try {
       const outcome = await executeAction(action, ports);
       if (ports.isCurrent()) this.message = outcome.message;
+      // Refill the emptied shelf before the busy flag clears, so the shop never
+      // repaints itself as an empty page on the way back.
+      if (kind === 'buy' && ports.isCurrent()) await this.refreshShopSnapshot(client);
       return outcome.result === undefined ? undefined : actionResult(outcome.result);
     } finally {
       this.adventureBusy = false;

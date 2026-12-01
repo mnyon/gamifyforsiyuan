@@ -3,17 +3,36 @@ import { armoireReward, purchaseBlockReason, shopItems } from '../application/pr
 import type { ShopItem } from '../domain/types.js';
 import type { AdventureView } from './AdventureView.js';
 
+/**
+ * Official Habitica currency art. Gold uses the coin sprite; gems use the
+ * official gem sprite, which Habitica also pairs with a ◆ fallback, so the
+ * shop never falls back to a bare glyph that could be read as gold.
+ */
+export const CURRENCY_ART = {
+  gold: { image: 'shop_gold', label: '金币', name: '金币', glyph: '◉' },
+  gems: { image: 'Pet_Currency_Gem2x', label: '宝石', name: '宝石', glyph: '◆' },
+} as const;
 /** The traveler's shop. Prices and locks come from the official snapshots. */
 export class ShopPanel {
   products: ShopItem[] = [];
   constructor(private readonly host: AdventureView) {}
   render() {
-    const host = this.host;
-    host.text('.shop-gold', `◉ ${Number(host.user?.stats?.gp || 0).toFixed(2)}`);
-    const list = required(host.root, '.products');
+    const host = this.host,
+      list = required(host.root, '.products');
+    host.text('.shop-gold .currency-value', Number(host.user?.stats?.gp || 0).toFixed(2));
     list.replaceChildren();
     if (!host.shops || !host.content) {
-      host.text('.shop-state', '进入商店后读取官方商品');
+      // An emptied shelf is the symptom a buyer sees after a settled purchase,
+      // so the empty state offers the reload instead of only stating a fact.
+      if (!host.user) {
+        host.text('.shop-state', '进入商店后读取官方商品');
+        return;
+      }
+      host.text('.shop-state', '商品尚未读取到。');
+      const retry = host.node('button', 'shop-retry', '重新读取商品');
+      retry.type = 'button';
+      retry.onclick = () => void host.navigate('shop');
+      required(host.root, '.shop-state').append(retry);
       return;
     }
     host.text('.shop-state', '商品与价格来自 Habitica · 宝石商品请在官方商店购买');
@@ -27,30 +46,41 @@ export class ShopPanel {
     for (const item of this.products) {
       const card = host.node('button', 'product');
       card.type = 'button';
+      card.dataset.currency = item.currency;
       const art = host.node('div', 'product-art');
       art.append(host.image(item.image));
       const info = host.node('div', 'product-info');
-      info.append(
-        host.node('b', '', item.name),
-        host.node(
-          'small',
-          '',
-          `${item.currency === 'gold' ? '◉' : '◆'} ${Number.isFinite(item.price) ? item.price : '—'}`,
-        ),
-        host.node('span', 'gap', purchaseBlockReason(item, host.user) || '可以购买'),
-      );
+      info.append(host.node('b', '', item.name), this.price(item));
+      info.append(host.node('span', 'gap', purchaseBlockReason(item, host.user) || '可以购买'));
       card.append(art, info);
       card.onclick = () => this.confirm(item);
       list.append(card);
     }
   }
+  // A gem price looks like a gold price at a glance; the official icon plus the
+  // currency word keeps the two from being misread in the dialog and the card.
+  private currency(item: ShopItem) {
+    return item.currency === 'gold' ? CURRENCY_ART.gold : CURRENCY_ART.gems;
+  }
+  private price(item: ShopItem) {
+    const host = this.host,
+      currency = this.currency(item),
+      price = host.node('small', 'price');
+    price.append(
+      host.currency(currency.image, currency.name, 'price-art', currency.glyph),
+      host.node('b', 'price-value', Number.isFinite(item.price) ? item.price : '—'),
+      host.node('span', 'price-unit', currency.label),
+    );
+    return price;
+  }
   confirm(item: ShopItem) {
-    const host = this.host;
+    const host = this.host,
+      currency = this.currency(item);
     const reason =
       purchaseBlockReason(item, host.user) || host.blocked || (host.busy ? '正在处理，请稍候' : '');
     host.dialog(
       item.name,
-      `${item.notes}\n价格 ${item.price} ${item.currency === 'gold' ? '金币' : '宝石'}${item.kind === 'potion' ? '，购买后立即使用' : ''}。${reason ? '\n' + reason : ''}`,
+      `${item.notes}\n价格 ${item.price} ${currency.label}${item.kind === 'potion' ? '，购买后立即使用' : ''}。${reason ? '\n' + reason : ''}`,
       reason || (item.kind === 'armoire' ? '购买并开启' : '确认购买'),
       async () => {
         const result = await host.onAction('buy', item.key);
@@ -61,12 +91,24 @@ export class ShopPanel {
       },
       !!reason,
     );
+    // A gem price must read as a gem price in the dialog too, not just
+    // "1 宝石" in running text next to a line of gold-priced goods.
+    const sheet = required(host.overlay, '.adventure-sheet'),
+      notes = required(sheet, 'p'),
+      price = host.node('span', 'dialog-price');
+    price.append(
+      host.node('span', 'dialog-price-label', '价格'),
+      host.currency(currency.image, currency.name, 'price-art', currency.glyph),
+      host.node('b', 'price-value', Number.isFinite(item.price) ? item.price : '—'),
+      host.node('span', 'price-unit', currency.label),
+    );
+    notes.after(price);
     if (item.currency !== 'gold') {
       const link = host.node('a', 'official-shop-link', '前往 Habitica 官方商店 ↗');
       link.href = 'https://habitica.com/shops/market';
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      required(host.overlay, '.adventure-sheet').append(link);
+      sheet.append(link);
     }
   }
 }

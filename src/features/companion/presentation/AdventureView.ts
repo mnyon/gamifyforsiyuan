@@ -91,6 +91,12 @@ export class AdventureView {
     this.bagButton = bag;
     bag.onclick = () => this.navigate('bag');
     const vitals = required(this.root, '.vitals');
+    // The shared gold readout carries the official coin art so the shop header
+    // and the card prices agree on what the symbol means. Only the leading ◈
+    // glyph is replaced; the amount and the 金币 label stay untouched.
+    const coins = required(this.root, '.coins .gold').parentElement as HTMLElement;
+    coins.firstChild?.remove();
+    coins.prepend(this.currency('shop_gold', '金币', 'coins-art', '◉'));
     for (const [kind, label] of [
       ['xp', '✦ 经验值'],
       ['mp', '◆ 法力值'],
@@ -102,7 +108,7 @@ export class AdventureView {
     }
     this.element = document.createElement('div');
     this.element.className = 'adventure';
-    this.element.innerHTML = `<section class="skill-section"><div class="section-label"><span>职业技能</span></div><div class="skills"></div><p class="skill-guidance">需指定任务或成员的技能，暂时不支持释放。</p></section><section class="adventure-shop" hidden><button class="back">← 返回角色</button><div class="shop-top"><div><span class="eyebrow">THE TRAVELER'S GOODS</span><h2>旅人商店</h2></div><span class="shop-gold"></span></div><div class="market-panorama"><img data-src="${this.base}market_banner_npc-crop.png" alt="商人 Alex"><span class="merchant-name">◆ Alex ◆</span></div><div class="equipment-shelf"><div class="products"></div></div><p class="shop-state" role="status"></p></section><section class="adventure-bag" hidden><button class="back">← 返回角色</button><div class="bag-heading bag-heading-merged"><div class="bag-title-art">${PACK_ART}</div><div class="bag-title-copy"><span class="label">YOUR ADVENTURE KIT</span><h2>冒险背包</h2></div><span class="bag-total"></span><span class="bag-heading-star" aria-hidden="true">✧</span></div><div class="bag-tabs" role="group" aria-label="背包分类"></div><div class="bag-grid"></div><div class="bag-detail" aria-live="polite"></div></section><p class="adventure-status" role="status"></p>`;
+    this.element.innerHTML = `<section class="skill-section"><div class="section-label"><span>职业技能</span></div><div class="skills"></div><p class="skill-guidance">需指定任务或成员的技能，暂时不支持释放。</p></section><section class="adventure-shop" hidden><button class="back">← 返回角色</button><div class="shop-top"><div><span class="eyebrow">THE TRAVELER'S GOODS</span><h2>旅人商店</h2></div><span class="shop-gold"><span class="currency-label">金币</span><span class="currency-value"></span></span></div><div class="market-panorama"><img data-src="${this.base}market_banner_npc-crop.png" alt="商人 Alex"><span class="merchant-name">◆ Alex ◆</span></div><div class="equipment-shelf"><div class="products"></div></div><p class="shop-state" role="status"></p></section><section class="adventure-bag" hidden><button class="back">← 返回角色</button><div class="bag-heading bag-heading-merged"><div class="bag-title-art">${PACK_ART}</div><div class="bag-title-copy"><span class="label">YOUR ADVENTURE KIT</span><h2>冒险背包</h2></div><span class="bag-total"></span><span class="bag-heading-star" aria-hidden="true">✧</span></div><div class="bag-tabs" role="group" aria-label="背包分类"></div><div class="bag-grid"></div><div class="bag-detail" aria-live="polite"></div></section><p class="adventure-status" role="status"></p>`;
     required(this.root, '.vitals').after(this.element);
     this.element
       .querySelectorAll<HTMLElement>('.back')
@@ -161,29 +167,57 @@ export class AdventureView {
     return el;
   }
   image(name: unknown, cls = '') {
+    return this.art(name, cls, true);
+  }
+  /**
+   * Inline currency art. Unlike item sprites these icons carry meaning on their
+   * own, so they load eagerly, keep their alt text for assistive tech and fall
+   * back to a visible glyph when the art cannot be fetched at all.
+   */
+  currency(name: string, alt: string, cls: string, glyph = '') {
+    const img = this.art(name, cls, false, alt);
+    img.onerror = () =>
+      this.retryArt(img, assetURL(name), () => {
+        if (glyph) img.replaceWith(this.glyph(glyph, img.className, alt));
+        else img.hidden = true;
+      });
+    return img;
+  }
+  /** Text stand-in for currency art, e.g. ◆ for gems in offline documents. */
+  glyph(text: string, cls: string, alt: string) {
+    const span = this.node('span', cls);
+    span.textContent = text;
+    span.setAttribute('role', 'img');
+    span.setAttribute('aria-label', alt);
+    return span;
+  }
+  private art(name: unknown, cls: string, lazy: boolean, alt = '') {
     const img = this.node('img', cls);
-    img.alt = '';
+    img.alt = alt;
     img.draggable = false;
-    img.loading = 'lazy';
-    img.decoding = 'async';
+    if (lazy) {
+      img.loading = 'lazy';
+      img.decoding = 'async';
+    }
     const src = assetURL(name);
     img.src = src;
-    // Remote art occasionally drops the first request on slow links; retry once
-    // with a distinct URL so the browser does not reuse the failed response.
-    img.onerror = () => {
-      if (img.dataset.retried) {
-        img.hidden = true;
-        return;
-      }
-      img.dataset.retried = '1';
-      img.hidden = true;
-      setTimeout(() => {
-        if (this.view.destroyed) return;
-        img.hidden = false;
-        img.src = `${src}${src.includes('?') ? '&' : '?'}retry=1`;
-      }, 1200);
-    };
+    img.onerror = () => this.retryArt(img, src, () => (img.hidden = true));
     return img;
+  }
+  // Remote art occasionally drops the first request on slow links; retry once
+  // with a distinct URL so the browser does not reuse the failed response.
+  private retryArt(img: HTMLImageElement, src: string, giveUp: () => void) {
+    if (img.dataset.retried) {
+      giveUp();
+      return;
+    }
+    img.dataset.retried = '1';
+    img.hidden = true;
+    setTimeout(() => {
+      if (this.view.destroyed || !img.isConnected) return;
+      img.hidden = false;
+      img.src = `${src}${src.includes('?') ? '&' : '?'}retry=1`;
+    }, 1200);
   }
   text(selector: string, value: string) {
     const n = required(this.root, selector);

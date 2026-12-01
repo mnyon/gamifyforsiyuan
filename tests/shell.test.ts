@@ -485,12 +485,17 @@ test('successful armoire purchase returns the server result, refreshes inventory
   p.loadAdventure = async () => {};
   let mutations = 0,
     reads = 0,
-    invalidations = 0;
+    invalidations = 0,
+    shopReads = 0;
   const result = { armoire: { type: 'experience', value: 31 } };
   p.client = clientStub({
     user: async () => {
       reads++;
       return { stats: { gp: 200, hp: 32 }, flags: { armoireEnabled: true }, items: {} };
+    },
+    shop: async (kind: string) => {
+      shopReads++;
+      return { kind, items: [{ key: 'sword', currency: 'gold', value: 20 }] };
     },
     buy: async (key: string) => {
       assert.equal(key, 'armoire');
@@ -505,6 +510,37 @@ test('successful armoire purchase returns the server result, refreshes inventory
   assert.equal(mutations, 1);
   assert.equal(reads, 2);
   assert.equal(invalidations, 2);
+  assert.equal(p.adventureUncertain, '');
+  assert.equal(p.adventureBusy, false);
+  // The shop cache is emptied by every purchase; the shelf is refilled at once
+  // so the shop never shows a blank panel until the player leaves and returns.
+  // The snapshots are asserted field by field: they cross the VM realm boundary,
+  // so their prototypes never match a deepStrictEqual from this realm.
+  assert.equal(shopReads, 3);
+  assert.equal(p.shops?.market?.kind, 'market');
+  assert.equal(p.shops?.gear?.kind, 'market-gear');
+  assert.equal(p.shops?.seasonal?.kind, 'seasonal');
+});
+test('a shop refresh failure after a settled purchase reports nothing and keeps the purchase result', async () => {
+  const p = plugin(false);
+  p.active = true;
+  p.storeKey = 'purchase-refresh-failure';
+  p.credentials = { userId: 'account' };
+  p.engine.state.rewards = [];
+  p.content = { gear: { flat: {} }, armoire: { value: 100, text: '宝箱' } };
+  p.shops = { market: {}, gear: {}, seasonal: {} };
+  p.loadAdventure = async () => {};
+  const result = { armoire: { type: 'experience', value: 31 } };
+  p.client = clientStub({
+    user: async () => ({ stats: { gp: 200, hp: 32 }, flags: { armoireEnabled: true }, items: {} }),
+    shop: async () => {
+      throw new Error('offline');
+    },
+    buy: async () => result,
+    invalidateUser: () => {},
+    invalidateShops: () => {},
+  });
+  assert.equal(await p.adventureAction('buy', 'armoire'), result);
   assert.equal(p.adventureUncertain, '');
   assert.equal(p.adventureBusy, false);
   assert.equal(p.shops, null);
