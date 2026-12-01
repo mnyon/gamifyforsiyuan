@@ -21,6 +21,7 @@ try {
     'reward-treatments',
     'reward-shaders',
     'coin-skin',
+    'ice-cube',
   ]) {
     const page = await browser.newPage();
     const errors: string[] = [];
@@ -222,6 +223,99 @@ try {
       await page.locator('#amount').fill('5');
       await page.locator('#amount').dispatchEvent('input');
       assert.equal(await page.locator('#amount-out').textContent(), '+5.00');
+    } else if (name === 'ice-cube') {
+      type Cube = {
+        s: string;
+        blur: string;
+        faces: number;
+        spin: string;
+        variant: string;
+      };
+      const readCube = (selector: string): Promise<Cube> =>
+        page.evaluate(`(() => {
+          const cube = document.querySelector(${JSON.stringify(selector)});
+          const style = getComputedStyle(cube.querySelector('i'));
+          return {
+            s: getComputedStyle(cube).getPropertyValue('--s').trim(),
+            blur: style.backdropFilter || style.webkitBackdropFilter || '',
+            faces: cube.querySelectorAll('i').length,
+            spin: getComputedStyle(cube).animationName,
+            variant: cube.className,
+          };
+        })()`);
+      // 4 sizes × 4 variants on the bench, 3 lanes × 8 in flight, 4 under the lens.
+      assert.equal(await page.locator('#specimens .ice-cube').count(), 16);
+      assert.equal(await page.locator('#lens .cell').count(), 4);
+      assert.equal(await page.locator('#lens .cell .ice-cube').count(), 4);
+      assert.deepEqual(
+        await page.evaluate(() =>
+          [...document.querySelectorAll('.flight')].map((lane) => lane.children.length),
+        ),
+        [8, 8, 8],
+        'every lane must fly the same reel',
+      );
+      assert.equal(await page.locator('#faces').textContent(), '264');
+      const bench = await readCube('#specimens .ice-cube');
+      assert.equal(bench.faces, 6, 'a cube is six faces');
+      assert.match(bench.blur, /blur\(/, 'frost is a backdrop blur');
+      assert.match(bench.spin, /ice-spin/, 'the cube turns on its own');
+      // Size reaches the bench, the lens and the lanes from one slider.
+      await page.locator('#size').fill('34');
+      await page.locator('#size').dispatchEvent('input');
+      assert.equal(await page.locator('#size-out').textContent(), '34px');
+      assert.equal((await readCube('#specimens .ice-cube')).s, '34px');
+      assert.equal((await readCube('#lens .cell .ice-cube')).s, '34px');
+      assert.equal((await readCube('#lane-dark .ice-cube')).s, '34px');
+      // Frost is the only real cost in this recipe, so the switch must bite.
+      await page.locator('#no-blur').check();
+      assert.match(
+        await page.evaluate(() =>
+          getComputedStyle(document.querySelector('#specimens .ice-cube')!).getPropertyValue(
+            '--blur',
+          ),
+        ),
+        /^0px$/,
+        'the frost switch must zero the blur even where the variant adds to it',
+      );
+      await page.locator('#no-blur').uncheck();
+      assert.notEqual(
+        await page.evaluate(() =>
+          getComputedStyle(document.querySelector('#specimens .ice-cube')!).getPropertyValue(
+            '--blur',
+          ),
+        ),
+        '0px',
+      );
+      await page.locator('#ground button[data-ground="light"]').click();
+      assert.ok(
+        await page.evaluate(() => document.querySelector('.lane')!.classList.contains('light')),
+      );
+      // A still pose is what the reduced motion path should look like.
+      await page.locator('#pose button[data-pose="still"]').click();
+      assert.equal((await readCube('#specimens .ice-cube')).spin, 'none');
+      await page.locator('#pose button[data-pose="spin"]').click();
+      assert.match((await readCube('#specimens .ice-cube')).spin, /ice-spin/);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.locator('#replay').click();
+      assert.match((await page.locator('#status').textContent()) || '', /减少动态效果/);
+      assert.equal(
+        await page.evaluate(
+          () => getComputedStyle(document.querySelector('.ice-fly')!).animationName,
+        ),
+        'none',
+        'reduced motion must stop the flight',
+      );
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.locator('#replay').click();
+      assert.match((await readCube('#lane-dark .ice-cube')).spin, /ice-spin/);
+      await page.locator('#stress').click();
+      await page.waitForTimeout(3200);
+      assert.match((await page.locator('#status').textContent()) || '', /96 个磨砂面/);
+      assert.equal(
+        await page.locator('#specimens .ice-cube').count(),
+        16,
+        'the bench must survive',
+      );
     } else {
       assert.equal(await page.locator('#page-select option').count(), 95);
       await page.locator('#add').click();

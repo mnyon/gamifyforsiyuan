@@ -12,6 +12,7 @@ for (const [directory, source, name] of [
   ['dev/reward-treatments', 'treatments.ts', 'reward-treatments'],
   ['dev/reward-shaders', 'rewardShaders.ts', 'reward-shaders'],
   ['dev/coin-skin', 'coinSkin.ts', 'coin-skin'],
+  ['dev/ice-cube', 'iceCube.ts', 'ice-cube'],
 ]) {
   const result = await build({
     entryPoints: [`${directory}/${source}`],

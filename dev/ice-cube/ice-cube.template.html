@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>冰晶立方体 · 材质探索</title>
+<style>
+:root{color-scheme:dark;--bg:#111618;--panel:#192022;--well:#141b1d;--text:#e3ebe7;--muted:#84978f;--line:#ffffff12;--ice:#9fe9ff;--iris:#c9b3ff;--soft:#ffffff05}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#1a2427,#111617 60%);color:var(--text);font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}button,input{font:inherit}button{cursor:pointer;color:var(--text);border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:9px 14px}button:hover{border-color:var(--ice)}button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+main{max-width:1160px;margin:auto;padding:38px 40px 30px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px}.brand{font-size:12px;letter-spacing:3px;color:var(--muted)}.brand b{color:var(--ice);font-size:21px;margin-right:10px}.quiet{font-size:12px;color:var(--muted)}
+h1{font-size:clamp(26px,3.4vw,38px);font-weight:450;letter-spacing:1px;line-height:1.45;margin:40px 0 12px}.intro{color:var(--muted);margin:0 0 26px;max-width:860px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 18px 20px}
+.section-label{font-size:10px;letter-spacing:2px;color:var(--muted);margin:0 0 12px}
+.specimens{display:grid;grid-template-columns:118px repeat(4,1fr);gap:10px;align-items:center}
+.specimens .row-label{font-size:10px;color:var(--muted);line-height:1.5}.specimens .row-label b{display:block;color:var(--text);font-size:11px;font-weight:550}
+.lens{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.lens .cell{height:150px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--well);overflow:hidden;gap:0}
+.lens .cell .zoomed{zoom:6;display:grid;place-items:center}
+.lens .cell .cap{font-size:10px;color:var(--muted);letter-spacing:1px}
+.well{height:86px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--well);overflow:hidden;transition:background .25s}
+.well.light{background:#dfe7e4}.well.checker{background:repeating-conic-gradient(#1b2426 0 25%,#242f31 0 50%) 50%/18px 18px}
+.col-head{font-size:10px;color:var(--muted);text-align:center;line-height:1.5}.col-head b{display:block;color:var(--text);font-size:11px;font-weight:550}
+.reel{margin-top:18px;display:grid;gap:8px}
+.lane{position:relative;height:56px;border:1px solid var(--line);border-radius:11px;background:var(--well);overflow:hidden}.lane.light{background:#e6ece9}.lane.card{background:linear-gradient(160deg,#222b2d,#1a2224)}
+.lane .tag{position:absolute;left:10px;top:6px;font-size:9px;letter-spacing:1px;color:var(--muted);z-index:2}.lane.light .tag{color:#5b6d67}
+.flight{position:absolute;top:0;left:0;width:100%;height:100%}
+/* 外层只负责位移，内层保留 3D 自转：两者分开，旋转才不会被飞行变换拍平。 */
+.flight .ice-fly{position:absolute;top:50%;left:6%;animation:ice-fly var(--flight) linear both;animation-delay:var(--delay)}
+.flight .ice-fly .ice-wrap{margin:calc(var(--s) / -2)}
+.controls{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 20px;position:sticky;top:20px}
+.controls .row{margin:0 0 16px}.controls .row:last-child{margin-bottom:0}
+.controls label{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:6px}
+.controls label output{font-size:11px;font-weight:650;color:var(--ice);letter-spacing:0;font-variant-numeric:tabular-nums}
+.controls input[type=range]{width:100%;accent-color:var(--ice)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.seg button{font-size:11px;padding:7px 4px;border-radius:8px}
+.seg button[aria-pressed=true]{border-color:var(--ice);color:#eafcff;background:#9fe9ff14}
+.switch{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}.switch input{accent-color:var(--ice)}
+.actions{display:grid;gap:9px}.actions button{font-size:12px;padding:10px 11px}
+.status{font-size:11px;color:var(--ice);min-height:52px;margin:14px 0 0;line-height:1.7;font-variant-numeric:tabular-nums}
+.hint-line{font-size:10px;color:var(--muted);margin:10px 0 0;line-height:1.8}
+footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:26px;font-size:11px;color:var(--muted)}
+details{margin-top:20px;font-size:11px;color:var(--muted)}summary{cursor:pointer}details p{max-width:860px}details b{color:var(--text);font-weight:500}
+code{font:11px/1.5 ui-monospace,Consolas,monospace;background:#ffffff0a;padding:1px 5px;border-radius:4px}
+
+/* ── 材质本体：六面立方体 ────────────────────────────────── */
+.ice-cube{position:relative;width:var(--s);height:var(--s);--h:calc(var(--s) / 2);--blur:2px;--iris:.55;transform-style:preserve-3d;transform:rotateX(-16deg) rotateY(26deg);animation:ice-spin 7s linear infinite}
+.ice-cube.paused{animation-name:none;transform:rotateX(-16deg) rotateY(26deg)}
+.ice-cube i{position:absolute;inset:0;border-radius:2px;border:1px solid #dff4ff5c;background:linear-gradient(148deg,#eaf9ff30,#bfe9ff18 46%,#ffffff0a);backdrop-filter:blur(var(--blur)) saturate(150%);box-shadow:inset 0 0 6px #ffffff24}
+.ice-cube i:nth-child(1){transform:rotateX(0deg) translateZ(var(--h))}
+.ice-cube i:nth-child(2){transform:rotateY(90deg) translateZ(var(--h))}
+.ice-cube i:nth-child(3){transform:rotateY(180deg) translateZ(var(--h))}
+.ice-cube i:nth-child(4){transform:rotateY(-90deg) translateZ(var(--h))}
+.ice-cube i:nth-child(5){transform:rotateX(90deg) translateZ(var(--h))}
+.ice-cube i:nth-child(6){transform:rotateX(-90deg) translateZ(var(--h))}
+/* 光晕放在 3D 上下文之外：mix-blend-mode 会强制拍平 preserve-3d。 */
+.ice-wrap{position:relative;display:grid;place-items:center;filter:drop-shadow(0 0 calc(var(--s) * .5) #a8e8ff66)}
+.ice-halo{position:absolute;width:calc(var(--s) * 2.2);height:calc(var(--s) * 2.2);border-radius:50%;pointer-events:none;opacity:var(--iris);background:conic-gradient(from 210deg,#9fe9ff55,#cbb4ff4d,#ffe6a04d,#9fe9ff55);filter:blur(calc(var(--s) * .22))}
+
+/* A 磨砂实心：面更不透明，磨砂更重 */
+.v-frost i{background:linear-gradient(150deg,#eaf9ff52,#c9ecff2b 50%,#ffffff14);backdrop-filter:blur(calc(var(--blur) + 1px)) saturate(160%)}
+/* B 棱边冰晶：面几乎透明，只有棱线发亮 */
+.v-edge i{background:#eaf9ff08;border-color:#dff4ffa8;box-shadow:inset 0 0 5px #ffffff40,0 0 3px #9fe9ff55}
+/* C 流彩内核：面极淡，靠内部彩晕 */
+.v-core i{background:#eaf9ff0d;border-color:#e4f6ff4a}
+.v-core{--halo-scale:1}
+/* D 极简线框：只剩棱 */
+.v-wire i{background:none;border-color:#cfe9f14a;box-shadow:none}
+
+@keyframes ice-spin{from{transform:rotateX(-16deg) rotateY(0deg)}to{transform:rotateX(-16deg) rotateY(360deg)}}
+@keyframes ice-fly{0%{left:6%;opacity:0;translate:0 8px;scale:.68}12%{opacity:1}55%{opacity:1;translate:0 calc(var(--lift,-10px) * .6)}100%{left:84%;opacity:0;translate:0 var(--lift,-10px);scale:.88}}
+@media (prefers-reduced-motion:reduce){.ice-cube,.flight .ice-cube,.flight .ice-fly{animation:none}.flight .ice-fly{left:50%;opacity:1;translate:0 0;scale:1}}
+@media(max-width:980px){main{padding:26px 18px}.layout{grid-template-columns:1fr}.controls{position:static}.specimens{grid-template-columns:90px repeat(2,1fr)}}
+</style>
+</head>
+<body><main data-type="gamify-for-siyuancompanion">
+<div class="top"><div class="brand"><b>❄</b> GAMIFY / ICE CUBE</div><div class="quiet">材质探索 · 尚未接入金币动画</div></div>
+<h1>一块小冰。</h1>
+<p class="intro">目标：透明、磨砂、有几何感、带一点彩色光晕，尺寸要小到能代替飞行中的金币（真实尺寸 17px），并且最终能用纯 CSS 当作皮肤接上去。这一页只探索材质本身——先看它在不同尺寸、不同底色、不同磨砂强度下还认不认得出是"方块"，再谈怎么飞。</p>
+<div class="layout">
+  <div>
+    <section class="panel" aria-label="尺寸与变体标本">
+      <p class="section-label">标本台 · 四种面 × 四档尺寸</p>
+      <div class="specimens" id="specimens"></div>
+    </section>
+    <section class="panel" style="margin-top:18px" aria-label="放大检视">
+      <p class="section-label">放大检视 · 6× · 真实尺寸请看上面那一排</p>
+      <div class="lens" id="lens"></div>
+      <p class="hint-line">放大只用于判断面的写法（棱线粗细、磨砂颗粒、彩晕位置），不要用它说服自己 17px 够大。</p>
+    </section>
+    <section class="panel" style="margin-top:18px" aria-label="飞行测试">
+      <p class="section-label">飞行测试 · 沿用插件 <code>COIN_TIMING</code> 的 1250ms / 28ms 错开</p>
+      <div class="reel">
+        <div class="lane"><span class="tag">深底</span><div class="flight" id="lane-dark"></div></div>
+        <div class="lane light"><span class="tag">浅底</span><div class="flight" id="lane-light"></div></div>
+        <div class="lane card"><span class="tag">卡片底</span><div class="flight" id="lane-card"></div></div>
+      </div>
+    </section>
+  </div>
+  <aside class="controls" aria-label="材质控制">
+    <div class="row"><label for="size">尺寸 <output id="size-out">17px</output></label><input id="size" type="range" min="10" max="44" step="1" value="17"></div>
+    <div class="row"><label for="blur">磨砂强度 <output id="blur-out">2.0px</output></label><input id="blur" type="range" min="0" max="6" step="0.5" value="2"></div>
+    <div class="row"><label for="iris">彩晕 <output id="iris-out">55%</output></label><input id="iris" type="range" min="0" max="100" step="5" value="55"></div>
+    <div class="row"><label>底色</label><div class="seg" id="ground"><button data-ground="dark" aria-pressed="true">深</button><button data-ground="light">浅</button><button data-ground="checker">棋盘</button></div></div>
+    <div class="row"><label>姿态</label><div class="seg" id="pose"><button data-pose="spin" aria-pressed="true">旋转</button><button data-pose="still">静止</button><button data-pose="flat">正面</button></div></div>
+    <div class="row"><div class="switch"><input id="no-blur" type="checkbox"><label for="no-blur" style="margin:0;font-size:11px;letter-spacing:0">关闭磨砂（对比用）</label></div></div>
+    <div class="row"><div class="actions"><button id="replay">重放飞一次</button><button id="stress">16 块压力测试</button></div><p class="status" id="status" role="status">点"重放飞一次"，或拖上面的滑块。</p></div>
+    <p class="section-label" style="margin:6px 0 0">读数</p>
+    <p class="status" id="readout" style="margin:0">面数 <b id="faces">0</b> · 帧时间 <b id="frame">—</b></p>
+  </aside>
+</div>
+<footer><span>零依赖 · 纯 CSS 3D + <code>backdrop-filter</code> · 不请求网络</span><span>不连接 Habitica · 不保存输入</span></footer>
+<details><summary>这一版在试什么，以及已经踩到的坑</summary>
+<p><b>为什么先单独做材质。</b>冰块的观感几乎全在"面"上：透明度、磨砂、棱线、彩晕。这四件事和飞行逻辑无关，混在一起调会分不清是"形状不像"还是"动画不像"。所以先把它做成能摆一排看的东西，再决定接不接进 <code>coin-skin</code> 的第三栏。</p>
+<p><b>尺寸是第一个死线。</b>金币只有 17px。17px 的六面体，任何一面都不足 10px，棱线一像素宽就会吃掉整个形状。标本台把 12/17/24/34 并排放，就是为了看"从哪一档开始才认得出是立方体"——我的判断是 24px 起才成立，17px 会退化成一个带角的小亮点。</p>
+<p><b>踩到的坑：<code>mix-blend-mode</code> 会拍平 3D。</b>彩晕最自然的写法是给面加 <code>mix-blend-mode:screen</code>，但那会让祖先的 <code>preserve-3d</code> 失效，立方体瞬间变成立方画片。所以光晕被挪到 3D 上下文外面，用独立的 <code>.ice-halo</code> + <code>filter:blur</code> 做，代价是它会盖在立方体上，需要控制不透明度。</p>
+<p><b>磨砂是唯一"真"的效果。</b><code>backdrop-filter</code> 采的是背后的真实像素，所以深底、浅底、棋盘上会真的不一样，这不是调色能模拟的。代价是每个面都是一个背景采样，16 块 × 6 面 = 96 次——压力测试按钮量的就是这笔账。</p>
+<p><b>它没证明的。</b>这里没有任何飞行逻辑。真要接成皮肤，还需要回答：17px 下是否值得（可能要放大）、旋转是否保留（冰晶该慢转而不是 <code>rotateY</code> 翻面）、以及计数器闪光颜色那个老问题。</p>
+</details>
+</main>
+<script>/* PREVIEW_RUNTIME */</script></body></html>
