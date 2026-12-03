@@ -26,7 +26,9 @@ function validateObjective(objective: Objective): void {
 }
 
 async function pageCharacterCount(source: Pick<TaskSource, 'getPageTextStats'>, id: string) {
-  const { characterCount } = await source.getPageTextStats(id);
+  const stats = await source.getPageTextStats(id);
+  if (stats === null) return null;
+  const { characterCount } = stats;
   if (!Number.isSafeInteger(characterCount) || characterCount < 0)
     throw new Error('页面字符数不正确');
   return characterCount;
@@ -35,7 +37,7 @@ async function pageCharacterCount(source: Pick<TaskSource, 'getPageTextStats'>, 
 async function prepareObjective(
   source: ObjectiveSource,
   objective: Objective,
-  baselines: Map<string, Promise<number>>,
+  baselines: Map<string, Promise<number | null>>,
 ): Promise<ObjectiveProgress | null> {
   if ('items' in objective) {
     const results = await Promise.all(
@@ -52,8 +54,15 @@ async function prepareObjective(
       baselines.set(objective.pageId, sample);
     }
     const baseline = await sample;
-    if (objective.direction === 'decrease' && baseline < objective.count) return null;
+    if (baseline === null || (objective.direction === 'decrease' && baseline < objective.count))
+      return null;
     return { ...objective, baseline, value: 0 };
+  }
+  if (objective.target.kind === 'workspace') {
+    const progress = { by: 'workspace', candidateIds: [], count: objective.count } as const;
+    return objective.kind === 'change-characters'
+      ? { ...progress, kind: objective.kind, metric: objective.metric, value: 0 }
+      : { ...progress, kind: 'edit-blocks', matchedIds: [] };
   }
   const { kind, scope } = objective.target;
   const rows =

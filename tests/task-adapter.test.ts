@@ -151,6 +151,7 @@ test('Task adapter reads page, block, text stats and attributes through neutral 
       },
     ],
     [{ block_count: '3', character_count: '12' }],
+    [],
   ];
   assert.equal((await adapter.getPage('page')).title, 'Page');
   assert.equal((await adapter.getBlock('block')).markdown, 'hello');
@@ -158,6 +159,7 @@ test('Task adapter reads page, block, text stats and attributes through neutral 
     blockCount: 3,
     characterCount: 12,
   });
+  assert.equal(await adapter.getPageTextStats('missing-page'), null);
   assert.deepEqual(await adapter.getBlockAttrs('block'), {
     id: 'block',
     'custom-challenge': 'daily',

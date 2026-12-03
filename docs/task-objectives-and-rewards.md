@@ -25,7 +25,7 @@ type Objective =
 | 完成 Todo | `findTodos` 选择未完成候选 | 按块 ID 记录从未完成到完成的转换，每块计一次 |
 | 编辑不同块 | 用 `findBlocks` 或 `findPages` 确定范围 | 消费现有可信编辑事件，每个被编辑的块计一次 |
 | 新增或删除文字 | 用同一套块或页面选择器 | 按编辑事件分别累计新增和删除字符 |
-| 页面净文本量变化 | `getPageTextStats` 保存字符数基线 | 再读页面字符数，按指定增减方向与基线比较 |
+| 页面净文本量变化 | `getPageTextStats` 保存字符数基线 | 再读页面字符数，按指定增减方向与基线比较。页面不存在时该目标进度归零 |
 
 例如，完成最早的 10 条未完成 Todo 中的 3 条，并在指定页面新增 200 字，可以用 `all` 组合 `complete-todos` 和 `change-characters`。Todo 选择器用 `order: 'oldest'`、`limit: 10` 圈定候选。一次编辑可以同时推进「编辑一个块」和「新增 200 字」两个目标。同一事件重放时，同一目标只累计一次。`all` 等全部子项达成，`any` 等任一子项达成。整个任务实例只登记一次完成。
 
@@ -68,19 +68,21 @@ interface TaskCompletion {
 
 ### 与现有结算的衔接
 
-1. `stageTaskRewards` 接收当前账号进度、本次活动新入队的基础奖励 ID，以及可选的 `TaskRun.completion`。它返回包含额外打分和额度变动的新快照，调用方在启动结算前将其与任务进度一起持久化，并按活动发生顺序提交。完成奖励按账号和任务实例去重，额外打分按账号和原奖励 ID 去重。旧队列记录继续按每条一次处理。限时效果到期后，已登记的额外打分仍可补结算。
+1. `stageTaskUpdate` 将任务实例、待打分记录和限时效果合入同一份进度快照，由插件现有的 `ProgressWriter` 保存。独立调用方也可以用 `saveTaskUpdate` 在同一步准备并保存快照。活动刚入队的基础奖励 ID 一并传入。完成奖励按账号和任务实例去重，额外打分按账号和原奖励 ID 去重。旧队列记录继续按每条一次处理。限时效果到期后，已登记的额外打分仍可补结算。
 2. 每条打分记录独立走现有 `queued` → `sending` → `sent` / `uncertain` 流程。基础打分先处理，额外打分随后处理。每次请求前持久化该次打分的计数器及历史快照。若基础打分成功、额外打分超时，只核对额外打分。复用账号主窗口串行结算，结果不确定时沿用当前暂停与核对流程。专用习惯如果同时被用户或另一设备打分，计数器与历史变化只能作为核对证据。
 3. 任务完成数、原有活动达标数和实际打分次数各自按来源统计。额外打分直接写队列，活动门槛和限时额度由原始活动达标事件更新。GP 差额沿用当前结算结果，只在有可靠数据时展示。
 
 ## 三选一玩法接口
 
-[`TaskBoard`](../src/features/task/application/taskBoard.ts) 是面板和玩法用例之间的接口。面板根据 `TaskBoardState` 渲染并提交候选 ID。`TaskOfferSource` 提供当下可用且互不重复的三个候选。每张 `TaskOffer` 包含展示文案和一个已有的 `TaskDefinition`，奖励预览从 `definition.rewards` 读取。
+面板发出 [`GuildCommand`](../src/features/task/application/guildRound.ts)，由 [`prepareGuildCommand`](../src/features/task/application/guildCommands.ts) 核对当前轮次与任务。每张 `TaskOffer` 包含展示文案和一个 `TaskDefinition`，奖励预览从 `definition.rewards` 读取。
 
 | 阶段 | 对应关系 |
 | --- | --- |
-| 抽取 | `TaskBoard.draw` 调用 `TaskOfferSource.draw`。成功后保存包含三个候选的 `TaskOfferSet`，进入 `choosing`。可用候选不足时，来源返回 `null`。已有待选或进行中的任务时，面板继续展示当前状态。 |
-| 选择 | 面板以 `accountId`、`offerSetId`、`offerId` 调用 `choose`。用例核对当前候选组并调用 `startTask`，只保存选中的一个 `TaskRun`。若候选过期，返回 `stale`。若候选引用的笔记已不满足条件，返回 `unavailable`。 |
-| 推进 | 插件事件接入层将编辑、Todo 变更和页面快照转成 `TaskObservation`，以账号和当前 `runId` 调用 `observe`。用例通过 `applyTaskObservation` 更新进度。 |
-| 完成 | `TaskRun.completion` 交给 `stageTaskRewards`。用例保存完成状态和奖励快照后，现有队列负责 Habitica 结算。`completed` 表示任务达成，实际收益以结算记录为准。 |
+| 抽取 | `draw` 保存本轮的三个候选 ID，`reroll` 核对轮次并排除当前三个候选。 |
+| 选择 | `choose` 校验轮次及候选 ID，再通过 `startTask` 检查条件并保存任务实例。 |
+| 放弃 | `abandon` 核对当前任务 ID，清空运行状态，并把该卡记为本轮已跳过。 |
+| 推进和完成 | 插件把文字编辑与已确认的 Todo 转为 `TaskObservation`。任务进度与奖励队列一并写入进度文件，实际到账以 Habitica 结算为准。 |
 
-连接 Habitica 的角色面板可以通过「冒险家协会」打开任务委托预览，查看三张示例卡片。[独立 HTML 预览](../dev/task-board/index.html) 也可直接打开。随机抽取、任务领取、存储和插件事件接入由后续玩法实现。
+连接 Habitica 后，从角色面板的「冒险家协会」抽取今日委托。每轮有待办、续写、整理三种候选，每种随机抽一个难度。放弃会回到本轮并跳过该卡，整组可以免费重抽一次。任务可以跨日继续，完成或放弃后可抽取当天的新一轮。领取时才核对待办候选，途中不自动判定失效或补位。
+
+插件用现有的编辑记录和经过确认的 Todo 推进任务。任务运行、奖励和限时效果使用同一份进度文件。[独立 HTML 预览](../dev/task-board/index.html) 可离线查看最初的面板设计。

@@ -6,7 +6,7 @@ export type NoteSelector<K extends 'todos' | 'blocks' | 'pages'> = {
   scope?: Omit<TaskScope, 'status'>;
 };
 
-type EditTarget = NoteSelector<'blocks'> | NoteSelector<'pages'>;
+type EditTarget = NoteSelector<'blocks'> | NoteSelector<'pages'> | { kind: 'workspace' };
 type Group = 'all' | 'any';
 
 export type Objective =
@@ -27,14 +27,14 @@ export type ObjectiveProgress =
   | {
       kind: 'complete-todos' | 'edit-blocks';
       candidateIds: readonly string[];
-      by: 'block' | 'page';
+      by: 'block' | 'page' | 'workspace';
       count: number;
       matchedIds: readonly string[];
     }
   | {
       kind: 'change-characters';
       candidateIds: readonly string[];
-      by: 'block' | 'page';
+      by: 'block' | 'page' | 'workspace';
       count: number;
       metric: 'inserted' | 'deleted';
       value: number;
@@ -77,7 +77,7 @@ export type TaskObservation =
       inserted: number;
       deleted: number;
     }
-  | { kind: 'page-text'; at: number; counts: ReadonlyMap<string, number> };
+  | { kind: 'page-text'; at: number; counts: ReadonlyMap<string, number | null> };
 
 export function objectiveComplete(progress: ObjectiveProgress): boolean {
   switch (progress.kind) {
@@ -121,7 +121,8 @@ function advance(progress: ObjectiveProgress, observation: TaskObservation): Obj
     case 'change-characters': {
       if (observation.kind !== 'text-edit') return progress;
       const matchId = progress.by === 'page' ? observation.pageId : observation.blockId;
-      if (!matchId || !progress.candidateIds.includes(matchId)) return progress;
+      if (progress.by !== 'workspace' && (!matchId || !progress.candidateIds.includes(matchId)))
+        return progress;
       if ('matchedIds' in progress) return recordBlock(progress, observation.blockId);
       const value =
         progress.value + Math.min(progress.count - progress.value, observation[progress.metric]);
@@ -131,7 +132,7 @@ function advance(progress: ObjectiveProgress, observation: TaskObservation): Obj
       const current =
         observation.kind === 'page-text' ? observation.counts.get(progress.pageId) : undefined;
       if (current === undefined) return progress;
-      const delta = current - progress.baseline;
+      const delta = current === null ? 0 : current - progress.baseline;
       const value = Math.max(0, progress.direction === 'increase' ? delta : -delta);
       return value === progress.value ? progress : { ...progress, value };
     }
@@ -158,7 +159,8 @@ export function applyTaskObservation(run: TaskRun, observation: TaskObservation)
   }
   if (observation.kind === 'page-text') {
     for (const count of observation.counts.values())
-      if (!Number.isSafeInteger(count) || count < 0) throw new Error('页面字符数不正确');
+      if (count !== null && (!Number.isSafeInteger(count) || count < 0))
+        throw new Error('页面字符数不正确');
   }
   const objective = advance(run.objective, observation);
   const editEventIds =

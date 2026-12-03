@@ -21,7 +21,7 @@ export interface TaskSource {
   findPages(scope?: TaskScope): Promise<PageRef[]>;
   getPage(pageId: string): Promise<PageRef>;
   getBlock(blockId: string): Promise<BlockRef>;
-  getPageTextStats(pageId: string): Promise<TextStats>;
+  getPageTextStats(pageId: string): Promise<TextStats | null>;
   updateBlock(update: BlockUpdate): Promise<void>;
   insertBlock(insert: BlockInsert): Promise<string | null>;
   deleteBlock(blockId: string): Promise<void>;

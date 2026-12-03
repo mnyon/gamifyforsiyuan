@@ -44,7 +44,14 @@ export class GamifyView {
   lastSound = 0;
   opener?: HTMLElement;
   avatarKey: string | null = null;
-  constructor({ css, onConnect, onSound, onAdventureLoad, onAdventureAction }: ViewOptions) {
+  constructor({
+    css,
+    onConnect,
+    onSound,
+    onAdventureLoad,
+    onAdventureAction,
+    onGuildCommand,
+  }: ViewOptions) {
     this.host = document.createElement('div');
     this.host.id = 'gamify-for-siyuan-view';
     this.root = this.host.attachShadow({ mode: 'open' });
@@ -110,6 +117,7 @@ export class GamifyView {
     input(form, 'sound').onchange = () => onSound(input(form, 'sound').checked);
     this.adventure = new AdventureView(this, {
       onLoad: onAdventureLoad,
+      onGuildCommand,
       onAction: onAdventureAction,
     });
     this.outside = (event) => {

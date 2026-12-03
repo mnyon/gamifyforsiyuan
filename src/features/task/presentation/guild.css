@@ -202,3 +202,25 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--guild-tone) 9%, var(--panel));
 }
+
+.guild-action {
+  min-height: 44px;
+  margin-top: 7px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--purple) 42%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--purple) 10%, var(--panel));
+  color: var(--purple);
+  font-size: 12px;
+}
+
+.guild-actions:not(:empty) {
+  margin-top: 8px;
+}
+.adventure-guild .guild-progress,
+.adventure-guild .guild-status {
+  margin-top: 5px;
+}
+.guild-status:empty {
+  display: none;
+}

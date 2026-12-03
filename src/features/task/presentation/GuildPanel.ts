@@ -1,3 +1,8 @@
+import { canDrawGuildRound, guildOffer } from '../application/guildRound.js';
+import type { GuildCommand, GuildRound } from '../application/guildRound.js';
+import type { ObjectiveProgress, TaskRun } from '../domain/objectives.js';
+import type { RewardSpec } from '../domain/rewards.js';
+
 const NOTICE_BOARD = `<span class="guild-board" aria-hidden="true"><span class="guild-paper"></span><span class="guild-paper"></span><span class="guild-seal"></span></span>`;
 
 export const GUILD_ENTRY = `${NOTICE_BOARD}<span class="guild-plaque">冒险家协会 <span aria-hidden="true">›</span></span>`;
@@ -37,4 +42,106 @@ export const GUILD_PANEL = `<section id="guild-panel" class="adventure-guild" ar
     </li>`,
     ).join('')}
   </ul>
+  <div class="guild-actions"></div>
+  <p class="guild-status" role="status"></p>
 </section>`;
+
+export interface GuildSnapshot {
+  day: string;
+  round?: GuildRound;
+  run?: TaskRun;
+  busy: boolean;
+  enabled: boolean;
+}
+
+function progressOf(goal: ObjectiveProgress): string {
+  if ('items' in goal) return goal.items.map(progressOf).join(' · ');
+  if ('matchedIds' in goal)
+    return `${goal.matchedIds.length} / ${goal.count} ${goal.kind === 'complete-todos' ? '条 Todo' : '个块'}`;
+  return `${goal.value} / ${goal.count} 字`;
+}
+
+function rewardText(reward: RewardSpec): string {
+  return reward.kind === 'habitica-score'
+    ? '1 次 Habitica 奖励'
+    : `${reward.durationMs / 60000} 分钟内，前 ${reward.maxBonusScores} 次${reward.appliesTo.includes('text-edit') ? '编辑' : 'Todo'}奖励各额外获得 1 次 Habitica 奖励`;
+}
+
+export function renderGuild(
+  panel: HTMLElement,
+  snapshot: GuildSnapshot,
+  submit: (command: GuildCommand) => void,
+) {
+  const { day, round, run, busy, enabled } = snapshot;
+  const list = panel.querySelector('.guild-offers')!;
+  const actions = panel.querySelector('.guild-actions')!;
+  const hint = panel.querySelector('.guild-heading p')!;
+  list.replaceChildren();
+  actions.replaceChildren();
+  const button = (label: string, command: GuildCommand) => {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'guild-action';
+    node.textContent = label;
+    node.disabled = busy || !enabled;
+    node.onclick = () => submit(command);
+    return node;
+  };
+  const fresh = canDrawGuildRound(day, round, run);
+  hint.textContent = !enabled
+    ? '请在已连接的主窗口操作。'
+    : run?.completion && !fresh
+      ? '今日委托已完成，下一轮明天开放。'
+      : run && !run.completion
+        ? '进行中的委托可以免费放弃。'
+        : !round || fresh
+          ? '抽取三张委托，选择其中一张。'
+          : '选择一张委托，本轮可免费重抽一次。';
+  if (fresh) actions.append(button('抽取今日委托', { kind: 'draw' }));
+  else if (round && !run && !round.rerolled)
+    actions.append(button('免费重抽', { kind: 'reroll', roundId: round.id }));
+  if (!round || (fresh && !run)) return;
+  for (const id of run ? [run.definitionId] : round.offerIds) {
+    const offer = guildOffer(id);
+    if (!offer) continue;
+    const card = document.createElement('li');
+    card.className = 'guild-offer';
+    const icon = document.createElement('span');
+    icon.className = 'guild-offer-icon';
+    icon.ariaHidden = 'true';
+    icon.textContent = id.startsWith('todo-') ? '✓' : id.startsWith('write-') ? '✎' : '✦';
+    const copy = document.createElement('div');
+    const title = document.createElement('h3');
+    title.textContent = offer.title;
+    const description = document.createElement('p');
+    description.textContent = offer.description;
+    const reward = document.createElement('p');
+    reward.className = 'guild-reward';
+    reward.textContent = offer.definition.rewards.map(rewardText).join(' · ');
+    copy.append(title, description, reward);
+    if (run) {
+      const progress = document.createElement('p');
+      progress.className = 'guild-progress';
+      progress.textContent = run.completion
+        ? run.rewards.some((spec) => spec.kind === 'habitica-score')
+          ? '任务已完成 · 已登记 Habitica 奖励'
+          : '任务已完成 · 已登记限时奖励加成'
+        : progressOf(run.objective);
+      copy.append(progress);
+      if (!run.completion) copy.append(button('放弃任务', { kind: 'abandon', runId: run.id }));
+    } else if (round.skipped.includes(id)) {
+      const skipped = document.createElement('p');
+      skipped.className = 'guild-progress';
+      skipped.textContent = '本轮已跳过';
+      copy.append(skipped);
+    } else {
+      const choose = button('领取任务', { kind: 'choose', roundId: round.id, offerId: id });
+      choose.setAttribute('aria-label', `领取${offer.title}`);
+      copy.append(choose);
+    }
+    card.append(icon, copy);
+    list.append(card);
+  }
+  if (!run && round.rerolled && round.skipped.length === round.offerIds.length)
+    hint.textContent = '本轮委托已全部跳过，下一轮明天开放。';
+}

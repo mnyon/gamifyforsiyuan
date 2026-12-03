@@ -45,6 +45,16 @@ import {
 } from '../features/progress/domain/TodoProgress.ts';
 import { ActivityProgress, editingApproach } from '../features/progress/domain/ActivityProgress.ts';
 import { EditTracker } from '../features/progress/presentation/EditTracker.ts';
+import { SiYuanTaskAdapter } from '../adapters/siyuan/SiYuanTaskAdapter.js';
+import { prepareGuildCommand } from '../features/task/application/guildCommands.js';
+import type { GuildCommand } from '../features/task/application/guildRound.js';
+import { applyTaskObservation } from '../features/task/domain/objectives.js';
+import type { TaskObservation } from '../features/task/domain/objectives.js';
+import {
+  stageTaskRewards,
+  stageTaskUpdate,
+  type TaskRewardProgress,
+} from '../features/task/adapters/TaskRewardQueue.js';
 import { HabiticaClient } from '../adapters/habitica/HabiticaClient.ts';
 import { HabiticaError } from '../adapters/habitica/HabiticaError.ts';
 import { RewardAuditLog } from '../features/progress/adapters/RewardAuditLog.ts';
@@ -68,6 +78,7 @@ export default class GamifyForSiYuan extends Plugin {
   switchingMode = false;
   connecting = false;
   adventureBusy = false;
+  guildBusy = false;
   sending = false;
   resolving = false;
   refreshing = false;
@@ -131,6 +142,7 @@ export default class GamifyForSiYuan extends Plugin {
       },
       onAdventureLoad: (page) => this.loadAdventure(page),
       onAdventureAction: (kind, key) => this.adventureAction(kind, key),
+      onGuildCommand: (command) => this.guildCommand(command),
     });
     this.view.credentials(this.credentials);
     const reconcile = document.createElement('button');
@@ -395,7 +407,21 @@ export default class GamifyForSiYuan extends Plugin {
       const before = JSON.stringify(this.engine.state);
       if (this.testMode)
         this.engine.state.snapshot = { day: calendarDay(), backlog: 300, target: 3 };
-      const result = this.engine.observe(rows);
+      const state = this.engine.state as TaskRewardProgress;
+      const rewardOffset = state.rewards.length;
+      const result = this.engine.observe(rows, this.lastScan);
+      this.recordGuildEvidence(
+        result.confirmed
+          .filter(({ since }) => since >= (state.taskRun?.startedAt ?? Infinity))
+          .map(({ id }) => ({
+            kind: 'todo-change',
+            at: this.lastScan,
+            blockId: id,
+            before: 'open',
+            after: 'done',
+          })),
+        rewardOffset,
+      );
       if (before !== JSON.stringify(this.engine.state) || this.localDirty) await this.persist();
       this.localDirty = false;
       for (const id of result.completed) {
@@ -444,7 +470,23 @@ export default class GamifyForSiYuan extends Plugin {
   recordEdits(edits: BlockEdit[], now: number) {
     if (this.disposed || this.storageFailed || !this.active) return;
     for (const edit of edits) {
+      const rewardOffset = this.engine.state.rewards.length;
       const result = this.activity.record(edit, now);
+      const run = (this.engine.state as TaskRewardProgress).taskRun;
+      const observations: TaskObservation[] =
+        run && !run.completion && now >= run.startedAt
+          ? [
+              {
+                kind: 'text-edit',
+                at: Math.max(now, run.observedAt),
+                id: crypto.randomUUID(),
+                blockId: edit.id,
+                inserted: edit.inserted ?? 0,
+                deleted: edit.deleted ?? 0,
+              },
+            ]
+          : [];
+      this.recordGuildEvidence(observations, rewardOffset);
       if (result.maintenance > 0 && now - (this.lastMaintenanceEffect || 0) > 1500) {
         this.lastMaintenanceEffect = now;
         this.view.maintainBlock({ blockId: edit.id, weight: result.weight });
@@ -467,6 +509,76 @@ export default class GamifyForSiYuan extends Plugin {
         this.report(error);
       }
     }, 350);
+  }
+  private recordGuildEvidence(observations: TaskObservation[], rewardOffset: number) {
+    const state = this.engine.state as TaskRewardProgress;
+    if (this.testMode || !state.account || !state.guildRound) return;
+    const activityRewardIds = state.rewards
+      .slice(rewardOffset)
+      .filter((reward) =>
+        state.taskRewards?.effects.some(
+          (effect) =>
+            effect.remaining > 0 &&
+            effect.startsAt <= reward.created &&
+            reward.created < effect.expiresAt,
+        ),
+      )
+      .map((reward) => reward.id);
+    const current = state.taskRun;
+    const run = current && observations.reduce(applyTaskObservation, current);
+    if (run && run.objective !== current?.objective) {
+      Object.assign(state, stageTaskUpdate(state, { run, activityRewardIds }));
+    } else if (activityRewardIds.length) {
+      Object.assign(
+        state,
+        stageTaskRewards(state, { accountId: state.account, activityRewardIds }),
+      );
+    }
+  }
+  private async guildCommand(command: GuildCommand) {
+    const state = this.engine?.state as TaskRewardProgress | undefined;
+    if (
+      this.guildBusy ||
+      this.storageFailed ||
+      this.disposed ||
+      !this.active ||
+      this.switchingMode ||
+      this.testMode ||
+      !this.client ||
+      !state?.account
+    )
+      throw new Error('请在已连接的主窗口操作');
+    const accountId = state.account;
+    const round = state.guildRound;
+    const run = state.taskRun;
+    const day = calendarDay();
+    this.guildBusy = true;
+    this.render();
+    try {
+      const next = await prepareGuildCommand(new SiYuanTaskAdapter(), { round, run }, command, {
+        accountId,
+        day,
+        now: Date.now,
+        id: () => crypto.randomUUID(),
+        random: Math.random,
+      });
+      if (
+        this.disposed ||
+        this.storageFailed ||
+        !this.active ||
+        this.engine.state !== state ||
+        state.account !== accountId ||
+        state.guildRound !== round ||
+        state.taskRun !== run ||
+        (command.kind !== 'abandon' && calendarDay() !== day)
+      )
+        throw new Error('委托已变更，请重新查看');
+      Object.assign(state, { guildRound: next.round, taskRun: next.run });
+      await this.persist();
+    } finally {
+      this.guildBusy = false;
+      this.render();
+    }
   }
   async restoreSharedConnection() {
     if (this.testMode) return false;
@@ -796,6 +908,13 @@ export default class GamifyForSiYuan extends Plugin {
       adventure: {
         content: this.content,
         shops: this.shops,
+        guild: {
+          day: calendarDay(),
+          round: (this.engine.state as TaskRewardProgress).guildRound,
+          run: (this.engine.state as TaskRewardProgress).taskRun,
+          busy: this.guildBusy,
+          enabled: !!this.client && this.active && !this.storageFailed,
+        },
         busy: !!this.adventureBusy || !!this.sending,
         blocked: this.adventureUncertain
           ? '上次操作结果尚未确认，请在 Habitica 核对后解除暂停。'

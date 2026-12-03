@@ -83,6 +83,7 @@ export class TodoProgress {
     for (const key of Object.keys(state.used)) if (!keep.has(key)) delete state.used[key];
     state.used[day] ||= {};
     const completed = [];
+    const confirmed: { id: string; since: number }[] = [];
     for (const [id, item] of Object.entries(state.pending)) {
       if (current.get(id) !== true) {
         delete state.pending[id];
@@ -93,6 +94,7 @@ export class TodoProgress {
         if (state.used[item.day][id] !== 'spent' && state.used[item.day][id] !== true) {
           state.credits.push({ id, day: item.day });
           state.used[item.day][id] = 'unspent';
+          confirmed.push({ id, since: item.since });
         }
         delete state.pending[id];
       }
@@ -130,6 +132,6 @@ export class TodoProgress {
       });
       state.target = state.snapshot.target;
     }
-    return { completed, backlog, pending: Object.keys(state.pending).length };
+    return { completed, confirmed, backlog, pending: Object.keys(state.pending).length };
   }
 }

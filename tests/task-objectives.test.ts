@@ -185,3 +185,29 @@ test('edit thresholds count distinct blocks and page delta follows a shared page
   run = await refreshTaskText(source, run, 107);
   assert.equal(run.completion?.completedAt, 107);
 });
+
+test('a missing page cannot start or complete a page text objective', async () => {
+  let present = true;
+  let characterCount = 100;
+  const { source } = fixture();
+  const notes = {
+    ...source,
+    async getPageTextStats() {
+      return present ? { blockCount: 1, characterCount } : null;
+    },
+  };
+  const definition = {
+    id: 'clear-page',
+    rewards,
+    objective: { kind: 'page-text-delta', pageId: 'page', direction: 'decrease', count: 100 },
+  } as const;
+  const run = await startTask(notes, definition, start);
+  assert.ok(run);
+  present = false;
+  const missing = await refreshTaskText(notes, run, 101);
+  assert.equal(missing.completion, undefined);
+  assert.equal(await startTask(notes, definition, start), null);
+  present = true;
+  characterCount = 0;
+  assert.equal((await refreshTaskText(notes, missing, 102)).completion?.completedAt, 102);
+});

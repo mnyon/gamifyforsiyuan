@@ -1,4 +1,8 @@
 import type { ProgressState, Reward } from '../../progress/domain/types.js';
+import type { ProgressWriter } from '../../progress/application/persistence.js';
+import { objectiveComplete } from '../domain/objectives.js';
+import type { ObjectiveProgress, TaskRun } from '../domain/objectives.js';
+import type { GuildRound } from '../application/guildRound.js';
 import { bonusActivities, validateRewardSpecs } from '../domain/rewards.js';
 import type { BonusActivity, TaskCompletion } from '../domain/rewards.js';
 
@@ -15,7 +19,11 @@ interface TaskRewardLedger {
   effects: BonusEffect[];
 }
 
-export type TaskRewardProgress = ProgressState & { taskRewards?: TaskRewardLedger };
+export type TaskRewardProgress = ProgressState & {
+  taskRewards?: TaskRewardLedger;
+  taskRun?: TaskRun;
+  guildRound?: GuildRound;
+};
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -31,6 +39,82 @@ function ids(value: unknown): value is string[] {
 
 function timestamp(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function text(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function objective(value: unknown): value is ObjectiveProgress {
+  if (!object(value)) return false;
+  if (value.kind === 'all' || value.kind === 'any')
+    return Array.isArray(value.items) && value.items.length > 0 && value.items.every(objective);
+  if (!timestamp(value.count) || !value.count) return false;
+  if (value.kind === 'page-text-delta')
+    return (
+      text(value.pageId) &&
+      (value.direction === 'increase' || value.direction === 'decrease') &&
+      timestamp(value.baseline) &&
+      timestamp(value.value)
+    );
+  if (
+    !ids(value.candidateIds) ||
+    (value.by !== 'page' && value.by !== 'block' && value.by !== 'workspace')
+  )
+    return false;
+  if (value.kind === 'change-characters')
+    return (
+      (value.metric === 'inserted' || value.metric === 'deleted') &&
+      timestamp(value.value) &&
+      value.value <= value.count
+    );
+  return (
+    (value.kind === 'edit-blocks' || (value.kind === 'complete-todos' && value.by === 'block')) &&
+    ids(value.matchedIds) &&
+    value.matchedIds.length <= value.count
+  );
+}
+
+export function validateStoredTaskRun(
+  run: unknown,
+  accountId: unknown,
+  ledger: TaskRewardLedger | undefined,
+): asserts run is TaskRun {
+  const invalid = () => new Error('进度文件格式不正确（taskRun）');
+  if (
+    !object(run) ||
+    !text(accountId) ||
+    run.accountId !== accountId ||
+    !text(run.id) ||
+    !text(run.definitionId) ||
+    !ids(run.editEventIds) ||
+    !timestamp(run.startedAt) ||
+    !timestamp(run.observedAt) ||
+    run.observedAt < run.startedAt ||
+    !objective(run.objective) ||
+    !Array.isArray(run.rewards)
+  )
+    throw invalid();
+  try {
+    validateRewardSpecs(run.rewards as unknown as TaskRun['rewards']);
+  } catch {
+    throw invalid();
+  }
+  const recorded = ledger?.completedRuns.includes(run.id) ?? false;
+  if (!objectiveComplete(run.objective)) {
+    if (run.completion !== undefined || recorded) throw invalid();
+    return;
+  }
+  const completion = run.completion;
+  if (
+    !object(completion) ||
+    completion.accountId !== accountId ||
+    completion.taskRunId !== run.id ||
+    completion.completedAt !== run.observedAt ||
+    JSON.stringify(completion.rewards) !== JSON.stringify(run.rewards) ||
+    !recorded
+  )
+    throw invalid();
 }
 
 export function validateTaskRewardLedger(value: unknown): asserts value is TaskRewardLedger {
@@ -143,4 +227,41 @@ export function stageTaskRewards(
   for (const id of activityRewardIds) registerActivityReward(rewards, ledger, id);
   if (completion) registerCompletion(rewards, ledger, completion);
   return { ...state, rewards, taskRewards: ledger };
+}
+
+export function stageTaskUpdate(
+  state: TaskRewardProgress,
+  update: { run: TaskRun; activityRewardIds?: readonly string[] },
+): TaskRewardProgress {
+  const run = structuredClone(update.run);
+  const current = state.taskRun;
+  if (
+    current &&
+    (current.id === run.id
+      ? run.startedAt !== current.startedAt ||
+        run.definitionId !== current.definitionId ||
+        run.observedAt < current.observedAt ||
+        (current.completion !== undefined &&
+          run.completion?.completedAt !== current.completion.completedAt)
+      : !current.completion || !!run.completion)
+  )
+    throw new Error('任务进度已变更');
+  const next = stageTaskRewards(state, {
+    accountId: run.accountId,
+    activityRewardIds: update.activityRewardIds,
+    completion: run.completion,
+  });
+  validateStoredTaskRun(run, next.account, next.taskRewards);
+  return { ...next, taskRun: run };
+}
+
+/** Save the run and its rewards before publishing the updated account state. */
+export async function saveTaskUpdate(
+  writer: Pick<ProgressWriter, 'save'>,
+  state: TaskRewardProgress,
+  update: { run: TaskRun; activityRewardIds?: readonly string[] },
+): Promise<TaskRewardProgress> {
+  const snapshot = stageTaskUpdate(state, update);
+  await writer.save(snapshot);
+  return snapshot;
 }

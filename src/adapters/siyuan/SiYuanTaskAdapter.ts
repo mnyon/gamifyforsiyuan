@@ -186,13 +186,16 @@ export class SiYuanTaskAdapter implements TaskSource {
     return block(result[0]);
   }
 
-  async getPageTextStats(pageId: string): Promise<TextStats> {
+  async getPageTextStats(pageId: string): Promise<TextStats | null> {
+    const id = quote(pageId);
     const data = await this.client.post<unknown>('/api/query/sql', {
       stmt: `SELECT COUNT(*) AS block_count, COALESCE(SUM(length(content)), 0) AS character_count
-        FROM blocks WHERE root_id = ${quote(pageId)}`,
+        FROM blocks WHERE root_id = ${id} AND type <> 'd'
+        HAVING EXISTS (SELECT 1 FROM blocks WHERE id = ${id} AND type = 'd')`,
       mode: 'readonly',
     });
-    const result = rows(data)[0] || {};
+    const result = rows(data)[0];
+    if (!result) return null;
     const blockCount = Number(result.block_count),
       characterCount = Number(result.character_count);
     if (!Number.isSafeInteger(blockCount) || !Number.isSafeInteger(characterCount))

@@ -1,6 +1,12 @@
 import { required, errorMessage } from '../../../presentation/elements.js';
 import type { GamifyView } from '../../../presentation/GamifyView.js';
-import { GUILD_ENTRY, GUILD_PANEL } from '../../task/presentation/GuildPanel.js';
+import {
+  GUILD_ENTRY,
+  GUILD_PANEL,
+  renderGuild,
+  type GuildSnapshot,
+} from '../../task/presentation/GuildPanel.js';
+import type { GuildCommand } from '../../task/application/guildRound.js';
 import type {
   CompanionUser,
   CompanionContent,
@@ -12,6 +18,7 @@ export type AdventurePage = 'home' | 'shop' | 'bag';
 type AdventurePanel = AdventurePage | 'guild';
 export interface AdventureOptions {
   onLoad?: (page: AdventurePage) => Promise<void>;
+  onGuildCommand?: (command: GuildCommand) => Promise<void>;
   onAction?: (kind: 'buy' | 'cast' | 'equip', key: string) => Promise<ArmoireResult | void>;
 }
 export interface AdventureSnapshot {
@@ -21,6 +28,7 @@ export interface AdventureSnapshot {
   busy?: boolean;
   blocked?: string;
   testMode?: boolean;
+  guild?: GuildSnapshot;
 }
 import { assetURL, resourceLimits } from '../application/projections.js';
 import { SkillPanel } from './SkillPanel.js';
@@ -46,6 +54,9 @@ export class AdventureView {
   shopButton: HTMLButtonElement;
   bagButton: HTMLButtonElement;
   private readonly guildButton: HTMLButtonElement;
+  private readonly onGuildCommand?: AdventureOptions['onGuildCommand'];
+  private guildSignature = '';
+  private guild?: GuildSnapshot;
   element: HTMLDivElement;
   overlay: HTMLDivElement;
   keydown: (event: KeyboardEvent) => void;
@@ -65,12 +76,13 @@ export class AdventureView {
   private readonly chestOverlay: ChestOverlay;
   constructor(
     view: GamifyView,
-    { onLoad = async () => {}, onAction = async () => {} }: AdventureOptions = {},
+    { onLoad = async () => {}, onAction = async () => {}, onGuildCommand }: AdventureOptions = {},
   ) {
     this.view = view;
     this.root = view.root;
     this.onLoad = onLoad;
     this.onAction = onAction;
+    this.onGuildCommand = onGuildCommand;
     this.page = 'home';
     this.base = `/plugins/gamify-for-siyuan/assets/`;
     const identity = required(this.root, '.identity');
@@ -246,7 +258,10 @@ export class AdventureView {
     }
     this.previousPage = page;
     required(this.element, `.adventure-${page} .back`).focus();
-    if (page === 'guild') return;
+    if (page === 'guild') {
+      this.updateGuild();
+      return;
+    }
     this.text('.adventure-status', '正在读取…');
     try {
       await this.onLoad(page);
@@ -269,6 +284,20 @@ export class AdventureView {
       this.shopButton.hidden =
         !this.user || this.testMode;
   }
+  private updateGuild() {
+    if (this.page !== 'guild' || !this.guild || !this.onGuildCommand) return;
+    const signature = JSON.stringify(this.guild);
+    if (this.guildSignature === signature) return;
+    this.guildSignature = signature;
+    const panel = required(this.element, '.adventure-guild');
+    renderGuild(panel, this.guild, (command) => {
+      const status = required(panel, '.guild-status');
+      status.textContent = '';
+      void this.onGuildCommand?.(command).catch((error) => {
+        status.textContent = errorMessage(error);
+      });
+    });
+  }
   update({
     user,
     content,
@@ -276,6 +305,7 @@ export class AdventureView {
     busy = false,
     blocked = '',
     testMode = false,
+    guild,
   }: AdventureSnapshot = {}) {
     this.user = user || null;
     this.content = content;
@@ -283,8 +313,10 @@ export class AdventureView {
     this.busy = busy;
     this.blocked = blocked;
     this.testMode = testMode;
+    this.guild = guild;
     if (!user || testMode) this.page = 'home';
     this.updateVisibility();
+    this.updateGuild();
     if (user && !testMode)
       for (const img of this.root.querySelectorAll<HTMLImageElement>('img[data-src]')) {
         img.src = img.dataset.src || '';

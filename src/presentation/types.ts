@@ -47,6 +47,7 @@ export interface ViewOptions {
   onTestAction?: (action: string) => Promise<unknown>;
   onAdventureLoad?: AdventureOptions['onLoad'];
   onAdventureAction?: AdventureOptions['onAction'];
+  onGuildCommand?: AdventureOptions['onGuildCommand'];
 }
 export interface ViewSnapshot {
   state: ProgressState;
