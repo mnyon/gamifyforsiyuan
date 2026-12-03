@@ -1,4 +1,9 @@
-import { validateGuildRound } from '../../task/application/guildRound.js';
+import {
+  guildHistoryLimit,
+  guildTypes,
+  validateGuildRound,
+  type GuildType,
+} from '../../task/application/guildRound.js';
 import {
   validateStoredTaskRun,
   validateTaskRewardLedger,
@@ -61,6 +66,26 @@ export function parseProgress(value: unknown): TaskRewardProgress {
         'guildRound.taskRun',
       );
   }
+  if (value.guildPreferences !== undefined)
+    requireValue(
+      text(value.account) &&
+        object(value.guildPreferences) &&
+        Object.entries(value.guildPreferences).every(
+          ([key, flag]) => guildTypes.includes(key as GuildType) && typeof flag === 'boolean',
+        ),
+      'guildPreferences',
+    );
+  if (value.guildHistory !== undefined)
+    requireValue(
+      text(value.account) &&
+        Array.isArray(value.guildHistory) &&
+        value.guildHistory.length <= guildHistoryLimit &&
+        value.guildHistory.every(
+          (entry: unknown) =>
+            object(entry) && text(entry.id) && guildTypes.includes(entry.type as GuildType),
+        ),
+      'guildHistory',
+    );
   const used = new Map(entries(value.used, 'used'));
   for (const [day, rows] of used) {
     requireValue(date(day), 'used.day');

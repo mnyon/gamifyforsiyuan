@@ -2,7 +2,13 @@ import type { ProgressState, Reward } from '../../progress/domain/types.js';
 import type { ProgressWriter } from '../../progress/application/persistence.js';
 import { objectiveComplete } from '../domain/objectives.js';
 import type { ObjectiveProgress, TaskRun } from '../domain/objectives.js';
-import type { GuildRound } from '../application/guildRound.js';
+import {
+  guildHistoryEntry,
+  guildHistoryLimit,
+  type GuildHistoryEntry,
+  type GuildPreferences,
+  type GuildRound,
+} from '../application/guildRound.js';
 import { bonusActivities, validateRewardSpecs } from '../domain/rewards.js';
 import type { BonusActivity, TaskCompletion } from '../domain/rewards.js';
 
@@ -23,6 +29,8 @@ export type TaskRewardProgress = ProgressState & {
   taskRewards?: TaskRewardLedger;
   taskRun?: TaskRun;
   guildRound?: GuildRound;
+  guildPreferences?: GuildPreferences;
+  guildHistory?: readonly GuildHistoryEntry[];
 };
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -252,6 +260,10 @@ export function stageTaskUpdate(
     completion: run.completion,
   });
   validateStoredTaskRun(run, next.account, next.taskRewards);
+  if (run.completion && !current?.completion && next.guildRound) {
+    const entry = guildHistoryEntry(next.guildRound, run.definitionId);
+    if (entry) next.guildHistory = [...(next.guildHistory ?? []), entry].slice(-guildHistoryLimit);
+  }
   return { ...next, taskRun: run };
 }
 

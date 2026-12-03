@@ -35,6 +35,30 @@ test('Task adapter converts read-side block rows into neutral todo items', async
   assert.match(request!.body, /LIMIT 1000/);
 });
 
+test('Todo status filtering continues after a full page of ineligible rows', async () => {
+  const offsets: number[] = [];
+  const adapter = new SiYuanTaskAdapter(
+    new SiYuanKernelClient(async (_url, init) => {
+      const { stmt } = JSON.parse(String(init?.body)) as { stmt: string };
+      const offset = Number(stmt.match(/OFFSET (\d+)/)?.[1]);
+      offsets.push(offset);
+      return response(
+        offset === 0
+          ? Array.from({ length: 1000 }, (_, index) => ({
+              id: String(index),
+              markdown: '* [x] done',
+            }))
+          : [{ id: 'open', markdown: '* [ ] open' }],
+      );
+    }),
+  );
+  assert.deepEqual(
+    (await adapter.findTodos({ order: 'oldest', status: 'open', limit: 1 })).map(({ id }) => id),
+    ['open'],
+  );
+  assert.deepEqual(offsets, [0, 1000]);
+});
+
 test('Task adapter routes mutations through block APIs instead of SQL writes', async () => {
   const calls: Array<{ url: string; body: string }> = [];
   const adapter = new SiYuanTaskAdapter(

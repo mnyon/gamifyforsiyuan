@@ -45,6 +45,11 @@ export interface TextStats {
   deletedCharacterCount?: number;
 }
 
+export interface PageCandidate extends PageRef, TextStats {
+  updated: string | null;
+  textOnly: boolean;
+}
+
 export interface BlockUpdate {
   id: string;
   markdown: string;

@@ -224,3 +224,35 @@
 .guild-status:empty {
   display: none;
 }
+
+.guild-preferences fieldset {
+  margin: 12px 0 0;
+  padding: 7px 9px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.guild-preferences legend {
+  color: var(--muted);
+  font-size: 11px;
+}
+.guild-preferences label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 13px;
+}
+.guild-preferences input {
+  accent-color: var(--mint);
+}
+.guild-page-link {
+  display: block;
+  width: fit-content;
+  margin-top: 4px;
+  color: var(--purple);
+  font-size: 12px;
+}
+.guild-offer .guild-card-details {
+  color: var(--guild-tone);
+  font-size: 11px;
+}

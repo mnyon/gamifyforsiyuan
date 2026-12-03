@@ -5,6 +5,7 @@ import type {
   BlockRef,
   BlockUpdate,
   PageRef,
+  PageCandidate,
   TaskScope,
   TextStats,
   TodoItem,
@@ -126,19 +127,24 @@ export class SiYuanTaskAdapter implements TaskSource {
     const limit = numberOrDefault(scope.limit, 1000);
     const scanLimit = scope.status ? 1000 : limit;
     const predicates = ["type = 'i'", "subtype = 't'", ...scopePredicates(scope)];
-    const data = await this.client.post<unknown>('/api/query/sql', {
-      stmt: `SELECT id, parent_id, root_id, type, subtype, markdown, content, created, updated
-        FROM blocks WHERE ${predicates.join(' AND ')} ORDER BY ${order(scope)} LIMIT ${scanLimit}`,
-      mode: 'readonly',
-    });
-    const todos = rows(data).map((row) => {
-      const item = block(row);
-      return { ...item, status: todoStatus(item.markdown), text: todoText(item.markdown) };
-    });
-    return (scope.status ? todos.filter((item) => item.status === scope.status) : todos).slice(
-      0,
-      limit,
-    );
+    const todos: TodoItem[] = [];
+    for (let offset = 0; ; offset += scanLimit) {
+      const data = await this.client.post<unknown>('/api/query/sql', {
+        stmt: `SELECT id, parent_id, root_id, type, subtype, markdown, content, created, updated
+          FROM blocks WHERE ${predicates.join(' AND ')} ORDER BY ${order(scope)} LIMIT ${scanLimit}
+          OFFSET ${offset}`,
+        mode: 'readonly',
+      });
+      const batch = rows(data);
+      for (const row of batch) {
+        const item = block(row);
+        const status = todoStatus(item.markdown);
+        if (scope.status && status !== scope.status) continue;
+        todos.push({ ...item, status, text: todoText(item.markdown) });
+        if (todos.length === limit) return todos;
+      }
+      if (batch.length < scanLimit) return todos;
+    }
   }
 
   async findBlocks(scope: TaskScope = {}): Promise<BlockRef[]> {
@@ -201,6 +207,44 @@ export class SiYuanTaskAdapter implements TaskSource {
     if (!Number.isSafeInteger(blockCount) || !Number.isSafeInteger(characterCount))
       throw new Error('页面文字统计格式不正确');
     return { blockCount, characterCount };
+  }
+
+  async findPageCandidates(): Promise<PageCandidate[]> {
+    const data = await this.client.post<unknown>('/api/query/sql', {
+      stmt: `SELECT p.id, p.content, p.hpath, p.box, p.updated, COUNT(b.id) AS block_count,
+        COALESCE(SUM(length(b.content)), 0) AS character_count,
+        MAX(CASE WHEN b.id IS NOT NULL AND (
+          b.type NOT IN ('p','h','l','i','b','s') OR
+          instr(COALESCE(b.markdown, ''), 'assets/') > 0 OR
+          instr(COALESCE(b.markdown, ''), '![') > 0 OR
+          instr(COALESCE(b.markdown, ''), '<img') > 0
+        ) THEN 1 ELSE 0 END) AS has_nontext
+        FROM (SELECT id, content, hpath, box, updated FROM blocks WHERE type = 'd'
+          ORDER BY updated ASC, id ASC LIMIT 120) AS p
+        LEFT JOIN blocks b ON b.root_id = p.id AND b.type <> 'd'
+        GROUP BY p.id, p.content, p.hpath, p.box, p.updated`,
+      mode: 'readonly',
+    });
+    return rows(data).map((row) => {
+      const blockCount = Number(row.block_count),
+        characterCount = Number(row.character_count);
+      const nontext = Number(row.has_nontext);
+      if (
+        !Number.isSafeInteger(blockCount) ||
+        blockCount < 0 ||
+        !Number.isSafeInteger(characterCount) ||
+        characterCount < 0 ||
+        (nontext !== 0 && nontext !== 1)
+      )
+        throw new Error('页面候选统计格式不正确');
+      return {
+        ...page(row),
+        updated: stringOrNull(row.updated),
+        blockCount,
+        characterCount,
+        textOnly: !nontext,
+      };
+    });
   }
 
   async updateBlock(update: BlockUpdate): Promise<void> {

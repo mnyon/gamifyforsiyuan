@@ -1,5 +1,11 @@
-import { canDrawGuildRound, guildOffer } from '../application/guildRound.js';
-import type { GuildCommand, GuildRound } from '../application/guildRound.js';
+import {
+  canDrawGuildRound,
+  guildCard,
+  guildOffer,
+  guildTypes,
+  guildTypesEnabled,
+} from '../application/guildRound.js';
+import type { GuildCommand, GuildPreferences, GuildRound } from '../application/guildRound.js';
 import type { ObjectiveProgress, TaskRun } from '../domain/objectives.js';
 import type { RewardSpec } from '../domain/rewards.js';
 
@@ -43,6 +49,7 @@ export const GUILD_PANEL = `<section id="guild-panel" class="adventure-guild" ar
     ).join('')}
   </ul>
   <div class="guild-actions"></div>
+  <div class="guild-preferences" hidden></div>
   <p class="guild-status" role="status"></p>
 </section>`;
 
@@ -50,6 +57,7 @@ export interface GuildSnapshot {
   day: string;
   round?: GuildRound;
   run?: TaskRun;
+  preferences?: GuildPreferences;
   busy: boolean;
   enabled: boolean;
 }
@@ -72,10 +80,28 @@ export function renderGuild(
   snapshot: GuildSnapshot,
   submit: (command: GuildCommand) => void,
 ) {
-  const { day, round, run, busy, enabled } = snapshot;
+  const { day, round, run, busy, enabled, preferences } = snapshot;
   const list = panel.querySelector('.guild-offers')!;
   const actions = panel.querySelector('.guild-actions')!;
   const hint = panel.querySelector('.guild-heading p')!;
+  const controls = panel.querySelector<HTMLElement>('.guild-preferences')!;
+  controls.hidden = false;
+  const labels = { todo: '待办', write: '写作', tidy: '整理' } as const;
+  const group = document.createElement('fieldset');
+  const legend = document.createElement('legend');
+  legend.textContent = '下次抽卡的任务类型';
+  group.append(legend);
+  for (const type of guildTypes) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = preferences?.[type] !== false;
+    input.disabled = busy || !enabled;
+    input.onchange = () => submit({ kind: 'prefer', type, enabled: input.checked });
+    label.append(input, labels[type]);
+    group.append(label);
+  }
+  controls.replaceChildren(group);
   list.replaceChildren();
   actions.replaceChildren();
   const button = (label: string, command: GuildCommand) => {
@@ -95,21 +121,29 @@ export function renderGuild(
       : run && !run.completion
         ? '进行中的委托可以免费放弃。'
         : !round || fresh
-          ? '抽取三张委托，选择其中一张。'
-          : '选择一张委托，本轮可免费重抽一次。';
-  if (fresh) actions.append(button('抽取今日委托', { kind: 'draw' }));
-  else if (round && !run && !round.rerolled)
+          ? '抽取今日委托，选择其中一张。'
+          : round.rerolled
+            ? '本轮免费重抽已用完。'
+            : '选择一张委托，本轮可免费重抽一次。';
+  const canDraw = guildTypesEnabled(preferences).length > 0;
+  if (fresh && canDraw) actions.append(button('抽取今日委托', { kind: 'draw' }));
+  else if (!fresh && round && !run && !round.rerolled && canDraw)
     actions.append(button('免费重抽', { kind: 'reroll', roundId: round.id }));
+  if (!canDraw && !run && enabled) hint.textContent = '开启至少一种任务类型才能抽取新委托。';
   if (!round || (fresh && !run)) return;
+  if (!run && round.cards && round.cards.length < 3 && canDraw)
+    hint.textContent = '当前候选较少，可从现有任务中选择。';
   for (const id of run ? [run.definitionId] : round.offerIds) {
-    const offer = guildOffer(id);
+    const offer = guildOffer(id, round);
+    const cardDetails = guildCard(round, id);
     if (!offer) continue;
     const card = document.createElement('li');
     card.className = 'guild-offer';
     const icon = document.createElement('span');
     icon.className = 'guild-offer-icon';
     icon.ariaHidden = 'true';
-    icon.textContent = id.startsWith('todo-') ? '✓' : id.startsWith('write-') ? '✎' : '✦';
+    const type = cardDetails?.type ?? id.split('-')[0];
+    icon.textContent = type === 'todo' ? '✓' : type === 'write' ? '✎' : '✦';
     const copy = document.createElement('div');
     const title = document.createElement('h3');
     title.textContent = offer.title;
@@ -118,7 +152,23 @@ export function renderGuild(
     const reward = document.createElement('p');
     reward.className = 'guild-reward';
     reward.textContent = offer.definition.rewards.map(rewardText).join(' · ');
-    copy.append(title, description, reward);
+    copy.append(title);
+    if (cardDetails) {
+      const meta = document.createElement('p');
+      meta.className = 'guild-card-details';
+      const difficulty = { light: '轻量', normal: '常规', challenge: '挑战' };
+      meta.textContent =
+        difficulty[cardDetails.difficulty] + (cardDetails.age ? ' · 积压加成' : '');
+      copy.append(meta);
+    }
+    copy.append(description, reward);
+    if (cardDetails?.page) {
+      const note = document.createElement('a');
+      note.className = 'guild-page-link';
+      note.textContent = '打开笔记';
+      note.href = `siyuan://blocks/${encodeURIComponent(cardDetails.page.id)}`;
+      copy.append(note);
+    }
     if (run) {
       const progress = document.createElement('p');
       progress.className = 'guild-progress';

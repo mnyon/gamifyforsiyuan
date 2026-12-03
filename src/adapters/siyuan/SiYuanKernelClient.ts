@@ -25,7 +25,7 @@ function response<T>(value: unknown): SiYuanResponse<T> {
 /** Thin transport adapter. It intentionally has no Task vocabulary. */
 export class SiYuanKernelClient {
   constructor(
-    private readonly fetcher: SiYuanFetcher = fetch,
+    private readonly fetcher: SiYuanFetcher = (input, init) => fetch(input, init),
     private readonly timeoutMs = 15000,
   ) {}
 

@@ -3,6 +3,7 @@ import type {
   BlockRef,
   BlockUpdate,
   PageRef,
+  PageCandidate,
   TaskScope,
   TextStats,
   TodoItem,
@@ -19,6 +20,7 @@ export interface TaskSource {
   findTodos(scope?: TaskScope): Promise<TodoItem[]>;
   findBlocks(scope?: TaskScope): Promise<BlockRef[]>;
   findPages(scope?: TaskScope): Promise<PageRef[]>;
+  findPageCandidates(): Promise<PageCandidate[]>;
   getPage(pageId: string): Promise<PageRef>;
   getBlock(blockId: string): Promise<BlockRef>;
   getPageTextStats(pageId: string): Promise<TextStats | null>;

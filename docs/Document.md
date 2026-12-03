@@ -22,7 +22,7 @@
 
 ## 数据与连接信息
 
-正式进度保存在工作空间 `data/storage/petal/gamify-for-siyuan/progress.json`。统计保留日期、块标识、数量、时间和奖励状态，不另存笔记正文。运行时文本比较只在内存中完成；笔记正文不会发送给 Habitica。角色图像来自 Habitica 官方素材服务器。
+正式进度保存在工作空间 `data/storage/petal/gamify-for-siyuan/progress.json`。统计保留日期、块标识、数量、时间和奖励状态。冒险家协会的进度还保留任务类型偏好、近期完成记录和指定页委托的页面 ID 与标题。运行时文本比较只在内存中完成，笔记正文不会写入进度文件或发送给 Habitica。角色图像来自 Habitica 官方素材服务器。
 
 凭据默认只保存在当前设备。可选的「随思源同步连接信息」会将 User ID 和 API Token 明文保存在工作空间 `connection.json` 文件中，随思源同步。关闭并保存可清空共享文件，但不会撤销令牌，也不会清除其他设备缓存及备份。
 

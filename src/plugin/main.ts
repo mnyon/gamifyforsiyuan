@@ -47,7 +47,7 @@ import { ActivityProgress, editingApproach } from '../features/progress/domain/A
 import { EditTracker } from '../features/progress/presentation/EditTracker.ts';
 import { SiYuanTaskAdapter } from '../adapters/siyuan/SiYuanTaskAdapter.js';
 import { prepareGuildCommand } from '../features/task/application/guildCommands.js';
-import type { GuildCommand } from '../features/task/application/guildRound.js';
+import { guildTypes, type GuildCommand } from '../features/task/application/guildRound.js';
 import { applyTaskObservation } from '../features/task/domain/objectives.js';
 import type { TaskObservation } from '../features/task/domain/objectives.js';
 import {
@@ -379,6 +379,8 @@ export default class GamifyForSiYuan extends Plugin {
         if (!/^\d{14}-[a-z0-9]{7}$/.test(last)) throw new Error('TODO 标识不正确');
       }
       if (this.disposed) return;
+      const guildObservation = await this.sampleGuildPage();
+      if (this.disposed || this.storageFailed || !this.active) return;
       if (this.testMode) rows.push(...(this.testRows || []));
       // The editor is current; SQL indexing may still contain the previous toggle.
       const byId = new Map(rows.map((row) => [row.id, row]));
@@ -410,18 +412,22 @@ export default class GamifyForSiYuan extends Plugin {
       const state = this.engine.state as TaskRewardProgress;
       const rewardOffset = state.rewards.length;
       const result = this.engine.observe(rows, this.lastScan);
-      this.recordGuildEvidence(
-        result.confirmed
-          .filter(({ since }) => since >= (state.taskRun?.startedAt ?? Infinity))
-          .map(({ id }) => ({
-            kind: 'todo-change',
-            at: this.lastScan,
-            blockId: id,
-            before: 'open',
-            after: 'done',
-          })),
-        rewardOffset,
-      );
+      const observations: TaskObservation[] = result.confirmed
+        .filter(({ since }) => since >= (state.taskRun?.startedAt ?? Infinity))
+        .map(({ id }) => ({
+          kind: 'todo-change',
+          at: this.lastScan,
+          blockId: id,
+          before: 'open',
+          after: 'done',
+        }));
+      if (guildObservation && guildObservation.runId === state.taskRun?.id)
+        observations.push({
+          kind: 'page-text',
+          at: this.lastScan,
+          counts: new Map([[guildObservation.pageId, guildObservation.count]]),
+        });
+      this.recordGuildEvidence(observations, rewardOffset);
       if (before !== JSON.stringify(this.engine.state) || this.localDirty) await this.persist();
       this.localDirty = false;
       for (const id of result.completed) {
@@ -510,6 +516,17 @@ export default class GamifyForSiYuan extends Plugin {
       }
     }, 350);
   }
+  private async sampleGuildPage() {
+    const run = (this.engine.state as TaskRewardProgress).taskRun;
+    if (!run || run.completion || run.objective.kind !== 'page-text-delta') return;
+    const pageId = run.objective.pageId;
+    try {
+      const stats = await new SiYuanTaskAdapter().getPageTextStats(pageId);
+      return { runId: run.id, pageId, count: stats?.characterCount ?? null };
+    } catch (error) {
+      this.report(error);
+    }
+  }
   private recordGuildEvidence(observations: TaskObservation[], rewardOffset: number) {
     const state = this.engine.state as TaskRewardProgress;
     if (this.testMode || !state.account || !state.guildRound) return;
@@ -555,13 +572,30 @@ export default class GamifyForSiYuan extends Plugin {
     this.guildBusy = true;
     this.render();
     try {
-      const next = await prepareGuildCommand(new SiYuanTaskAdapter(), { round, run }, command, {
-        accountId,
-        day,
-        now: Date.now,
-        id: () => crypto.randomUUID(),
-        random: Math.random,
-      });
+      if (command.kind === 'prefer') {
+        if (!guildTypes.includes(command.type) || typeof command.enabled !== 'boolean')
+          throw new Error('任务类型设置不正确');
+        state.guildPreferences = { ...state.guildPreferences, [command.type]: command.enabled };
+        await this.persist();
+        return;
+      }
+      const next = await prepareGuildCommand(
+        new SiYuanTaskAdapter(),
+        {
+          round,
+          run,
+          preferences: state.guildPreferences,
+          history: state.guildHistory,
+        },
+        command,
+        {
+          accountId,
+          day,
+          now: Date.now,
+          id: () => crypto.randomUUID(),
+          random: Math.random,
+        },
+      );
       if (
         this.disposed ||
         this.storageFailed ||
@@ -912,6 +946,7 @@ export default class GamifyForSiYuan extends Plugin {
           day: calendarDay(),
           round: (this.engine.state as TaskRewardProgress).guildRound,
           run: (this.engine.state as TaskRewardProgress).taskRun,
+          preferences: (this.engine.state as TaskRewardProgress).guildPreferences,
           busy: this.guildBusy,
           enabled: !!this.client && this.active && !this.storageFailed,
         },
