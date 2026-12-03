@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import type { Terrain } from '../domain/world.js';
+import type { VoxelTerrain } from './voxel-scene-plan.js';
 const stone = new THREE.Color(0x726b58);
 const soil = new THREE.Color(0x896847);
 const citation = new THREE.Color(0x66b9c5);
 
-function blockSurface(terrain: Terrain) {
+function blockSurface(terrain: VoxelTerrain) {
   const { size: GRID, extent, cellSize: CELL, heights, tracks, climates } = terrain;
   const shore = -extent / 2;
   const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < GRID && z < GRID;
@@ -90,7 +90,7 @@ function blockSurface(terrain: Terrain) {
     mesh: new THREE.Mesh(mesh, new THREE.MeshLambertMaterial({ vertexColors: true })),
   };
 }
-export function createTerrainMeshes(terrain: Terrain) {
+export function createTerrainMeshes(terrain: VoxelTerrain) {
   const { bounds, mesh } = blockSurface(terrain);
   const size = bounds.getSize(new THREE.Vector3());
   const water = new THREE.Mesh(

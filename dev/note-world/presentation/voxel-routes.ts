@@ -1,8 +1,8 @@
-import type { Citation, NoteMarker, TerrainSurface } from './world.js';
+import type { Citation, NotePlacement, TerrainSurface } from '../domain/world.js';
 
-export function generateRoutes(
+export function rasterizeCitationTracks(
   citations: readonly Citation[],
-  notes: readonly NoteMarker[],
+  notes: readonly NotePlacement[],
   { size, extent, cellSize, heights }: TerrainSurface,
 ): Uint8Array {
   const tracks = new Uint8Array(heights.length);

@@ -29,6 +29,13 @@ export function climateAt(x: number, z: number, elevation: number): Climate {
   return 'temperate';
 }
 
+export function elevationAt(terrain: TerrainSurface, x: number, z: number): number {
+  const { size, extent, cellSize, heights } = terrain;
+  const col = Math.floor((x + extent / 2) / cellSize);
+  const row = Math.floor((z + extent / 2) / cellSize);
+  return col >= 0 && row >= 0 && col < size && row < size ? heights[row * size + col] : 0;
+}
+
 export function generateTerrain(rules: WorldRules): TerrainSurface {
   const { gridSize: GRID, extent } = rules;
   const CELL = extent / GRID;
@@ -39,16 +46,13 @@ export function generateTerrain(rules: WorldRules): TerrainSurface {
     cellSize: CELL,
     seaLevel: rules.seaLevel,
   };
-  const cell = (position: number) => Math.floor((position - shore) / CELL);
   const heights = new Float32Array(GRID * GRID);
-  const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < GRID && z < GRID;
-  const top = (x: number, z: number) => (inside(x, z) ? heights[z * GRID + x] : 0);
   for (let z = 0; z < GRID; z++) {
     for (let x = 0; x < GRID; x++) {
       const worldX = shore + (x + 0.5) * CELL;
       const worldZ = shore + (z + 0.5) * CELL;
       const y = globalHeight(worldX, worldZ);
-      if (y > rules.landThreshold) heights[z * GRID + x] = Math.max(1, Math.round(y / CELL)) * CELL;
+      if (y > rules.landThreshold) heights[z * GRID + x] = y;
     }
   }
 
@@ -63,6 +67,5 @@ export function generateTerrain(rules: WorldRules): TerrainSurface {
     ...base,
     heights,
     climates,
-    groundAt: (x: number, z: number) => top(cell(x), cell(z)),
   };
 }
