@@ -48,6 +48,8 @@ test('migrated use cases depend only on their application contracts and domain',
       'src/features/companion/application/executeAction.ts',
       'src/features/companion/application/acknowledgeAction.ts',
       'src/features/companion/application/projections.ts',
+      'src/features/task/application/ports.ts',
+      'src/features/task/application/runTask.ts',
     ],
     bundle: true,
     write: false,
@@ -58,13 +60,13 @@ test('migrated use cases depend only on their application contracts and domain',
   for (const input of Object.keys(result.metafile.inputs))
     assert.match(
       input.replaceAll('\\', '/'),
-      /^src\/features\/(progress|connection|companion)\/(application|domain)\//,
+      /^src\/features\/(progress|connection|companion|task)\/(application|domain)\//,
       input,
     );
 });
 
 test('migrated domain and application cannot reach browser or network globals', () => {
-  for (const feature of ['progress', 'connection', 'companion'])
+  for (const feature of ['progress', 'connection', 'companion', 'task'])
     for (const layer of ['domain', 'application']) {
       const directory = 'src/features/' + feature + '/' + layer;
       for (const file of fs.readdirSync(directory)) {

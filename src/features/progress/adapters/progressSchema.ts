@@ -1,3 +1,4 @@
+import { validateTaskRewardLedger } from '../../task/adapters/TaskRewardQueue.js';
 import type { ProgressState } from '../domain/types.js';
 
 type ObjectValue = Record<string, unknown>;
@@ -39,6 +40,10 @@ export function parseProgress(value: unknown): ProgressState {
   requireValue(integer(value.total), 'total');
   for (const key of ['alias', 'account'])
     requireValue(value[key] === undefined || text(value[key]), key);
+  if (value.taskRewards !== undefined) {
+    requireValue(text(value.account), 'taskRewards.account');
+    validateTaskRewardLedger(value.taskRewards);
+  }
   const used = new Map(entries(value.used, 'used'));
   for (const [day, rows] of used) {
     requireValue(date(day), 'used.day');
@@ -64,7 +69,8 @@ export function parseProgress(value: unknown): ProgressState {
       'rewards.status',
     );
     requireValue(
-      reward.kind === undefined || reward.kind === 'editing' || reward.kind === 'maintenance',
+      reward.kind === undefined ||
+        ['editing', 'maintenance', 'task-completion', 'task-bonus'].includes(reward.kind as string),
       'rewards.kind',
     );
     requireValue(

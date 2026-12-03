@@ -98,11 +98,10 @@ export class RewardEffects {
   rewardFeedback(gold: number | null | undefined, context: FeedbackContext = {}) {
     const host = this.host;
     const known = typeof gold === 'number' && Number.isFinite(gold) && gold >= 0;
-    const message =
-      (host.testMode ? '模拟' : '') +
-      (known ? `获得 ${gold.toFixed(2)} 金币` : '已获得 Habitica 奖励');
-    const amount =
-      (host.testMode ? '模拟 ' : '') + (known ? `+${gold.toFixed(2)} 金币` : '获得奖励');
+    const rewardMessage = host.testMode ? '已模拟 1 次 Habitica 奖励' : '获得 1 次 Habitica 奖励';
+    const goldLabel = host.testMode ? '模拟金币' : '金币';
+    const message = known ? `获得 ${gold.toFixed(2)} ${goldLabel}` : rewardMessage;
+    const amount = known ? `+${gold.toFixed(2)} ${goldLabel}` : rewardMessage;
     const caret = context.caret ? host.caretPoint(context) : null;
     const origin = caret || this.rewardOrigin(context);
     // Editing and TODO rewards share the same settlement feedback. The caret
