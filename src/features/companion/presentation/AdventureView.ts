@@ -113,12 +113,6 @@ export class AdventureView {
     this.bagButton = bag;
     bag.onclick = () => this.navigate('bag');
     const vitals = required(this.root, '.vitals');
-    // The shared gold readout carries the official coin art so the shop header
-    // and the card prices agree on what the symbol means. Only the leading ◈
-    // glyph is replaced; the amount and the 金币 label stay untouched.
-    const coins = required(this.root, '.coins .gold').parentElement as HTMLElement;
-    coins.firstChild?.remove();
-    coins.prepend(this.currency('shop_gold', '金币', 'coins-art', '◉'));
     for (const [kind, label] of [
       ['xp', '✦ 经验值'],
       ['mp', '◆ 法力值'],
@@ -317,11 +311,18 @@ export class AdventureView {
     if (!user || testMode) this.page = 'home';
     this.updateVisibility();
     this.updateGuild();
-    if (user && !testMode)
+    if (user && !testMode) {
+      // Load the public currency art when the balance first becomes visible.
+      const coins = required(this.root, '.coins .gold').parentElement as HTMLElement;
+      if (coins.firstChild?.nodeType === Node.TEXT_NODE) {
+        coins.firstChild.remove();
+        coins.prepend(this.currency('shop_gold', '金币', 'coins-art', '◉'));
+      }
       for (const img of this.root.querySelectorAll<HTMLImageElement>('img[data-src]')) {
         img.src = img.dataset.src || '';
         delete img.dataset.src;
       }
+    }
     if (!user) {
       this.element.hidden = true;
       return;
