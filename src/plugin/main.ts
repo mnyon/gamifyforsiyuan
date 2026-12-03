@@ -768,7 +768,8 @@ export default class GamifyForSiYuan extends Plugin {
         await this.resolveRewards();
       } else if (this.credentials.userId) await this.connect(this.credentials);
       await this.scan();
-      await this.loadAdventure(this.view.adventure?.page || 'home');
+      const page = this.view.adventure?.page;
+      await this.loadAdventure(page === 'guild' ? 'home' : page);
       this.render();
     } catch (error) {
       this.report(error);

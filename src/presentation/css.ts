@@ -1,9 +1,8 @@
 import base from './styles.css';
 import coin from './styles.coin.css';
 import skins from './coin-skins/styles.css';
+import guild from '../features/task/presentation/guild.css';
 import mobile from './mobile.css';
 
-/** Full plugin stylesheet: base rules, the coin reward effect and the mobile
- * projection, in that order. Mobile selectors carry :host(.mobile) and outrank
- * the base rules; coin rules are ordinary base-level rules. */
-export const PLUGIN_CSS = [base, coin, skins, mobile].join('\n');
+/** Load shared styles before feature styles and apply mobile overrides last. */
+export const PLUGIN_CSS = [base, coin, skins, guild, mobile].join('\n');

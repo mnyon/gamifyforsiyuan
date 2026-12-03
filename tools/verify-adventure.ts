@@ -174,6 +174,40 @@ try {
       await readyArt();
       await page.screenshot({ path: path.join(root, 'images/05-adventure.png') });
     }
+    const guild = shadow.getByRole('button', { name: '冒险家协会' });
+    await guild.click();
+    const guildPanel = shadow.getByRole('region', { name: '任务委托' });
+    assert.equal(await guildPanel.getByRole('listitem').count(), 3);
+    assert.equal(await guildPanel.getByText('任务预览，暂不可领取。').isVisible(), true);
+    assert.equal(await shadow.locator('.identity').isVisible(), false);
+    assert.equal(
+      await guildPanel.evaluate((panel) => panel.scrollWidth <= panel.clientWidth),
+      true,
+    );
+    await page.evaluate(() => (demo.view.host.dataset.theme = 'light'));
+    const headingColor = await guildPanel
+      .getByRole('heading', { name: '任务委托' })
+      .evaluate((el) => ({
+        heading: getComputedStyle(el).color,
+        host: getComputedStyle((el.getRootNode() as ShadowRoot).host).color,
+      }));
+    assert.equal(headingColor.heading, headingColor.host);
+    await page.evaluate(() => (demo.view.host.dataset.theme = 'dark'));
+    const guildBack = guildPanel.getByRole('button', { name: '返回角色' });
+    assert.equal(
+      await guildBack.evaluate(
+        (button) => button === (button.getRootNode() as ShadowRoot).activeElement,
+      ),
+      true,
+    );
+    await guildBack.press('Enter');
+    assert.equal(
+      await guild.evaluate(
+        (button) => button === (button.getRootNode() as ShadowRoot).activeElement,
+      ),
+      true,
+    );
+    assert.equal(await guildPanel.isVisible(), false);
     await shadow.locator('.skill:not(:disabled)').first().click();
     await shadow.locator('.adventure-sheet .primary').click();
     await page.waitForFunction(() => demo.view.adventure.overlay.hidden);

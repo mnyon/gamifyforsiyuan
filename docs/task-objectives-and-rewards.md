@@ -83,4 +83,4 @@ interface TaskCompletion {
 | 推进 | 插件事件接入层将编辑、Todo 变更和页面快照转成 `TaskObservation`，以账号和当前 `runId` 调用 `observe`。用例通过 `applyTaskObservation` 更新进度。 |
 | 完成 | `TaskRun.completion` 交给 `stageTaskRewards`。用例保存完成状态和奖励快照后，现有队列负责 Habitica 结算。`completed` 表示任务达成，实际收益以结算记录为准。 |
 
-当前提供接口定义及[静态面板预览](../dev/task-board/index.html)。抽取规则、存储和插件事件接入由后续玩法实现。
+连接 Habitica 的角色面板可以通过「冒险家协会」打开任务委托预览，查看三张示例卡片。[独立 HTML 预览](../dev/task-board/index.html) 也可直接打开。随机抽取、任务领取、存储和插件事件接入由后续玩法实现。

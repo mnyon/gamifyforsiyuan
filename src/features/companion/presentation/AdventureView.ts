@@ -1,5 +1,6 @@
 import { required, errorMessage } from '../../../presentation/elements.js';
 import type { GamifyView } from '../../../presentation/GamifyView.js';
+import { GUILD_ENTRY, GUILD_PANEL } from '../../task/presentation/GuildPanel.js';
 import type {
   CompanionUser,
   CompanionContent,
@@ -8,6 +9,7 @@ import type {
   RewardPresentation,
 } from '../domain/types.js';
 export type AdventurePage = 'home' | 'shop' | 'bag';
+type AdventurePanel = AdventurePage | 'guild';
 export interface AdventureOptions {
   onLoad?: (page: AdventurePage) => Promise<void>;
   onAction?: (kind: 'buy' | 'cast' | 'equip', key: string) => Promise<ArmoireResult | void>;
@@ -39,14 +41,15 @@ export class AdventureView {
   root: ShadowRoot;
   onLoad: NonNullable<AdventureOptions['onLoad']>;
   onAction: NonNullable<AdventureOptions['onAction']>;
-  page: AdventurePage;
+  page: AdventurePanel;
   base: string;
   shopButton: HTMLButtonElement;
   bagButton: HTMLButtonElement;
+  private readonly guildButton: HTMLButtonElement;
   element: HTMLDivElement;
   overlay: HTMLDivElement;
   keydown: (event: KeyboardEvent) => void;
-  previousPage?: AdventurePage;
+  previousPage?: Exclude<AdventurePanel, 'home'>;
   user: CompanionUser | null = null;
   content?: CompanionContent | null;
   shops?: AdventureSnapshot['shops'];
@@ -74,6 +77,13 @@ export class AdventureView {
     const info = document.createElement('div');
     while (identity.firstChild) info.append(identity.firstChild);
     identity.append(info);
+    this.guildButton = this.node('button', 'guild-entry');
+    this.guildButton.type = 'button';
+    this.guildButton.hidden = true;
+    this.guildButton.setAttribute('aria-controls', 'guild-panel');
+    this.guildButton.innerHTML = GUILD_ENTRY;
+    this.guildButton.onclick = () => this.navigate('guild');
+    info.append(this.guildButton);
     const shop = document.createElement('button');
     shop.className = 'shop-entry';
     shop.type = 'button';
@@ -109,6 +119,7 @@ export class AdventureView {
     this.element = document.createElement('div');
     this.element.className = 'adventure';
     this.element.innerHTML = `<section class="skill-section"><div class="section-label"><span>职业技能</span></div><div class="skills"></div><p class="skill-guidance">需指定任务或成员的技能，暂时不支持释放。</p></section><section class="adventure-shop" hidden><button class="back">← 返回角色</button><div class="shop-top"><div><span class="eyebrow">THE TRAVELER'S GOODS</span><h2>旅人商店</h2></div><span class="shop-gold"><span class="currency-label">金币</span><span class="currency-value"></span></span></div><div class="market-panorama"><img data-src="${this.base}market_banner_npc-crop.png" alt="商人 Alex"><span class="merchant-name">◆ Alex ◆</span></div><div class="equipment-shelf"><div class="products"></div></div><p class="shop-state" role="status"></p></section><section class="adventure-bag" hidden><button class="back">← 返回角色</button><div class="bag-heading bag-heading-merged"><div class="bag-title-art">${PACK_ART}</div><div class="bag-title-copy"><span class="label">YOUR ADVENTURE KIT</span><h2>冒险背包</h2></div><span class="bag-total"></span><span class="bag-heading-star" aria-hidden="true">✧</span></div><div class="bag-tabs" role="group" aria-label="背包分类"></div><div class="bag-grid"></div><div class="bag-detail" aria-live="polite"></div></section><p class="adventure-status" role="status"></p>`;
+    this.element.insertAdjacentHTML('beforeend', GUILD_PANEL);
     required(this.root, '.vitals').after(this.element);
     this.element
       .querySelectorAll<HTMLElement>('.back')
@@ -223,17 +234,19 @@ export class AdventureView {
     const n = required(this.root, selector);
     if (n) n.textContent = value;
   }
-  async navigate(page: AdventurePage) {
+  async navigate(page: AdventurePanel) {
     if (!this.overlay.hidden) this.dismiss();
     this.page = page;
     this.updateVisibility();
     this.view.card.scrollTop = 0;
     if (page === 'home') {
-      (this.previousPage === 'bag' ? this.bagButton : this.shopButton).focus();
+      const entry = { bag: this.bagButton, shop: this.shopButton, guild: this.guildButton };
+      if (this.previousPage) entry[this.previousPage].focus();
       return;
     }
     this.previousPage = page;
     required(this.element, `.adventure-${page} .back`).focus();
+    if (page === 'guild') return;
     this.text('.adventure-status', '正在读取…');
     try {
       await this.onLoad(page);
@@ -249,7 +262,12 @@ export class AdventureView {
         !home || (!this.user && selector !== '.scene' && selector !== '.identity');
     required(this.root, '.adventure-shop').hidden = this.page !== 'shop';
     required(this.root, '.adventure-bag').hidden = this.page !== 'bag';
-    this.bagButton.hidden = this.shopButton.hidden = !this.user || this.testMode;
+    required(this.root, '.adventure-guild').hidden = this.page !== 'guild';
+    required(this.root, '.adventure-status').hidden = this.page === 'guild';
+    this.guildButton.hidden =
+      this.bagButton.hidden =
+      this.shopButton.hidden =
+        !this.user || this.testMode;
   }
   update({
     user,
