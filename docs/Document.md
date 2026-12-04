@@ -46,6 +46,10 @@
 
 购买、施放和装备只在已连接的主窗口执行，与奖励结算互斥。请求超时或结果无法解析时不会自动重发，并在本机保留未确认标记，重启后继续暂停这些操作。请先在 Habitica 核对结果，再点击「已在 Habitica 核对，解除操作暂停」。解除暂停只刷新状态，不重发上次操作。公开内容缓存不含凭据，账户快照仅存于当前客户端内存。
 
+## 世界地图（笔记地图）
+
+主面板顶部工具栏的 `▦` 按钮会采集当前思源工作空间的笔记元数据，并驱动 FancyWorld 生成一张 SVG 地图。它只读取元数据，不修改笔记，也不打包上游的 GeoNames 数据或 3D 场景。功能说明见 [世界地图文档索引](world/README.md)，架构与采集器细节分别见 [world/architecture.md](world/architecture.md) 和 [world/note-atlas.md](world/note-atlas.md)。
+
 ## 素材与开发
 
 素材归属见 [第三方声明](../THIRD-PARTY-NOTICES.md)。目录、验证与发布流程见 [开发说明](https://github.com/mnyon/gamifyforsiyuan/blob/main/docs/development.md)。

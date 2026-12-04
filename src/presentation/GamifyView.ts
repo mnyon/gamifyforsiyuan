@@ -17,6 +17,7 @@ import { RewardEffects } from './RewardEffects.js';
 import { SceneFeedback } from './SceneFeedback.js';
 import { avatarSignature, buildAvatar } from './avatar.js';
 import { CoinSkinSettings } from './coin-skins/CoinSkinSettings.js';
+import { MapPanel } from './MapPanel.js';
 
 /**
  * Card shell: settings, lifecycle, the account snapshot and sound. The
@@ -32,6 +33,7 @@ export class GamifyView {
   caret: CaretLight;
   effects: RewardEffects;
   private readonly coinSkinSettings: CoinSkinSettings;
+  private readonly mapPanel: MapPanel;
   scene: SceneFeedback;
   effectTimers: Set<number>;
   outside: (event: PointerEvent) => void;
@@ -50,7 +52,7 @@ export class GamifyView {
     this.root = this.host.attachShadow({ mode: 'open' });
     this.root.innerHTML = `<style>${css}</style>
       <section class="card" aria-label="Gamify for SiYuan" hidden>
-        <header><div class="brand">${STAR_ICON}<span>GAMIFY <b>for SiYuan</b></span></div><div class="tools"><button type="button" class="icon coin-skin-toggle" aria-label="金币外观" title="金币外观" aria-expanded="false" aria-controls="coin-skin-settings">◈</button><button class="icon settings-toggle" aria-label="连接设置" title="连接设置">⚙</button><button class="icon close" aria-label="收起卡片">×</button></div></header>
+        <header><div class="brand">${STAR_ICON}<span>GAMIFY <b>for SiYuan</b></span></div><div class="tools"><button type="button" class="icon coin-skin-toggle" aria-label="金币外观" title="金币外观" aria-expanded="false" aria-controls="coin-skin-settings">◈</button><button type="button" class="icon map-toggle" aria-label="查看笔记地图" title="查看笔记地图" aria-expanded="false" aria-controls="map-panel">▦</button><button class="icon settings-toggle" aria-label="连接设置" title="连接设置">⚙</button><button class="icon close" aria-label="收起卡片">×</button></div></header>
         <div class="dashboard">
           <div class="scene"><div class="orbit"></div><i class="star s1">✦</i><i class="star s2">✧</i><i class="star s3">·</i><i class="star s4">✦</i><div class="moon-halo"></div><div class="moon"></div><div class="hill back"></div><div class="hill front"></div><div class="pedestal"></div><i class="mote-ambient m1"></i><i class="mote-ambient m2"></i><i class="mote-ambient m3"></i><i class="mote-ambient m4"></i><div class="ground-glow"></div><div class="avatar" role="img" aria-label="Habitica 角色"><span class="placeholder">✧</span></div></div>
           <div class="identity"><span class="eyebrow player-caption">YOUR ADVENTURE</span><h2 class="player-name">冒险，从这里开始</h2><div class="player-meta">连接你的 Habitica 角色</div></div>
@@ -59,6 +61,7 @@ export class GamifyView {
         </div>
         <form class="settings" hidden autocomplete="off"><span class="eyebrow">连接你的冒险</span><h2>与 Habitica 同行</h2><p>完成笔记里的小事，也让角色向前一步。</p><label>User ID<input name="userId" required spellcheck="false" autocomplete="off" placeholder="Habitica 用户 ID"></label><label>API Token<input name="token" type="password" required autocomplete="off" placeholder="Habitica API Token"></label><a href="https://habitica.com/user/settings/api" target="_blank" rel="noopener noreferrer">在 Habitica 中查看连接信息 ↗</a><label class="sound"><input name="sound" type="checkbox" checked> 完成音效<span>轻巧、短促的回应</span></label><button class="primary" type="submit">连接并保存</button><p class="privacy">凭据仅保存在当前设备；不上传笔记内容。连接时会创建一个最低难度的专用正向习惯。</p><div class="form-status" role="status"></div></form>
         <section class="coin-skin-settings" id="coin-skin-settings" aria-labelledby="coin-skin-heading" hidden></section>
+        <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden><h3 id="map-heading">笔记地图</h3><div class="map-stage" role="img" aria-label="由思源笔记生成的奇幻地图"></div><p class="map-status" role="status"></p><div class="map-actions"><button type="button" class="secondary" data-close>返回</button></div></section>
       </section><div class="toast" role="status" hidden>${STAR_ICON}<span></span></div><div class="particles" aria-hidden="true"></div><div class="line-effects" aria-hidden="true"></div><div class="announcer" role="status"></div>`;
     this.caret = new CaretLight(this);
     this.effects = new RewardEffects(this);
@@ -85,6 +88,10 @@ export class GamifyView {
         this.renderCardSection(open);
       },
     );
+    this.mapPanel = new MapPanel(this.root, this, (open) => {
+      if (open) this.isSettings = false;
+      this.renderCardSection(this.coinSkinSettings.isOpen, open);
+    });
     required(form, ':scope > .privacy').textContent =
       '凭据仅用于 Habitica，不上传笔记内容。未开启同步时仅保存在当前设备。';
     form.onsubmit = async (event) => {
@@ -123,6 +130,7 @@ export class GamifyView {
     };
     this.escape = (event) => {
       if (event.key === 'Escape' && !this.card.hidden) {
+        if (this.mapPanel.close(true)) return;
         if (this.coinSkinSettings.close(true)) return;
         this.close();
         this.opener?.focus();
@@ -143,6 +151,7 @@ export class GamifyView {
     input(form, 'syncCredentials').checked = value.syncCredentials === true;
   }
   settings(show: boolean) {
+    if (show) this.mapPanel.close();
     if (show) this.coinSkinSettings.close();
     this.isSettings = show;
     this.renderCardSection(this.coinSkinSettings.isOpen);
@@ -150,9 +159,10 @@ export class GamifyView {
     // autofocus on mobile so the keyboard does not pop uninvited.
     if (show && !this.host.classList.contains('mobile')) required(this.root, 'input').focus();
   }
-  private renderCardSection(appearanceOpen: boolean) {
+  private renderCardSection(appearanceOpen: boolean, mapOpen = this.mapPanel?.isOpen ?? false) {
     required(this.root, '.settings').hidden = !this.isSettings;
-    required(this.root, '.dashboard').hidden = this.isSettings || appearanceOpen;
+    required(this.root, '.dashboard').hidden = this.isSettings || appearanceOpen || mapOpen;
+    required(this.root, '.map-panel').hidden = !mapOpen;
   }
   open(opener?: HTMLElement) {
     this.opener = opener;
@@ -163,6 +173,7 @@ export class GamifyView {
   close() {
     if (this.adventure?.performing) return;
     this.adventure?.dismiss(true);
+    this.mapPanel.close();
     this.coinSkinSettings.close();
     this.card.hidden = true;
   }
@@ -321,6 +332,7 @@ export class GamifyView {
     this.effects.feedback(message, celebrate, point, emitStars);
   }
   destroy() {
+    this.mapPanel.destroy();
     this.coinSkinSettings.close();
     this.adventure?.destroy();
     this.destroyed = true;

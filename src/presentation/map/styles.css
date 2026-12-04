@@ -1,0 +1,9 @@
+.icon.map-toggle[aria-expanded='true']{color:var(--mint)}
+.map-panel{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.map-panel h3{margin:0 0 8px;font-size:14px;font-weight:500}
+.map-stage{width:100%;aspect-ratio:16/10;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
+.map-canvas svg{display:block;width:100%;height:100%}
+.map-status{margin:8px 0 0;min-height:1.4em;font-size:12px;color:var(--muted)}
+.map-actions{display:flex;justify-content:flex-end;margin-top:10px}
+.map-actions .secondary{cursor:pointer}
+:host(.mobile) .map-toggle,:host(.mobile) .map-actions button{min-height:44px}

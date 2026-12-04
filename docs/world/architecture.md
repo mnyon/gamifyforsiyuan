@@ -1,0 +1,120 @@
+# 架构：Entity 与依赖边界
+
+## 1. 依赖规则
+
+```text
+src/features/world/domain/       纯领域：几何、RNG、Voronoi、高程场、NoteAtlas 类型
+  ↑
+src/features/world/application/  业务规则：Entity、端口、用例、笔记映射
+  ↑
+src/features/world/adapters/    端口实现：思源采集、算法适配器、浏览器渲染
+  ↑
+src/presentation/MapPanel.ts    展示层：按钮、面板、SVG 注入、生命周期
+```
+
+- `domain` 与 `application` 不访问 `window`、`document`、`fetch`、`localStorage` 或 Node 内置模块。
+- `adapters` 实现应用端口；思源采集与 DOM 相关代码只在这里出现。
+- `src/features/world/index.ts` 是浏览器安全导出面，排除 CLI、Node I/O 和原生 PNG。
+- 插件的架构测试会检查正式构建输入：不能出现 `node_modules`，正式入口不能引用 `dev/`、`tools/` 或 `tests/`。
+
+`delaunator` 与 `robust-predicates` 已预打包为 `domain/DelaunatorBundle.ts`，因此构建输入全部位于 `src/` 内。
+
+## 2. 目录
+
+```text
+src/features/world/
+  domain/                  Extent2d、DeterministicRng、WorldGraph、ElevationField、
+                           PoissonSampler、NoteAtlas、DelaunatorBundle
+  application/
+    generation/            GenerateWorldMapCommand / Result、GenerateWorldMapUseCase
+    map/                   WorldMap、ChartSpec、图初始化用例
+    terrain/               ElevationRecipe、高程场用例
+    hydrology/             Watershed、填洼 / 流向 / 坡度 / 侵蚀用例
+    settlements/           City / Town / SettlementPlan、选址用例
+    territories/           Dominion、领地计算用例
+    features/              LandmarkSet、要素提取用例
+    labels/                MapLabel、字体 / 标签端口、退火布局用例
+    rendering/             MapDrawing、投影器与绘制结果
+    shared/                RNG / Clock 端口、计时与日志
+    NoteAtlasMapper.ts     思源笔记 → 生成命令
+    ReferenceIndex.ts      引用索引
+    WorldPorts.ts          端口汇总导出
+  adapters/
+    siyuan/                NoteAtlasCollector（思源采集）
+    random/                DeterministicRngFactory
+    map/                   WorldGraphAdapter（Poisson + Voronoi）
+    terrain/               高程原语与随机高程场
+    hydrology/             默认水文算法
+    settlements/           贪心选址 + 内存命名器
+    territories/           Dijkstra 领地与边界
+    features/              海岸线 / 河流 / 坡面提取
+    labels/                退火标签布局 + 近似字体度量
+    rendering/             绘制投影 + SVG 渲染
+    time/                  SystemClock
+  createWorldMapGenerator.ts  浏览器装配根
+  index.ts                    公共导出面
+```
+
+## 3. Entity 命名映射
+
+| 上游名称 | 当前 Entity | 说明 |
+| --- | --- | --- |
+| `MapModel` | `WorldMap` | 单次世界生成的聚合根 |
+| `MapSpec` | `ChartSpec` | 世界范围与分辨率 |
+| `GenerateMapCommand` | `GenerateWorldMapCommand` | 生成入口命令 |
+| `PlanarGraph` | `WorldGraph` | 顶点 / 边 / 面图 |
+| `FaceMap` | `ElevationField` | 高程标量场 |
+| `LandMask` / `FlowResult` / `SlopeResult` | `Watershed` | 陆地、流量、坡度结果 |
+| `TerritoryModel` | `Dominion` | 领地归属 |
+| `FeatureSet` | `LandmarkSet` | 海岸、河流、坡面要素 |
+| `LabelDraw` | `MapLabel` | 标签绘制项 |
+| `DrawData` | `MapDrawing` | 归一化绘制契约 |
+| `City` / `Town` / `SettlementPlan` | `Settlement` / `SettlementPlan` | 聚落与规划 |
+| `CollectorSnapshot` | `NoteAtlas` | 思源采集快照 |
+| `CollectedPage` | `NotePage` | 单篇笔记 |
+| `PageReference` | `NoteLink` | 笔记间引用 |
+| `indexPageReferences` | `buildReferenceIndex` | 引用索引构建 |
+| `collectSiYuan` | `collectNoteAtlas` | 思源采集入口 |
+| `toWorldInput` | `toWorldMapCommand` | 笔记到生成命令的映射 |
+
+## 4. 关键 Entity
+
+- `WorldMap`：各阶段结果以显式可空字段承载，强制阶段顺序；`requireGraph()`、`requireHeight()`、`requireHydrology()` 等在顺序错误时给出明确失败。
+- `MapDrawing`：展示契约，包含线、点、文本与标签框；由 `DefaultMapDrawingProjector` 从 `WorldMap` 投影得到。
+- `GenerateWorldMapUseCase`：只掌握流水线顺序与策略默认值，每个阶段通过 `GenerateWorldMapDependencies` 注入。
+- `NoteAtlas`：上游采集结果，只含笔记本、页面元数据与引用；不含笔记正文。
+- `NoteAtlasMapper`：把 `NoteAtlas` 收敛为最小生成命令，详见 [note-atlas.md](note-atlas.md)。
+
+## 5. 端口与浏览器适配器
+
+| 模块 | 端口 | 当前实现 |
+| --- | --- | --- |
+| siyuan | `SiYuanPost` | `createSiYuanPost`（同源 fetch，15 秒超时） |
+| map | `WorldGraphRepository.build` | `WorldGraphAdapter` |
+| terrain | `ElevationRecipe.generate` | `RandomElevationField` |
+| hydrology | land / fill / flow / slope / erosion | `DefaultWatershed` 系列 |
+| settlements | 选址与命名 | `GreedySettlementPlanner` + `GeneratedSettlementNamer` |
+| territories | 领地计算 | `DijkstraDominionPlanner` |
+| features | 要素提取 | `PolylineLandmarkExtractor` |
+| labels | 标签放置与字体 | `AnnealingMapLabelPlacer` + `ApproxFontMetricsRepository` |
+| rendering | 投影与 SVG | `DefaultMapDrawingProjector` + `renderMapSvg` |
+| random / time | `RandomFactory` / `Clock` | `DeterministicRngFactory` / `SystemClock` |
+
+上游的 `FileMapOutputRepository`、`JsonNameRepository`、`JsonFontRepository`、`ResvgPngRenderer` 与 CLI 适配器不在插件中。
+
+## 6. 替换一个算法
+
+应用层只认端口。例如要换掉地形生成：
+
+1. 实现 `ElevationRecipe` 接口，放到 `adapters/terrain/`。
+2. 在 `createWorldMapGenerator.ts` 里替换 `terrain:` 的注入实例。
+3. 其余用例、Entity 和展示层不需要改动。
+
+如果要跳过高分辨率预览的重计算，可在 `NoteAtlasMapper.ts` 调整 `resolution`、画布和聚落上限；当前配置见 [generation.md](generation.md)。
+
+## 7. 验证
+
+- `npm run typecheck`：三套 tsconfig 全部 strict。
+- `npm run check`：单元测试、架构测试、格式检查。
+- 架构测试禁止正式入口导入 `dev/`、`tools/`、`tests/`，也禁止打包输入出现 `node_modules`。
+- 浏览器装配的端到端验证用样例 `NoteAtlas` 驱动 `NoteAtlasMapper → createWorldMapGenerator`，检查 SVG 输出、面数、标签数和耗时。

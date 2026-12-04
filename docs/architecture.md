@@ -20,6 +20,11 @@ src/
     domain/           # 凭据类型与格式规则
     application/      # 本机与共享连接的恢复、保存、同步选择
     adapters/         # 本机偏好、思源连接文件、格式校验
+  features/world/
+    domain/           # 几何、RNG、Voronoi、高程场与 NoteAtlas 类型
+    application/      # Entity、端口、生成用例与笔记到命令的映射
+    adapters/         # 思源采集、算法适配器、SVG 渲染
+    createWorldMapGenerator.ts  # 浏览器装配根
   adapters/
     habitica/         # HTTP 客户端、缓存、限流、所用响应字段校验
     siyuan/           # JSON 文件传输、TODO/更新时间查询、外部时间统计读取
@@ -44,7 +49,7 @@ dist/                 # 生成的安装包、离线预览与调试文件（不�
 - 只在需要身份和生命周期时使用实体；不为纯函数额外引入基类、事件总线或仓储。
 - 平台差异集中登记在 plugin/platform.ts（按能力探测，不做 UA 嗅探）；展示层读取组合根施加的 .mobile 投影，不反向依赖 plugin。移动视觉独立于 presentation/mobile.css。
 
-tests/architecture.test.ts 检查实际构建依赖图与源码导入，包括类型导入。正式插件不能导入 dev、tools 或 tests；领域与应用层不能通过适配器绕过分层。
+tests/architecture.test.ts 检查实际构建依赖图与源码导入，包括类型导入。正式插件不能导入 dev、tools 或 tests；领域与应用层不能通过适配器绕过分层。`features/world/` 的 Entity 映射、端口表和浏览器装配见 [world/architecture.md](world/architecture.md)，其思源采集链见 [world/note-atlas.md](world/note-atlas.md)。
 
 ## 数据与行为边界
 

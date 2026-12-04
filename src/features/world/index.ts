@@ -1,0 +1,76 @@
+// Browser-safe public surface of the dormant world feature.
+// Excludes the CLI, Node-only I/O adapters and the native PNG renderer.
+
+export { Extent2d } from './domain/Extent2d.js';
+export { DeterministicRng } from './domain/DeterministicRng.js';
+export { ElevationField } from './domain/ElevationField.js';
+export { samplePoissonDisk } from './domain/PoissonSampler.js';
+export { buildVoronoiGraph } from './domain/WorldGraph.js';
+export type { WorldGraph, WorldEdge, WorldFace, WorldVertex } from './domain/WorldGraph.js';
+
+export { GenerateWorldMapUseCase } from './application/generation/GenerateWorldMap.js';
+export type { GenerateWorldMapDependencies } from './application/generation/GenerateWorldMap.js';
+export type {
+  GenerateWorldMapCommand,
+  GenerateWorldMapResult,
+} from './application/generation/ChartSpec.js';
+export { WorldMap } from './application/map/WorldMap.js';
+export type { ChartSpec } from './application/map/WorldMap.js';
+export type { MapDrawing, MapDrawingOptions } from './application/rendering/MapDrawing.js';
+export type { MapLabelContext, MapLabel } from './application/labels/MapLabel.js';
+export { cullOverlappingLabels } from './application/labels/MapLabel.js';
+export type {
+  City,
+  SettlementNames,
+  SettlementPlan,
+  Town,
+} from './application/settlements/Settlement.js';
+export type { Dominion } from './application/territories/Dominion.js';
+export type { LandmarkSet } from './application/features/LandmarkSet.js';
+export type { LandCover } from './application/hydrology/Watershed.js';
+export type * from './application/WorldPorts.js';
+
+export { SvgMapDrawingRenderer, renderMapSvg } from './adapters/rendering/SvgMapDrawingRenderer.js';
+export { DefaultMapDrawingProjector } from './adapters/rendering/MapDrawingProjector.js';
+export { DeterministicRngFactory } from './adapters/random/DeterministicRngFactory.js';
+export { WorldGraphAdapter } from './adapters/map/WorldGraphAdapter.js';
+export { RandomElevationField } from './adapters/terrain/RandomElevationField.js';
+export { SystemClock } from './adapters/time/SystemClock.js';
+export {
+  cleanLand,
+  computeFlow,
+  computeLand,
+  computeSlope,
+  erode,
+  fillDepressions,
+} from './adapters/hydrology/DefaultWatershed.js';
+export { addCone, addHill, addSlope } from './adapters/terrain/ElevationPrimitives.js';
+export {
+  GreedySettlementPlanner,
+  planSettlements,
+} from './adapters/settlements/GreedySettlementPlanner.js';
+export {
+  DijkstraDominionPlanner,
+  computeDominions,
+  extractDominionBorders,
+} from './adapters/territories/DijkstraDominionPlanner.js';
+export {
+  PolylineLandmarkExtractor,
+  extractCoastlines,
+  extractRivers,
+  extractSlopePatches,
+} from './adapters/features/PolylineLandmarkExtractor.js';
+export {
+  AnnealingMapLabelPlacer,
+  placeMapLabels,
+} from './adapters/labels/AnnealingMapLabelPlacer.js';
+
+export type { NoteAtlas, NoteLink, NotePage } from './domain/NoteAtlas.js';
+export type { ReferenceView } from './application/ReferenceIndex.js';
+export { buildReferenceIndex } from './application/ReferenceIndex.js';
+export { atlasSeed, toWorldMapCommand } from './application/NoteAtlasMapper.js';
+export type { MapPreviewOptions } from './application/NoteAtlasMapper.js';
+export type { SiYuanPost } from './adapters/siyuan/NoteAtlasCollector.js';
+export { collectNoteAtlas, createSiYuanPost } from './adapters/siyuan/NoteAtlasCollector.js';
+export { createWorldMapGenerator } from './createWorldMapGenerator.js';
+export type { WorldMapGenerator } from './createWorldMapGenerator.js';
