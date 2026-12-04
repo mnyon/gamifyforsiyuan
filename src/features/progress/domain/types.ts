@@ -53,6 +53,7 @@ export interface ProgressState {
 }
 export interface TaskRow {
   id: string;
+  created?: string;
   markdown: string;
 }
 export interface BlockEdit {

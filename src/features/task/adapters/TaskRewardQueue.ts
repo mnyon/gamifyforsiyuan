@@ -77,7 +77,12 @@ function objective(value: unknown): value is ObjectiveProgress {
       value.value <= value.count
     );
   return (
-    (value.kind === 'edit-blocks' || (value.kind === 'complete-todos' && value.by === 'block')) &&
+    (value.kind === 'edit-blocks' || (value.kind === 'complete-todos' && value.by !== 'page')) &&
+    (value.createdBefore === undefined ||
+      (value.kind === 'complete-todos' &&
+        value.by === 'workspace' &&
+        typeof value.createdBefore === 'string' &&
+        /^\d{14}$/.test(value.createdBefore))) &&
     ids(value.matchedIds) &&
     value.matchedIds.length <= value.count
   );
@@ -101,6 +106,18 @@ export function validateStoredTaskRun(
     run.observedAt < run.startedAt ||
     !objective(run.objective) ||
     !Array.isArray(run.rewards)
+  )
+    throw invalid();
+  if (
+    run.pendingTodos !== undefined &&
+    (!Array.isArray(run.pendingTodos) ||
+      !run.pendingTodos.every(
+        (item: unknown) =>
+          object(item) &&
+          text(item.id) &&
+          timestamp(item.since) &&
+          item.since >= (run.startedAt as number),
+      ))
   )
     throw invalid();
   try {

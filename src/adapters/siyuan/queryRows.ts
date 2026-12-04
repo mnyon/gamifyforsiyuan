@@ -26,7 +26,9 @@ export function taskRows(value: unknown): TaskRow[] {
   return rows(value).map((row) => {
     if (typeof row.id !== 'string' || typeof row.markdown !== 'string')
       throw new Error('TODO 查询结果不正确');
-    return { id: row.id, markdown: row.markdown };
+    const created =
+      typeof row.created === 'string' && /^\d{14}$/.test(row.created) ? row.created : undefined;
+    return { id: row.id, markdown: row.markdown, ...(created && { created }) };
   });
 }
 export function updatedRows(

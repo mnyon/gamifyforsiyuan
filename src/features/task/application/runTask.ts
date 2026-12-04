@@ -58,6 +58,29 @@ async function prepareObjective(
       return null;
     return { ...objective, baseline, value: 0 };
   }
+  if (objective.target.kind === 'eligible-todos') {
+    const { createdBefore } = objective.target;
+    const todos = await source.findTodos({ status: 'open', createdBefore, limit: objective.count });
+    const eligible = new Set(
+      todos
+        .filter(
+          (todo) =>
+            todo.status === 'open' &&
+            (!createdBefore ||
+              (!!todo.created && /^\d{14}$/.test(todo.created) && todo.created <= createdBefore)),
+        )
+        .map((todo) => todo.id),
+    );
+    if (eligible.size < objective.count) return null;
+    return {
+      kind: 'complete-todos',
+      by: 'workspace',
+      candidateIds: [],
+      count: objective.count,
+      matchedIds: [],
+      createdBefore,
+    };
+  }
   if (objective.target.kind === 'workspace') {
     const progress = { by: 'workspace', candidateIds: [], count: objective.count } as const;
     return objective.kind === 'change-characters'

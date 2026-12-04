@@ -16,13 +16,13 @@ const pools: readonly (readonly TaskOffer[])[] = [
   [1, 2, 3].map((count): TaskOffer => ({
     id: `todo-${count}`,
     title: '清理积压待办',
-    description: `在最早创建的 10 条未完成 Todo 中完成 ${count} 条。`,
+    description: `领取后完成任意 ${count} 条未完成 Todo。`,
     definition: {
       id: `todo-${count}`,
       objective: {
         kind: 'complete-todos',
         count,
-        target: { kind: 'todos', scope: { limit: 10, order: 'oldest' } },
+        target: { kind: 'eligible-todos' },
       },
       rewards: [score],
     },
@@ -152,7 +152,7 @@ export function guildOffer(id: string, round?: GuildRound): TaskOffer | undefine
   const description = page
     ? `让这篇笔记的正文净${type === 'write' ? '增加' : '减少'} ${count} 字。`
     : type === 'todo'
-      ? `在最早创建的 10 条${before ? `已积压至少 ${ageDays} 天的` : ''}未完成 Todo 中完成 ${count} 条。`
+      ? `领取后完成任意 ${count} 条${before ? `已积压至少 ${ageDays} 天的` : ''}未完成 Todo。`
       : type === 'write'
         ? `在笔记中累计新增 ${count} 字。`
         : `编辑 ${blocks} 个不同的块，并累计删除 ${count} 字。`;
@@ -168,7 +168,7 @@ export function guildOffer(id: string, round?: GuildRound): TaskOffer | undefine
       ? {
           kind: 'complete-todos',
           count,
-          target: { kind: 'todos', scope: { limit: 10, order: 'oldest', createdBefore: before } },
+          target: { kind: 'eligible-todos', createdBefore: before },
         }
       : type === 'write'
         ? { kind: 'change-characters', count, metric: 'inserted', target: workspace }

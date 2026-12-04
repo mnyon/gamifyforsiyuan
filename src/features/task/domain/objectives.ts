@@ -10,7 +10,11 @@ type EditTarget = NoteSelector<'blocks'> | NoteSelector<'pages'> | { kind: 'work
 type Group = 'all' | 'any';
 
 export type Objective =
-  | { kind: 'complete-todos'; target: NoteSelector<'todos'>; count: number }
+  | {
+      kind: 'complete-todos';
+      target: NoteSelector<'todos'> | { kind: 'eligible-todos'; createdBefore?: string };
+      count: number;
+    }
   | { kind: 'edit-blocks'; target: EditTarget; count: number }
   | { kind: 'change-characters'; target: EditTarget; metric: 'inserted' | 'deleted'; count: number }
   | { kind: 'page-text-delta'; pageId: string; direction: 'increase' | 'decrease'; count: number }
@@ -30,6 +34,7 @@ export type ObjectiveProgress =
       by: 'block' | 'page' | 'workspace';
       count: number;
       matchedIds: readonly string[];
+      createdBefore?: string;
     }
   | {
       kind: 'change-characters';
@@ -57,6 +62,7 @@ export interface TaskRun {
   objective: ObjectiveProgress;
   rewards: TaskCompletion['rewards'];
   editEventIds: readonly string[];
+  pendingTodos?: readonly { id: string; since: number }[];
   completion?: TaskCompletion;
 }
 
@@ -67,6 +73,7 @@ export type TaskObservation =
       blockId: string;
       before: TaskTodoStatus;
       after: TaskTodoStatus;
+      created?: string;
     }
   | {
       kind: 'text-edit';
@@ -114,7 +121,12 @@ function advance(progress: ObjectiveProgress, observation: TaskObservation): Obj
       return observation.kind === 'todo-change' &&
         observation.before === 'open' &&
         observation.after === 'done' &&
-        progress.candidateIds.includes(observation.blockId)
+        (progress.by === 'workspace'
+          ? !progress.createdBefore ||
+            (!!observation.created &&
+              /^\d{14}$/.test(observation.created) &&
+              observation.created <= progress.createdBefore)
+          : progress.candidateIds.includes(observation.blockId))
         ? recordBlock(progress, observation.blockId)
         : progress;
     case 'edit-blocks':

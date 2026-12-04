@@ -44,6 +44,7 @@ export interface ViewOptions {
   css: string;
   onConnect: (value: Credentials) => Promise<void>;
   onSound: (sound: boolean) => void;
+  onExportDiagnostics?: () => void;
   onTestAction?: (action: string) => Promise<unknown>;
   onAdventureLoad?: AdventureOptions['onLoad'];
   onAdventureAction?: AdventureOptions['onAction'];

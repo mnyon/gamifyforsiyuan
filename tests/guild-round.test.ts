@@ -10,9 +10,17 @@ import {
   validateGuildRound,
 } from '../src/features/task/application/guildRound.ts';
 import { prepareGuildCommand } from '../src/features/task/application/guildCommands.ts';
+import {
+  observeGuildTodos,
+  widenGuildTodoRun,
+} from '../src/features/task/application/observeGuildTodos.ts';
 import { applyTaskObservation } from '../src/features/task/domain/objectives.ts';
 import { parseProgress } from '../src/features/progress/adapters/progressSchema.ts';
-import { newProgress } from '../src/features/progress/domain/TodoProgress.ts';
+import {
+  calendarDay,
+  newProgress,
+  TodoProgress,
+} from '../src/features/progress/domain/TodoProgress.ts';
 import { stageTaskUpdate } from '../src/features/task/adapters/TaskRewardQueue.ts';
 import type { PageCandidate, TodoItem } from '../src/features/task/domain/types.ts';
 
@@ -39,6 +47,68 @@ const shortPage: PageCandidate = {
   characterCount: 0,
   textOnly: true,
 };
+
+test('an aged guild task accepts a qualifying Todo outside the original list after confirmation', async () => {
+  const { source, context } = fixture();
+  const { round } = await prepareGuildCommand(source, {}, { kind: 'draw' }, context);
+  const { run } = await prepareGuildCommand(
+    source,
+    { round },
+    {
+      kind: 'choose',
+      roundId: round.id,
+      offerId: round.offerIds[0],
+    },
+    context,
+  );
+  assert.ok(run?.objective.kind === 'complete-todos' && run.objective.by === 'workspace');
+  const old = widenGuildTodoRun(
+    {
+      ...run,
+      objective: { ...run.objective, by: 'block', candidateIds: ['todo'] },
+    },
+    round,
+  );
+  assert.deepEqual(old, run);
+  const ordinary = new TodoProgress(newProgress(), () => 'ordinary');
+  const alreadySpent = 'different-old-todo';
+  ordinary.state.used[calendarDay(101)] = { [alreadySpent]: 'spent' };
+  assert.equal(ordinary.localChange(alreadySpent, true, 101), false);
+  const first = observeGuildTodos(run, {
+    todos: [{ id: alreadySpent, done: true, created: '20250102000000' }],
+    local: new Map([[alreadySpent, { at: 101, done: true }]]),
+    previous: null,
+    previousAt: 0,
+    at: 102,
+    confirmationMs: 60000,
+  });
+  assert.equal(first.completion, undefined);
+  const stored = parseProgress(
+    JSON.parse(
+      JSON.stringify({
+        ...ordinary.state,
+        account: context.accountId,
+        guildRound: round,
+        taskRun: first,
+      }),
+    ),
+  ).taskRun!;
+  const verified = observeGuildTodos(stored, {
+    todos: [
+      { id: 'too-new', done: true, created: '20261201000000' },
+      { id: alreadySpent, done: true, created: '20250102000000' },
+    ],
+    local: new Map([['too-new', { at: 101, done: true }]]),
+    previous: null,
+    previousAt: 0,
+    at: 60101,
+    confirmationMs: 60000,
+  });
+  assert.equal(verified.completion?.completedAt, 60101);
+  assert.ok(verified.objective.kind === 'complete-todos');
+  assert.deepEqual(verified.objective.matchedIds, [alreadySpent]);
+  assert.equal(ordinary.state.rewards.length, 0);
+});
 
 function fixture() {
   let next = 0;

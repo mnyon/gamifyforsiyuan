@@ -17,7 +17,7 @@ const PREVIEW_OFFERS = [
   {
     icon: '✓',
     title: '清理积压待办',
-    goal: '在最早创建的 10 条未完成 Todo 中完成 3 条。',
+    goal: '领取后完成任意 3 条已积压至少 180 天的未完成 Todo。',
     reward: '1 次 Habitica 奖励',
   },
   {

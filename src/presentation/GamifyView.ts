@@ -48,6 +48,7 @@ export class GamifyView {
     css,
     onConnect,
     onSound,
+    onExportDiagnostics,
     onAdventureLoad,
     onAdventureAction,
     onGuildCommand,
@@ -71,6 +72,13 @@ export class GamifyView {
     this.effects = new RewardEffects(this);
     this.effectTimers = new Set();
     required(this.root, '.settings > p').textContent = '连接你的 Habitica 角色。';
+    if (onExportDiagnostics) {
+      const exportButton = document.createElement('button');
+      exportButton.type = 'button';
+      exportButton.textContent = '导出诊断日志';
+      exportButton.onclick = onExportDiagnostics;
+      required(this.root, '.form-status').before(exportButton);
+    }
     document.body.append(this.host);
     this.card = required(this.root, '.card');
     this.scene = new SceneFeedback(this);
