@@ -28,6 +28,7 @@ import { CaretLight } from './CaretLight.js';
 import { RewardEffects } from './RewardEffects.js';
 import { SceneFeedback } from './SceneFeedback.js';
 import { PetChat } from './PetChat.js';
+import { SceneSky } from './sky.js';
 import { avatarSignature, buildAvatar } from './avatar.js';
 import { CoinSkinSettings } from './coin-skins/CoinSkinSettings.js';
 import { MapPanel } from './MapPanel.js';
@@ -50,6 +51,7 @@ export class GamifyView {
   private readonly onOpenNote?: (pageId: string) => boolean | void;
   scene: SceneFeedback;
   chat: PetChat;
+  sky: SceneSky;
   effectTimers: Set<number>;
   outside: (event: PointerEvent) => void;
   escape: (event: KeyboardEvent) => void;
@@ -80,7 +82,7 @@ export class GamifyView {
       <section class="card" aria-label="Gamify for SiYuan" hidden>
         <header><div class="brand">${STAR_ICON}<span>GAMIFY <b>for SiYuan</b></span></div><div class="tools"><button type="button" class="icon coin-skin-toggle" aria-label="金币外观" title="金币外观" aria-expanded="false" aria-controls="coin-skin-settings">◈</button><button class="icon settings-toggle" aria-label="连接设置" title="连接设置">⚙</button><button class="icon close" aria-label="收起卡片">×</button></div></header>
         <div class="dashboard">
-          <div class="scene"><div class="orbit"></div><i class="star s1">✦</i><i class="star s2">✧</i><i class="star s3">·</i><i class="star s4">✦</i><div class="moon-halo"></div><div class="moon"></div><div class="hill back"></div><div class="hill front"></div><div class="pedestal"></div><i class="mote-ambient m1"></i><i class="mote-ambient m2"></i><i class="mote-ambient m3"></i><i class="mote-ambient m4"></i><div class="ground-glow"></div><div class="avatar" role="img" aria-label="Habitica 角色"><span class="placeholder">✧</span></div><div class="pet-bubble" role="note" hidden><span class="pet-bubble-text"></span></div><button type="button" class="scene-entry map-entry map-toggle" aria-label="展开旅人地图册" title="旅人地图册" aria-expanded="false" aria-controls="map-panel"><span class="scene-window">${MAP_ART}<span class="scene-stars">✧</span></span><span class="scene-plaque">旅人地图册 ›</span></button></div>
+          <div class="scene"><div class="sky-day" aria-hidden="true"></div><div class="sky-dusk" aria-hidden="true"></div><div class="orbit"></div><div class="star-field" aria-hidden="true"><i class="star s1">✦</i><i class="star s2">✧</i><i class="star s3">·</i><i class="star s4">✦</i></div><div class="moon-halo"></div><div class="moon" aria-hidden="true"><svg viewBox="-12 -12 24 24"><circle class="moon-base" r="10"></circle><path class="moon-lit"></path><circle class="moon-edge" r="10"></circle></svg></div><div class="sun" aria-hidden="true"></div><div class="hill back"></div><div class="hill front"></div><div class="pedestal"></div><i class="mote-ambient m1"></i><i class="mote-ambient m2"></i><i class="mote-ambient m3"></i><i class="mote-ambient m4"></i><div class="ground-glow"></div><div class="avatar" role="img" aria-label="Habitica 角色"><span class="placeholder">✧</span></div><div class="pet-bubble" role="note" hidden><span class="pet-bubble-text"></span></div><button type="button" class="scene-entry map-entry map-toggle" aria-label="展开旅人地图册" title="旅人地图册" aria-expanded="false" aria-controls="map-panel"><span class="scene-window">${MAP_ART}<span class="scene-stars">✧</span></span><span class="scene-plaque">旅人地图册 ›</span></button></div>
           <div class="identity"><span class="eyebrow player-caption">YOUR ADVENTURE</span><h2 class="player-name">冒险，从这里开始</h2><div class="player-meta">连接你的 Habitica 角色</div></div>
           <div class="vitals" hidden><div class="bar-label"><span><i class="heart">♥</i> 生命值</span><span class="hp-text"></span></div><div class="track hp"><span></span></div><div class="coins"><span>◈ <b class="gold">0</b> <span class="gold-label">金币</span></span><span class="level"></span></div></div>
           <div class="notice" role="status"></div>
@@ -93,6 +95,7 @@ export class GamifyView {
     this.effects = new RewardEffects(this);
     this.effectTimers = new Set();
     this.chat = new PetChat(this);
+    this.sky = new SceneSky(this);
     required(this.root, '.settings > p').textContent = '连接你的 Habitica 角色。';
     if (onExportDiagnostics) {
       const exportButton = document.createElement('button');
@@ -220,6 +223,7 @@ export class GamifyView {
     this.opener = opener;
     this.card.hidden = false;
     this.chat.setOpen(true);
+    this.sky.refresh();
     if (!this.host.classList.contains('mobile')) required(this.root, '.close').focus();
     this.unlockSound();
   }
@@ -240,6 +244,7 @@ export class GamifyView {
         profile: { name: '练习中的冒险者' },
         stats: { lvl: 1, hp: 50, maxHealth: 50, gp: state.total, class: 'warrior' },
       };
+    this.caret.setClass(user?.stats?.class);
     const text = (selector: string, value: unknown) => {
       required(this.root, selector).textContent = String(value);
     };
@@ -396,6 +401,7 @@ export class GamifyView {
     this.destroyed = true;
     this.scene.destroy();
     this.chat.destroy();
+    this.sky.destroy();
     this.caret.stop();
     this.caret.nativeCaretStyle?.remove();
     this.effects.destroy();

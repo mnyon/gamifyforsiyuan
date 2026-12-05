@@ -23,6 +23,9 @@ footer{padding:12px;text-align:center;border-top:1px solid var(--line);font-size
 .editing-glow:after{content:'';position:absolute;left:var(--origin-x);top:var(--origin-y);width:var(--condense-width,8px);height:calc(var(--caret-height,20px) + 6px);transform:translate(calc(var(--condense-width,8px)/-2),-50%) scaleX(var(--breath-scale,1));border-radius:8px;background:currentColor;filter:blur(var(--condense-blur,5px));opacity:var(--breath-opacity,.25);pointer-events:none}
 .beam-sweep{position:absolute;left:var(--origin-x);top:var(--origin-y);width:3px;height:var(--caret-height,20px);transform:translate(-1.5px,-50%);background:linear-gradient(to top,transparent 5%,#ffe3a0 40%,#fffbe7 50%,transparent 65%);background-size:100% 300%;border-radius:2px;box-shadow:0 0 5px #ffe3a0;animation:beam-sweep 850ms ease-out both;pointer-events:none}.beam-sweep.purple{background-image:linear-gradient(to top,transparent 5%,#bda2ef 40%,#efe6ff 50%,transparent 65%);box-shadow:0 0 4px #d5c1ff}
 @keyframes beam-sweep{0%{background-position:0 0;opacity:0}15%{opacity:1}100%{background-position:0 100%;opacity:0}}
+.caret-emblem{position:absolute;left:var(--origin-x);top:calc(var(--origin-y) - var(--caret-height,20px)/2);width:clamp(14px,calc(var(--caret-height,20px)*.8),20px);height:clamp(14px,calc(var(--caret-height,20px)*.8),20px);transform:translate(-50%,-100%);color:currentColor;opacity:calc(.7 + var(--breath-opacity,.25)*.75);filter:drop-shadow(0 0 3px currentColor);pointer-events:none}
+.caret-emblem svg{display:block;width:100%;height:100%;overflow:visible}
+.caret-emblem .caret-gem{fill:currentColor;filter:drop-shadow(0 0 3px currentColor)}
 @media(prefers-reduced-motion:reduce){.editing-glow{display:none}}
 
 /* Scene feedback: reward cheer, progress ambient and rare sky events.
@@ -47,7 +50,17 @@ footer{padding:12px;text-align:center;border-top:1px solid var(--line);font-size
 .moon.bloom{animation:moon-bloom 3.8s ease-out}
 @keyframes halo-bloom{0%{opacity:0;transform:scale(.5)}18%{opacity:1}45%{opacity:.95;transform:scale(1)}75%{opacity:.6}100%{opacity:0;transform:scale(1.06)}}
 @keyframes halo-ring{0%,22%{opacity:0}48%{opacity:1}78%{opacity:.5}100%{opacity:0}}
-@keyframes moon-bloom{0%,100%{box-shadow:-6px 3px 0 0 #e1d0a8}30%{box-shadow:-6px 3px 0 0 #efe0b8,0 0 14px 3px rgba(238,226,196,.5)}60%{box-shadow:-6px 3px 0 0 #e8d9ae,0 0 10px 2px rgba(238,226,196,.28)}}
+@keyframes moon-bloom{0%,100%{filter:drop-shadow(0 0 7px #e1d0a866)}30%{filter:drop-shadow(0 0 12px #efe0b8) drop-shadow(0 0 24px #e1d0a866)}60%{filter:drop-shadow(0 0 10px #e8d9ae) drop-shadow(0 0 18px #e1d0a855)}}
+.moon{width:24px;height:24px;border-radius:0;box-shadow:none;transform:none;opacity:var(--moon-visible,1);transition:opacity 2s ease;filter:drop-shadow(0 0 7px #e1d0a866)}
+.moon svg{display:block;width:100%;height:100%}
+.moon-base{fill:#34304a}
+.moon-lit{fill:#e1d0a8}
+.moon-edge{fill:none;stroke:#e1d0a844;stroke-width:1}
+.sky-day,.sky-dusk{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 2s ease}
+.sky-day{background:radial-gradient(ellipse at 50% 92%,#ffe6a866,transparent 58%),linear-gradient(180deg,#5f729fdf 0%,#8796b8d9 64%,#a59cabb8 100%);opacity:var(--day-light,0)}
+.sky-dusk{background:radial-gradient(ellipse at 72% 92%,#ffb26ab8,transparent 58%),linear-gradient(180deg,#43354fe0 0%,#77556de0 62%,#b86c5fc0 100%);opacity:var(--dusk-light,0)}
+.star-field{position:absolute;inset:0;pointer-events:none;opacity:var(--stars,1);transition:opacity 2s ease}
+.sun{position:absolute;left:var(--sun-x,50%);bottom:var(--sun-y,42%);z-index:1;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 36% 32%,#fff8d8 0%,#f6d17e 48%,#dfa24c 100%);box-shadow:0 0 18px #f6d17e99,0 0 42px #f1b85a55;transform:translateX(-50%);opacity:var(--sun-visible,0);transition:opacity 2s ease;pointer-events:none}
 
 /* Idle avatar: breathing bob on the rider wrapper, lagged follow-through on
    gear, a separate sway/hop clock for the pet, masked glints, counter-phase

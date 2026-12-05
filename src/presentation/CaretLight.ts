@@ -1,6 +1,7 @@
 import { required } from './elements.js';
 import type { GamifyView } from './GamifyView.js';
 import type { CaretFollower, FeedbackContext, Point } from './types.js';
+import { caretWeapon, caretWeaponSvg, type CaretWeapon } from './caretWeapon.js';
 
 /**
  * The editing-light subsystem: caret geometry measurement, the breathing
@@ -12,7 +13,14 @@ export class CaretLight {
   nativeCaretStyle?: HTMLStyleElement;
   caretGeometry?: { height: number };
   approach = 0;
+  private weapon: CaretWeapon = 'spark';
   constructor(private readonly host: GamifyView) {}
+  setClass(className: unknown) {
+    const weapon = caretWeapon(className);
+    if (weapon === this.weapon) return;
+    this.weapon = weapon;
+    if (this.follower) this.renderWeapon(this.follower.element);
+  }
   maintainBlock(context: FeedbackContext = {}) {
     const point = this.point(context);
     if (point) this.feedback(point, false, context.weight);
@@ -148,6 +156,7 @@ export class CaretLight {
     element.setAttribute('aria-hidden', 'true');
     element.style.setProperty('--origin-x', `${point.x}px`);
     element.style.setProperty('--origin-y', `${point.y}px`);
+    this.renderWeapon(element);
     required(this.host.root, '.particles').append(element);
     const follower: CaretFollower = {
       frame: 0,
@@ -257,5 +266,16 @@ export class CaretLight {
       target.removeEventListener(name, handler, true);
     follower.element.remove();
     this.follower = null;
+  }
+  private renderWeapon(element: HTMLElement) {
+    let emblem = element.querySelector<HTMLElement>('.caret-emblem');
+    if (!emblem) {
+      emblem = document.createElement('span');
+      emblem.className = 'caret-emblem';
+      emblem.setAttribute('aria-hidden', 'true');
+      element.append(emblem);
+    }
+    emblem.dataset.weapon = this.weapon;
+    emblem.innerHTML = caretWeaponSvg(this.weapon);
   }
 }
