@@ -252,6 +252,43 @@
   color: var(--purple);
   font-size: 12px;
 }
+.guild-todo-preview {
+  margin-top: 7px;
+  padding: 7px 8px;
+  border: 1px solid color-mix(in srgb, var(--guild-tone) 24%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--guild-tone) 5%, transparent);
+}
+.guild-todo-preview ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.guild-todo-preview li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.guild-todo-link {
+  min-width: 0;
+  color: var(--purple);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 42%, transparent);
+  text-underline-offset: 2px;
+}
+.guild-todo-link:hover {
+  text-decoration-color: currentColor;
+}
+.guild-todo-state {
+  flex: none;
+  color: var(--muted);
+  font-size: 10px;
+}
 .guild-offer .guild-card-details {
   color: var(--guild-tone);
   font-size: 11px;

@@ -78,6 +78,11 @@ export interface GuildHistoryEntry {
 }
 export const guildHistoryLimit = 12;
 
+export interface GuildTodo {
+  id: string;
+  text: string;
+}
+
 export interface GuildCard {
   type: GuildType;
   difficulty: 'light' | 'normal' | 'challenge';
@@ -86,6 +91,7 @@ export interface GuildCard {
   age: 0 | 1 | 2;
   before?: string;
   page?: { id: string; title: string };
+  todos?: readonly GuildTodo[];
   rewards?: TaskCompletion['rewards'];
 }
 
@@ -197,6 +203,26 @@ function cutoff(day: string, days: number) {
   return date.toISOString().slice(0, 10).replaceAll('-', '') + '000000';
 }
 
+function eligibleTodos(
+  todos: readonly TodoItem[],
+  before: string | undefined,
+  count: number,
+): GuildTodo[] {
+  return [...todos]
+    .filter(
+      ({ created }) => !before || (!!created && /^\d{14}$/.test(created) && created <= before),
+    )
+    .sort(
+      (left, right) =>
+        (left.created ?? '').localeCompare(right.created ?? '') || left.id.localeCompare(right.id),
+    )
+    .slice(0, count)
+    .map(({ id, text }) => ({
+      id,
+      text: text.replace(/\s+/g, ' ').trim().slice(0, 160) || '未命名 Todo',
+    }));
+}
+
 export function guildCandidates(
   day: string,
   preferences: GuildPreferences | undefined,
@@ -217,12 +243,16 @@ export function guildCandidates(
           open.filter(({ created }) => !!created && /^\d{14}$/.test(created) && created <= before)
             .length >= count;
         const age = atLeast(oldest) ? 2 : atLeast(older) ? 1 : 0;
+        const before = age === 2 ? oldest : age === 1 ? older : undefined;
+        const previews = eligibleTodos(open, before, count);
+        if (previews.length < count) continue;
         cards.push({
           type,
           difficulty,
           count,
           age,
-          before: age === 2 ? oldest : age === 1 ? older : undefined,
+          before,
+          todos: previews,
         });
       }
       continue;
@@ -394,6 +424,13 @@ function validCard(card: GuildCard): boolean {
     (card.blocks === undefined || (card.type === 'tidy' && [1, 2, 3].includes(card.blocks))) &&
     (card.before === undefined ||
       (card.type === 'todo' && typeof card.before === 'string' && /^\d{14}$/.test(card.before))) &&
+    (card.todos === undefined ||
+      (card.type === 'todo' &&
+        Array.isArray(card.todos) &&
+        card.todos.length > 0 &&
+        card.todos.length <= card.count &&
+        card.todos.every(validTodo) &&
+        new Set(card.todos.map(({ id }) => id)).size === card.todos.length)) &&
     (card.page === undefined ||
       (card.type !== 'todo' &&
         !!card.page &&
@@ -401,5 +438,17 @@ function validCard(card: GuildCard): boolean {
         !!card.page.id &&
         typeof card.page.title === 'string' &&
         card.page.title.length <= 120))
+  );
+}
+
+function validTodo(todo: unknown): todo is GuildTodo {
+  if (!todo || typeof todo !== 'object' || Array.isArray(todo)) return false;
+  const value = todo as Partial<GuildTodo>;
+  return (
+    typeof value.id === 'string' &&
+    !!value.id &&
+    typeof value.text === 'string' &&
+    !!value.text &&
+    value.text.length <= 160
   );
 }
