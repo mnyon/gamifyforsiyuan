@@ -45,7 +45,7 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
   }
   constructor(
     credentials: Credentials,
-    fetcher: typeof fetch = fetch,
+    fetcher: typeof fetch = (input, init) => fetch(input, init),
     now = () => Date.now(),
     storage: KeyValueStore | null = defaultStorage(),
   ) {

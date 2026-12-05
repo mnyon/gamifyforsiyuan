@@ -51,8 +51,10 @@ export class GamifyView {
     css,
     onConnect,
     onSound,
+    onExportDiagnostics,
     onAdventureLoad,
     onAdventureAction,
+    onGuildCommand,
     onOpenNote,
     mapCache,
   }: ViewOptions) {
@@ -66,7 +68,7 @@ export class GamifyView {
         <div class="dashboard">
           <div class="scene"><div class="orbit"></div><i class="star s1">✦</i><i class="star s2">✧</i><i class="star s3">·</i><i class="star s4">✦</i><div class="moon-halo"></div><div class="moon"></div><div class="hill back"></div><div class="hill front"></div><div class="pedestal"></div><i class="mote-ambient m1"></i><i class="mote-ambient m2"></i><i class="mote-ambient m3"></i><i class="mote-ambient m4"></i><div class="ground-glow"></div><div class="avatar" role="img" aria-label="Habitica 角色"><span class="placeholder">✧</span></div></div>
           <div class="identity"><span class="eyebrow player-caption">YOUR ADVENTURE</span><h2 class="player-name">冒险，从这里开始</h2><div class="player-meta">连接你的 Habitica 角色</div></div>
-          <div class="vitals" hidden><div class="bar-label"><span><i class="heart">♥</i> 生命值</span><span class="hp-text"></span></div><div class="track hp"><span></span></div><div class="coins"><span>◈ <b class="gold">0</b> 金币</span><span class="level"></span></div></div>
+          <div class="vitals" hidden><div class="bar-label"><span><i class="heart">♥</i> 生命值</span><span class="hp-text"></span></div><div class="track hp"><span></span></div><div class="coins"><span>◈ <b class="gold">0</b> <span class="gold-label">金币</span></span><span class="level"></span></div></div>
           <div class="notice" role="status"></div>
         </div>
         <form class="settings" hidden autocomplete="off"><span class="eyebrow">连接你的冒险</span><h2>与 Habitica 同行</h2><p>完成笔记里的小事，也让角色向前一步。</p><label>User ID<input name="userId" required spellcheck="false" autocomplete="off" placeholder="Habitica 用户 ID"></label><label>API Token<input name="token" type="password" required autocomplete="off" placeholder="Habitica API Token"></label><a href="https://habitica.com/user/settings/api" target="_blank" rel="noopener noreferrer">在 Habitica 中查看连接信息 ↗</a><label class="sound"><input name="sound" type="checkbox" checked> 完成音效<span>轻巧、短促的回应</span></label><button class="primary" type="submit">连接并保存</button><p class="privacy">凭据仅保存在当前设备；不上传笔记内容。连接时会创建一个最低难度的专用正向习惯。</p><div class="form-status" role="status"></div></form>
@@ -77,6 +79,13 @@ export class GamifyView {
     this.effects = new RewardEffects(this);
     this.effectTimers = new Set();
     required(this.root, '.settings > p').textContent = '连接你的 Habitica 角色。';
+    if (onExportDiagnostics) {
+      const exportButton = document.createElement('button');
+      exportButton.type = 'button';
+      exportButton.textContent = '导出诊断日志';
+      exportButton.onclick = onExportDiagnostics;
+      required(this.root, '.form-status').before(exportButton);
+    }
     document.body.append(this.host);
     this.card = required(this.root, '.card');
     this.scene = new SceneFeedback(this);
@@ -138,6 +147,7 @@ export class GamifyView {
     input(form, 'sound').onchange = () => onSound(input(form, 'sound').checked);
     this.adventure = new AdventureView(this, {
       onLoad: onAdventureLoad,
+      onGuildCommand,
       onAction: onAdventureAction,
     });
     this.outside = (event) => {
@@ -235,7 +245,8 @@ export class GamifyView {
       required(this.root, '.hp span').style.width =
         `${Math.max(0, Math.min(100, ((user.stats?.hp || 0) / max) * 100))}%`;
       text('.gold', Number(user.stats?.gp || 0).toFixed(2));
-      text('.level', `${testMode ? '已模拟' : '已领取'} ${state.total} 次奖励`);
+      text('.gold-label', testMode ? '模拟金币' : '金币');
+      text('.level', `${testMode ? '已模拟' : '已领取'} ${state.total} 次 Habitica 奖励`);
       const key = avatarSignature(user);
       if (key !== this.avatarKey) {
         this.avatarKey = key;

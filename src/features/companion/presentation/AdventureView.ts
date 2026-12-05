@@ -1,5 +1,12 @@
 import { required, errorMessage } from '../../../presentation/elements.js';
 import type { GamifyView } from '../../../presentation/GamifyView.js';
+import {
+  GUILD_ENTRY,
+  GUILD_PANEL,
+  renderGuild,
+  type GuildSnapshot,
+} from '../../task/presentation/GuildPanel.js';
+import type { GuildCommand } from '../../task/application/guildRound.js';
 import type {
   CompanionUser,
   CompanionContent,
@@ -8,8 +15,10 @@ import type {
   RewardPresentation,
 } from '../domain/types.js';
 export type AdventurePage = 'home' | 'shop' | 'bag';
+type AdventurePanel = AdventurePage | 'guild';
 export interface AdventureOptions {
   onLoad?: (page: AdventurePage) => Promise<void>;
+  onGuildCommand?: (command: GuildCommand) => Promise<void>;
   onAction?: (kind: 'buy' | 'cast' | 'equip', key: string) => Promise<ArmoireResult | void>;
 }
 export interface AdventureSnapshot {
@@ -19,6 +28,7 @@ export interface AdventureSnapshot {
   busy?: boolean;
   blocked?: string;
   testMode?: boolean;
+  guild?: GuildSnapshot;
 }
 import { assetURL, resourceLimits } from '../application/projections.js';
 import { SkillPanel } from './SkillPanel.js';
@@ -39,14 +49,18 @@ export class AdventureView {
   root: ShadowRoot;
   onLoad: NonNullable<AdventureOptions['onLoad']>;
   onAction: NonNullable<AdventureOptions['onAction']>;
-  page: AdventurePage;
+  page: AdventurePanel;
   base: string;
   shopButton: HTMLButtonElement;
   bagButton: HTMLButtonElement;
+  private readonly guildButton: HTMLButtonElement;
+  private readonly onGuildCommand?: AdventureOptions['onGuildCommand'];
+  private guildSignature = '';
+  private guild?: GuildSnapshot;
   element: HTMLDivElement;
   overlay: HTMLDivElement;
   keydown: (event: KeyboardEvent) => void;
-  previousPage?: AdventurePage;
+  previousPage?: Exclude<AdventurePanel, 'home'>;
   user: CompanionUser | null = null;
   content?: CompanionContent | null;
   shops?: AdventureSnapshot['shops'];
@@ -62,18 +76,26 @@ export class AdventureView {
   private readonly chestOverlay: ChestOverlay;
   constructor(
     view: GamifyView,
-    { onLoad = async () => {}, onAction = async () => {} }: AdventureOptions = {},
+    { onLoad = async () => {}, onAction = async () => {}, onGuildCommand }: AdventureOptions = {},
   ) {
     this.view = view;
     this.root = view.root;
     this.onLoad = onLoad;
     this.onAction = onAction;
+    this.onGuildCommand = onGuildCommand;
     this.page = 'home';
     this.base = `/plugins/gamify-for-siyuan/assets/`;
     const identity = required(this.root, '.identity');
     const info = document.createElement('div');
     while (identity.firstChild) info.append(identity.firstChild);
     identity.append(info);
+    this.guildButton = this.node('button', 'guild-entry');
+    this.guildButton.type = 'button';
+    this.guildButton.hidden = true;
+    this.guildButton.setAttribute('aria-controls', 'guild-panel');
+    this.guildButton.innerHTML = GUILD_ENTRY;
+    this.guildButton.onclick = () => this.navigate('guild');
+    info.append(this.guildButton);
     const shop = document.createElement('button');
     shop.className = 'shop-entry';
     shop.type = 'button';
@@ -91,12 +113,6 @@ export class AdventureView {
     this.bagButton = bag;
     bag.onclick = () => this.navigate('bag');
     const vitals = required(this.root, '.vitals');
-    // The shared gold readout carries the official coin art so the shop header
-    // and the card prices agree on what the symbol means. Only the leading ◈
-    // glyph is replaced; the amount and the 金币 label stay untouched.
-    const coins = required(this.root, '.coins .gold').parentElement as HTMLElement;
-    coins.firstChild?.remove();
-    coins.prepend(this.currency('shop_gold', '金币', 'coins-art', '◉'));
     for (const [kind, label] of [
       ['xp', '✦ 经验值'],
       ['mp', '◆ 法力值'],
@@ -109,6 +125,7 @@ export class AdventureView {
     this.element = document.createElement('div');
     this.element.className = 'adventure';
     this.element.innerHTML = `<section class="skill-section"><div class="section-label"><span>职业技能</span></div><div class="skills"></div><p class="skill-guidance">需指定任务或成员的技能，暂时不支持释放。</p></section><section class="adventure-shop" hidden><button class="back">← 返回角色</button><div class="shop-top"><div><span class="eyebrow">THE TRAVELER'S GOODS</span><h2>旅人商店</h2></div><span class="shop-gold"><span class="currency-label">金币</span><span class="currency-value"></span></span></div><div class="market-panorama"><img data-src="${this.base}market_banner_npc-crop.png" alt="商人 Alex"><span class="merchant-name">◆ Alex ◆</span></div><div class="equipment-shelf"><div class="products"></div></div><p class="shop-state" role="status"></p></section><section class="adventure-bag" hidden><button class="back">← 返回角色</button><div class="bag-heading bag-heading-merged"><div class="bag-title-art">${PACK_ART}</div><div class="bag-title-copy"><span class="label">YOUR ADVENTURE KIT</span><h2>冒险背包</h2></div><span class="bag-total"></span><span class="bag-heading-star" aria-hidden="true">✧</span></div><div class="bag-tabs" role="group" aria-label="背包分类"></div><div class="bag-grid"></div><div class="bag-detail" aria-live="polite"></div></section><p class="adventure-status" role="status"></p>`;
+    this.element.insertAdjacentHTML('beforeend', GUILD_PANEL);
     required(this.root, '.vitals').after(this.element);
     this.element
       .querySelectorAll<HTMLElement>('.back')
@@ -223,17 +240,22 @@ export class AdventureView {
     const n = required(this.root, selector);
     if (n) n.textContent = value;
   }
-  async navigate(page: AdventurePage) {
+  async navigate(page: AdventurePanel) {
     if (!this.overlay.hidden) this.dismiss();
     this.page = page;
     this.updateVisibility();
     this.view.card.scrollTop = 0;
     if (page === 'home') {
-      (this.previousPage === 'bag' ? this.bagButton : this.shopButton).focus();
+      const entry = { bag: this.bagButton, shop: this.shopButton, guild: this.guildButton };
+      if (this.previousPage) entry[this.previousPage].focus();
       return;
     }
     this.previousPage = page;
     required(this.element, `.adventure-${page} .back`).focus();
+    if (page === 'guild') {
+      this.updateGuild();
+      return;
+    }
     this.text('.adventure-status', '正在读取…');
     try {
       await this.onLoad(page);
@@ -249,7 +271,26 @@ export class AdventureView {
         !home || (!this.user && selector !== '.scene' && selector !== '.identity');
     required(this.root, '.adventure-shop').hidden = this.page !== 'shop';
     required(this.root, '.adventure-bag').hidden = this.page !== 'bag';
-    this.bagButton.hidden = this.shopButton.hidden = !this.user || this.testMode;
+    required(this.root, '.adventure-guild').hidden = this.page !== 'guild';
+    required(this.root, '.adventure-status').hidden = this.page === 'guild';
+    this.guildButton.hidden =
+      this.bagButton.hidden =
+      this.shopButton.hidden =
+        !this.user || this.testMode;
+  }
+  private updateGuild() {
+    if (this.page !== 'guild' || !this.guild || !this.onGuildCommand) return;
+    const signature = JSON.stringify(this.guild);
+    if (this.guildSignature === signature) return;
+    this.guildSignature = signature;
+    const panel = required(this.element, '.adventure-guild');
+    renderGuild(panel, this.guild, (command) => {
+      const status = required(panel, '.guild-status');
+      status.textContent = '';
+      void this.onGuildCommand?.(command).catch((error) => {
+        status.textContent = errorMessage(error);
+      });
+    });
   }
   update({
     user,
@@ -258,6 +299,7 @@ export class AdventureView {
     busy = false,
     blocked = '',
     testMode = false,
+    guild,
   }: AdventureSnapshot = {}) {
     this.user = user || null;
     this.content = content;
@@ -265,13 +307,22 @@ export class AdventureView {
     this.busy = busy;
     this.blocked = blocked;
     this.testMode = testMode;
+    this.guild = guild;
     if (!user || testMode) this.page = 'home';
     this.updateVisibility();
-    if (user && !testMode)
+    this.updateGuild();
+    if (user && !testMode) {
+      // Load the public currency art when the balance first becomes visible.
+      const coins = required(this.root, '.coins .gold').parentElement as HTMLElement;
+      if (coins.firstChild?.nodeType === Node.TEXT_NODE) {
+        coins.firstChild.remove();
+        coins.prepend(this.currency('shop_gold', '金币', 'coins-art', '◉'));
+      }
       for (const img of this.root.querySelectorAll<HTMLImageElement>('img[data-src]')) {
         img.src = img.dataset.src || '';
         delete img.dataset.src;
       }
+    }
     if (!user) {
       this.element.hidden = true;
       return;

@@ -1,0 +1,354 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  canDrawGuildRound,
+  cardRewards,
+  drawGuildRound,
+  guildCandidates,
+  guildCard,
+  guildOffer,
+  validateGuildRound,
+} from '../src/features/task/application/guildRound.ts';
+import { prepareGuildCommand } from '../src/features/task/application/guildCommands.ts';
+import {
+  observeGuildTodos,
+  widenGuildTodoRun,
+} from '../src/features/task/application/observeGuildTodos.ts';
+import { applyTaskObservation } from '../src/features/task/domain/objectives.ts';
+import { parseProgress } from '../src/features/progress/adapters/progressSchema.ts';
+import {
+  calendarDay,
+  newProgress,
+  TodoProgress,
+} from '../src/features/progress/domain/TodoProgress.ts';
+import { stageTaskUpdate } from '../src/features/task/adapters/TaskRewardQueue.ts';
+import type { PageCandidate, TodoItem } from '../src/features/task/domain/types.ts';
+
+const oldTodo: TodoItem = {
+  id: 'todo',
+  status: 'open',
+  text: 'todo',
+  rootId: 'page',
+  parentId: null,
+  type: 'i',
+  subtype: 't',
+  markdown: '* [ ] todo',
+  content: 'todo',
+  created: '20250101000000',
+  updated: null,
+};
+const shortPage: PageCandidate = {
+  id: 'short',
+  title: '留白',
+  notebookId: 'book',
+  path: '/留白',
+  updated: '20240101000000',
+  blockCount: 1,
+  characterCount: 0,
+  textOnly: true,
+};
+
+test('an aged guild task accepts a qualifying Todo outside the original list after confirmation', async () => {
+  const { source, context } = fixture();
+  const { round } = await prepareGuildCommand(source, {}, { kind: 'draw' }, context);
+  const { run } = await prepareGuildCommand(
+    source,
+    { round },
+    {
+      kind: 'choose',
+      roundId: round.id,
+      offerId: round.offerIds[0],
+    },
+    context,
+  );
+  assert.ok(run?.objective.kind === 'complete-todos' && run.objective.by === 'workspace');
+  const old = widenGuildTodoRun(
+    {
+      ...run,
+      objective: { ...run.objective, by: 'block', candidateIds: ['todo'] },
+    },
+    round,
+  );
+  assert.deepEqual(old, run);
+  const ordinary = new TodoProgress(newProgress(), () => 'ordinary');
+  const alreadySpent = 'different-old-todo';
+  ordinary.state.used[calendarDay(101)] = { [alreadySpent]: 'spent' };
+  assert.equal(ordinary.localChange(alreadySpent, true, 101), false);
+  const first = observeGuildTodos(run, {
+    todos: [{ id: alreadySpent, done: true, created: '20250102000000' }],
+    local: new Map([[alreadySpent, { at: 101, done: true }]]),
+    previous: null,
+    previousAt: 0,
+    at: 102,
+    confirmationMs: 60000,
+  });
+  assert.equal(first.completion, undefined);
+  const stored = parseProgress(
+    JSON.parse(
+      JSON.stringify({
+        ...ordinary.state,
+        account: context.accountId,
+        guildRound: round,
+        taskRun: first,
+      }),
+    ),
+  ).taskRun!;
+  const verified = observeGuildTodos(stored, {
+    todos: [
+      { id: 'too-new', done: true, created: '20261201000000' },
+      { id: alreadySpent, done: true, created: '20250102000000' },
+    ],
+    local: new Map([['too-new', { at: 101, done: true }]]),
+    previous: null,
+    previousAt: 0,
+    at: 60101,
+    confirmationMs: 60000,
+  });
+  assert.equal(verified.completion?.completedAt, 60101);
+  assert.ok(verified.objective.kind === 'complete-todos');
+  assert.deepEqual(verified.objective.matchedIds, [alreadySpent]);
+  assert.equal(ordinary.state.rewards.length, 0);
+});
+
+function fixture() {
+  let next = 0;
+  const source = {
+    async findTodos(): Promise<TodoItem[]> {
+      return [oldTodo, { ...oldTodo, id: 'b' }, { ...oldTodo, id: 'c' }];
+    },
+    async findBlocks() {
+      return [];
+    },
+    async findPages() {
+      return [];
+    },
+    async getPageTextStats() {
+      return null;
+    },
+    async findPageCandidates(): Promise<PageCandidate[]> {
+      return [];
+    },
+  };
+  const context = {
+    accountId: 'player',
+    day: '2026-12-03',
+    id: () => `id-${++next}`,
+    now: () => 100,
+    random: () => 0,
+  };
+  return { source, context };
+}
+
+test('abandonment retains the round and skips one card; reroll is free once and survives reload', async () => {
+  const { source, context } = fixture();
+  const { round } = await prepareGuildCommand(source, {}, { kind: 'draw' }, context);
+  assert.deepEqual(
+    round.cards?.slice(0, 2).map((card) => card.difficulty),
+    ['light', 'challenge'],
+  );
+  const todoId = round.offerIds[0];
+  const writeId = round.offerIds[1];
+  source.findTodos = async () => [];
+  await assert.rejects(
+    prepareGuildCommand(
+      source,
+      { round },
+      { kind: 'choose', roundId: round.id, offerId: todoId },
+      context,
+    ),
+    /不满足领取条件/,
+  );
+  const active = await prepareGuildCommand(
+    source,
+    { round },
+    { kind: 'choose', roundId: round.id, offerId: writeId },
+    context,
+  );
+  const state = parseProgress(
+    JSON.parse(
+      JSON.stringify({
+        ...newProgress(),
+        account: context.accountId,
+        guildRound: active.round,
+        taskRun: active.run,
+      }),
+    ),
+  );
+  assert.ok(state.taskRun);
+  const abandoned = await prepareGuildCommand(
+    source,
+    { round: state.guildRound, run: state.taskRun },
+    { kind: 'abandon', runId: state.taskRun.id },
+    context,
+  );
+  assert.deepEqual(abandoned.round, { ...state.guildRound, skipped: [writeId] });
+  assert.equal(abandoned.run, undefined);
+  await assert.rejects(
+    prepareGuildCommand(
+      source,
+      abandoned,
+      { kind: 'choose', roundId: round.id, offerId: writeId },
+      context,
+    ),
+    /不可领取/,
+  );
+  const rerolled = await prepareGuildCommand(
+    source,
+    abandoned,
+    { kind: 'reroll', roundId: round.id },
+    context,
+  );
+  assert.equal(rerolled.round.offerIds.length, 3);
+  assert.ok(rerolled.round.offerIds.every((id) => !round.offerIds.includes(id)));
+  const restored = JSON.parse(JSON.stringify(rerolled.round));
+  validateGuildRound(restored);
+  await assert.rejects(
+    prepareGuildCommand(
+      source,
+      { round: restored },
+      { kind: 'reroll', roundId: restored.id },
+      context,
+    ),
+    /已用完/,
+  );
+  assert.equal(canDrawGuildRound(context.day, restored), false);
+  assert.equal(canDrawGuildRound('2026-12-04', restored), true);
+  assert.equal(canDrawGuildRound('2026-12-04', round, active.run), false);
+});
+
+test('a workspace edit can complete a claimed task and restore reward and preference history together', async () => {
+  const { source, context } = fixture();
+  const { round } = await prepareGuildCommand(source, {}, { kind: 'draw' }, context);
+  const { run } = await prepareGuildCommand(
+    source,
+    { round },
+    { kind: 'choose', roundId: round.id, offerId: round.offerIds[1] },
+    context,
+  );
+  assert.ok(run);
+  const completed = applyTaskObservation(run, {
+    kind: 'text-edit',
+    id: 'edit',
+    blockId: 'block',
+    at: 101,
+    inserted: 300,
+    deleted: 0,
+  });
+  const next = stageTaskUpdate(
+    { ...newProgress(), account: context.accountId, guildRound: round, taskRun: run },
+    { run: completed },
+  );
+  const restored = parseProgress(JSON.parse(JSON.stringify(next)));
+  assert.equal(restored.taskRun?.completion?.completedAt, 101);
+  assert.equal(restored.taskRewards?.effects[0].remaining, 1);
+  assert.equal(restored.rewards.length, 1);
+  assert.equal(restored.guildHistory?.[0].type, 'write');
+});
+
+test('page offers respect type preference, classify candidates and preserve frozen rewards after reload', async () => {
+  const { source, context } = fixture();
+  source.findTodos = async () => {
+    throw new Error('disabled Todo should not query');
+  };
+  source.findPageCandidates = async () => [
+    shortPage,
+    {
+      ...shortPage,
+      id: 'long',
+      title: '长文',
+      path: '/长文',
+      blockCount: 40,
+      characterCount: 2000,
+    },
+    { ...shortPage, id: 'image', textOnly: false },
+    { ...shortPage, id: 'template', path: '/模板/空页' },
+  ];
+  const { round } = await prepareGuildCommand(
+    source,
+    { preferences: { todo: false } },
+    { kind: 'draw' },
+    context,
+  );
+  const restored = parseProgress(
+    JSON.parse(JSON.stringify({ ...newProgress(), account: context.accountId, guildRound: round })),
+  ).guildRound!;
+  assert.ok(restored.cards?.every((card) => card.type !== 'todo'));
+  const page = guildCard(restored, restored.offerIds[1]);
+  assert.equal(page?.page?.id, shortPage.id);
+  assert.equal(page?.age, 2);
+  const bonus = cardRewards(page!)[1];
+  assert.equal(bonus?.kind === 'timed-bonus-score' && bonus.maxBonusScores, 3);
+  const candidates = guildCandidates(
+    context.day,
+    { todo: false },
+    [],
+    await source.findPageCandidates(),
+  );
+  assert.ok(candidates.some((card) => card.page?.id === 'long' && card.type === 'tidy'));
+  assert.ok(candidates.every((card) => card.page?.id !== 'image' && card.page?.id !== 'template'));
+  await assert.rejects(
+    prepareGuildCommand(
+      source,
+      { round: restored },
+      {
+        kind: 'choose',
+        roundId: restored.id,
+        offerId: restored.offerIds[1],
+      },
+      context,
+    ),
+    /不满足领取条件/,
+  );
+});
+
+test('recent completion preference changes only the third slot and retains diversity', () => {
+  const { context } = fixture();
+  const candidates = guildCandidates(
+    context.day,
+    undefined,
+    [oldTodo, { ...oldTodo, id: 'b' }],
+    [],
+  );
+  const counts = [false, true].map((preferred) => {
+    let writeCards = 0,
+      otherCards = 0;
+    for (let i = 0; i < 100; i++) {
+      const samples = [0, 0, (i + 0.5) / 100];
+      const round = drawGuildRound('round', context.day, () => samples.shift()!, {
+        candidates,
+        history: preferred
+          ? Array.from({ length: 6 }, () => ({ type: 'write', id: 'another-card' }))
+          : [],
+      });
+      assert.deepEqual(
+        round.cards?.slice(0, 2).map((card) => card.difficulty),
+        ['light', 'challenge'],
+      );
+      if (round.cards?.[2].type === 'write') writeCards++;
+      else otherCards++;
+    }
+    assert.ok(otherCards > 0);
+    return writeCards;
+  });
+  assert.ok(counts[1] > counts[0]);
+});
+
+test('legacy offers retain their former reward and exhausted rerolls retain the free use', () => {
+  const { context } = fixture();
+  const legacy = {
+    id: 'legacy',
+    day: context.day,
+    offerIds: ['todo-1', 'write-120', 'tidy-40'],
+    skipped: [],
+    rerolled: false,
+  };
+  validateGuildRound(legacy);
+  assert.equal(guildOffer('write-120', legacy)?.definition.rewards[0].kind, 'timed-bonus-score');
+  const candidates = guildCandidates(context.day, { write: false, tidy: false }, [oldTodo], []);
+  const previous = drawGuildRound('one', context.day, () => 0, { candidates });
+  assert.throws(
+    () => drawGuildRound('two', context.day, () => 0, { candidates, previous }),
+    /次数已保留/,
+  );
+  assert.equal(previous.rerolled, false);
+});

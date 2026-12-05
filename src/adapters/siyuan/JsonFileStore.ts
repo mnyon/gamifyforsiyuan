@@ -14,7 +14,7 @@ export class JsonFileStore {
     name: string,
     readonly filename:
       'progress.json' | 'connection.json' | 'reward-audit.json' | 'world-map-cache.json',
-    public fetcher: FileFetcher = fetch,
+    public fetcher: FileFetcher = (input, init) => fetch(input, init),
   ) {
     if (!/^[a-z0-9-]+$/i.test(name)) throw new Error('插件存储名称不正确');
     this.path = '/data/storage/petal/' + name + '/' + filename;

@@ -1,4 +1,14 @@
-import type { ProgressState } from '../domain/types.js';
+import {
+  guildHistoryLimit,
+  guildTypes,
+  validateGuildRound,
+  type GuildType,
+} from '../../task/application/guildRound.js';
+import {
+  validateStoredTaskRun,
+  validateTaskRewardLedger,
+  type TaskRewardProgress,
+} from '../../task/adapters/TaskRewardQueue.js';
 
 type ObjectValue = Record<string, unknown>;
 function object(value: unknown): value is ObjectValue {
@@ -32,13 +42,50 @@ function optionalNumber(value: ObjectValue, fields: string[], field: string): vo
 }
 
 /** Validate without defaults or field stripping: never silently reset old financial state. */
-export function parseProgress(value: unknown): ProgressState {
+export function parseProgress(value: unknown): TaskRewardProgress {
   requireValue(object(value), 'document');
   requireValue(value.version === 1, 'version');
   requireValue(value.target === null || (integer(value.target) && value.target > 0), 'target');
   requireValue(integer(value.total), 'total');
   for (const key of ['alias', 'account'])
     requireValue(value[key] === undefined || text(value[key]), key);
+  if (value.taskRewards !== undefined) {
+    requireValue(text(value.account), 'taskRewards.account');
+    validateTaskRewardLedger(value.taskRewards);
+  }
+  if (value.taskRun !== undefined)
+    validateStoredTaskRun(value.taskRun, value.account, value.taskRewards);
+  if (value.guildRound !== undefined) {
+    requireValue(text(value.account), 'guildRound.account');
+    validateGuildRound(value.guildRound);
+    requireValue(date(value.guildRound.day), 'guildRound.day');
+    if (value.taskRun)
+      requireValue(
+        value.guildRound.offerIds.includes(value.taskRun.definitionId) &&
+          !value.guildRound.skipped.includes(value.taskRun.definitionId),
+        'guildRound.taskRun',
+      );
+  }
+  if (value.guildPreferences !== undefined)
+    requireValue(
+      text(value.account) &&
+        object(value.guildPreferences) &&
+        Object.entries(value.guildPreferences).every(
+          ([key, flag]) => guildTypes.includes(key as GuildType) && typeof flag === 'boolean',
+        ),
+      'guildPreferences',
+    );
+  if (value.guildHistory !== undefined)
+    requireValue(
+      text(value.account) &&
+        Array.isArray(value.guildHistory) &&
+        value.guildHistory.length <= guildHistoryLimit &&
+        value.guildHistory.every(
+          (entry: unknown) =>
+            object(entry) && text(entry.id) && guildTypes.includes(entry.type as GuildType),
+        ),
+      'guildHistory',
+    );
   const used = new Map(entries(value.used, 'used'));
   for (const [day, rows] of used) {
     requireValue(date(day), 'used.day');
@@ -64,7 +111,8 @@ export function parseProgress(value: unknown): ProgressState {
       'rewards.status',
     );
     requireValue(
-      reward.kind === undefined || reward.kind === 'editing' || reward.kind === 'maintenance',
+      reward.kind === undefined ||
+        ['editing', 'maintenance', 'task-completion', 'task-bonus'].includes(reward.kind as string),
       'rewards.kind',
     );
     requireValue(
@@ -127,5 +175,5 @@ export function parseProgress(value: unknown): ProgressState {
     }
   }
   // Every accessed field is checked above; unknown extension fields intentionally survive round trips.
-  return value as unknown as ProgressState;
+  return value as unknown as TaskRewardProgress;
 }

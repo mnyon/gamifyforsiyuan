@@ -1,6 +1,6 @@
 /** Existing v1 JSON format. Optional receipt fields also support legacy records. */
 export type RewardStatus = 'queued' | 'sending' | 'uncertain' | 'sent';
-export type RewardKind = 'editing' | 'maintenance';
+export type RewardKind = 'editing' | 'maintenance' | 'task-completion' | 'task-bonus';
 export interface Reward {
   id: string;
   status: RewardStatus;
@@ -53,6 +53,7 @@ export interface ProgressState {
 }
 export interface TaskRow {
   id: string;
+  created?: string;
   markdown: string;
 }
 export interface BlockEdit {

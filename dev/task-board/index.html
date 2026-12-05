@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>冒险任务 · Gamify for SiYuan</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #eeeaf7;
+        --muted: #ada5bf;
+        --panel: #201e2c;
+        --line: #ffffff16;
+        --mint: #a8e8c9;
+        --purple: #c5acf9;
+        --gold: #eac787;
+        font:
+          14px/1.65 system-ui,
+          'Segoe UI',
+          'Microsoft YaHei',
+          sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        display: grid;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 36px 24px;
+        color: var(--ink);
+        background: radial-gradient(ellipse at 50% 12%, #2a243c, transparent 66%), #15131d;
+      }
+
+      .panel {
+        width: min(100%, 960px);
+        margin: auto;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        background: var(--panel);
+        box-shadow: 0 28px 90px #08060d8c;
+      }
+
+      .intro {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        min-height: 190px;
+        padding: 30px 32px 28px;
+        border-bottom: 1px solid var(--line);
+        background:
+          radial-gradient(ellipse at 85% 70%, #51406880, transparent 60%),
+          linear-gradient(115deg, #272438, #302842);
+      }
+
+      .intro::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        top: -92px;
+        right: 24px;
+        width: 330px;
+        aspect-ratio: 1;
+        border: 1px solid #d1baff24;
+        border-radius: 50%;
+        box-shadow:
+          inset 0 0 0 24px #d1baff06,
+          inset 0 0 0 25px #d1baff16;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 0 0 14px;
+        color: var(--mint);
+        font-size: 12px;
+        font-weight: 650;
+        letter-spacing: 1px;
+      }
+      .brand-mark {
+        width: 22px;
+        height: 22px;
+        object-fit: contain;
+        filter: invert(87%) sepia(22%) saturate(530%) hue-rotate(85deg);
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(28px, 5vw, 42px);
+        font-weight: 650;
+        line-height: 1.2;
+      }
+      .intro > p:last-of-type {
+        margin: 10px 0 0;
+        color: #d5cce3;
+      }
+      .sky {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        color: #d9c7f1;
+      }
+      .moon {
+        position: absolute;
+        top: 45px;
+        right: 111px;
+        width: 68px;
+        height: 68px;
+        border-radius: 50%;
+        box-shadow:
+          -15px 9px 0 -4px #e7d2a9,
+          -21px 11px 25px -11px #e7d2a972;
+        transform: rotate(-24deg);
+      }
+      .star {
+        position: absolute;
+        top: var(--top);
+        right: var(--right);
+        font-size: var(--size);
+        opacity: 0.75;
+      }
+
+      .offers {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 15px;
+        margin: 0;
+        padding: 23px;
+        list-style: none;
+      }
+
+      .offer {
+        --tone: var(--mint);
+        --glow: #a8e8c924;
+        display: grid;
+        grid-template-rows: auto auto 1fr auto;
+        min-width: 0;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        background: #262334;
+      }
+
+      .offer:nth-child(2) {
+        --tone: var(--purple);
+        --glow: #c5acf933;
+      }
+      .offer:nth-child(3) {
+        --tone: var(--gold);
+        --glow: #eac7872b;
+      }
+
+      .art {
+        display: grid;
+        position: relative;
+        isolation: isolate;
+        place-items: center;
+        height: 104px;
+        overflow: hidden;
+        border-bottom: 1px solid var(--line);
+        background: radial-gradient(ellipse at center, var(--glow), transparent 72%), #ffffff02;
+        color: var(--tone);
+      }
+
+      .art::before,
+      .art::after {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        width: 86px;
+        aspect-ratio: 1;
+        border: 1px solid var(--glow);
+        border-radius: 50%;
+      }
+      .art::after {
+        width: 72px;
+        border-style: dashed;
+      }
+      .crest {
+        display: grid;
+        place-items: center;
+        width: 46px;
+        aspect-ratio: 1;
+        border: 1px solid var(--tone);
+        border-radius: 11px;
+        transform: rotate(45deg);
+        background: #242130;
+        box-shadow: 0 0 22px var(--glow);
+      }
+      .crest span {
+        transform: rotate(-45deg);
+        font-size: 24px;
+        line-height: 1;
+      }
+
+      .task {
+        padding: 16px 16px 12px;
+      }
+      .kind {
+        margin: 0 0 3px;
+        color: var(--tone);
+        font-size: 11px;
+        font-weight: 650;
+        letter-spacing: 1px;
+      }
+      h2 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.35;
+      }
+      .description {
+        margin: 7px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .reward {
+        min-height: 88px;
+        margin: 0 16px;
+        padding: 12px 0;
+        border-top: 1px solid var(--line);
+      }
+      .reward dt {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .reward dd {
+        margin: 3px 0 0;
+        color: var(--gold);
+        font-size: 13px;
+        font-weight: 650;
+      }
+      .reward small {
+        display: block;
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .choose {
+        min-height: 38px;
+        margin: 2px 16px 16px;
+        border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+        border-radius: 9px;
+        color: var(--tone);
+        background: color-mix(in srgb, var(--tone) 9%, #262334);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 650;
+      }
+
+      @media (max-width: 680px) {
+        body {
+          align-items: start;
+          padding: 15px 12px;
+        }
+        .intro {
+          min-height: auto;
+          padding: 22px 18px;
+        }
+        .intro::before {
+          right: -168px;
+        }
+        .sky {
+          opacity: 0.45;
+          transform: translateX(55px);
+        }
+        .moon {
+          top: 26px;
+          right: 100px;
+          width: 48px;
+          height: 48px;
+        }
+        .offers {
+          grid-template-columns: 1fr;
+          gap: 12px;
+          padding: 13px;
+        }
+        .offer {
+          grid-template: auto auto auto / 72px minmax(0, 1fr);
+        }
+        .art {
+          grid-row: span 3;
+          height: 100%;
+          border-right: 1px solid var(--line);
+          border-bottom: 0;
+        }
+        .art::before {
+          width: 57px;
+        }
+        .art::after {
+          width: 49px;
+        }
+        .crest {
+          width: 33px;
+          border-radius: 8px;
+        }
+        .crest span {
+          font-size: 19px;
+        }
+        .task {
+          padding: 12px 13px 9px;
+        }
+        h2 {
+          font-size: 18px;
+        }
+        .reward {
+          min-height: 0;
+          margin-inline: 13px;
+          padding: 8px 0;
+        }
+        .choose {
+          margin: 2px 13px 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel" aria-labelledby="panel-title">
+      <header class="intro">
+        <div class="sky" aria-hidden="true">
+          <span class="moon"></span>
+          <span class="star" style="--top: 29px; --right: 224px; --size: 20px">✦</span>
+          <span class="star" style="--top: 105px; --right: 193px; --size: 13px">✧</span>
+          <span class="star" style="--top: 36px; --right: 64px; --size: 11px">✧</span>
+          <span class="star" style="--top: 121px; --right: 58px; --size: 17px">✦</span>
+        </div>
+        <p class="brand">
+          <img class="brand-mark" src="../../icon.svg" alt="" /> Gamify for SiYuan
+        </p>
+        <h1 id="panel-title">冒险任务</h1>
+        <p>从三个任务中选择一个，完成后领取 Habitica 奖励。</p>
+      </header>
+
+      <ul class="offers">
+        <li class="offer">
+          <div class="art" aria-hidden="true">
+            <div class="crest"><span>✓</span></div>
+          </div>
+          <div class="task">
+            <p class="kind">完成 Todo</p>
+            <h2>清理积压待办</h2>
+            <p class="description">领取后，完成任意 3 条未完成的 Todo。</p>
+          </div>
+          <dl class="reward">
+            <dt>完成奖励</dt>
+            <dd>1 次 Habitica 奖励</dd>
+          </dl>
+          <button class="choose" type="button" disabled aria-label="选择清理积压待办">
+            选择任务
+          </button>
+        </li>
+        <li class="offer">
+          <div class="art" aria-hidden="true">
+            <div class="crest"><span>✎</span></div>
+          </div>
+          <div class="task">
+            <p class="kind">新增文字</p>
+            <h2>续写今日笔记</h2>
+            <p class="description">在「今日笔记」新增至少 200 字。</p>
+          </div>
+          <dl class="reward">
+            <dt>完成奖励</dt>
+            <dd>30 分钟编辑奖励加成</dd>
+            <dd><small>前 3 次编辑奖励，各额外获得 1 次 Habitica 奖励</small></dd>
+          </dl>
+          <button class="choose" type="button" disabled aria-label="选择续写今日笔记">
+            选择任务
+          </button>
+        </li>
+        <li class="offer">
+          <div class="art" aria-hidden="true">
+            <div class="crest"><span>✦</span></div>
+          </div>
+          <div class="task">
+            <p class="kind">维护旧笔记</p>
+            <h2>整理旧笔记</h2>
+            <p class="description">在「读书笔记」里编辑 2 个不同的块，并删除至少 80 字。</p>
+          </div>
+          <dl class="reward">
+            <dt>完成奖励</dt>
+            <dd>1 次 Habitica 奖励</dd>
+          </dl>
+          <button class="choose" type="button" disabled aria-label="选择整理旧笔记">
+            选择任务
+          </button>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>
