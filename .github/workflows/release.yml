@@ -18,7 +18,16 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
-      - name: Create draft release with production package
+      - name: Replace draft release with production package
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/package.zip --draft --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            is_draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft')
+            if [ "$is_draft" != "true" ]; then
+              echo "Release $GITHUB_REF_NAME is already published; refusing to replace it." >&2
+              exit 1
+            fi
+            gh release delete "$GITHUB_REF_NAME" --yes
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/package.zip --draft --title "$GITHUB_REF_NAME" --generate-notes
