@@ -4,28 +4,21 @@ Your Habitica companion, alongside your notes.
 
 ![Your Habitica character in SiYuan](images/01-companion.png)
 
-![A small moment, well spent](images/02-complete.png)
+**Turn everyday progress into character growth.**
 
-![A little gold in the everyday](images/03-reward.png)
+- Write notes and complete todos to earn real Habitica rewards.
+- Sync your character, pet, skills, shop and inventory from Habitica.
+- A living scene with daylight, sun, real moon phases and class-specific writing carets.
 
-![A quiet glow, where thoughts begin](images/04-writing.png)
+Full capabilities require a Habitica account and API Token. Local editing feedback works without connecting.
 
+![Adventurers' Guild: see today's choices first](images/09-guild.png)
 
-Your character, mount and pet travel together, with health, experience and mana at a glance. The RPG action bar supports skills that need no task selection; targeted skills show a clear disabled state.
+![A day, from morning light to moonlight](images/10-sky.png)
 
-![Character, companions and class skills](images/05-adventure.png)
+![Every class has its own small light](images/11-caret.png)
 
-Browse your inventory, equip or unequip battle gear, and find your next reward in the traveler’s shop. Availability and prices come from Habitica; gem purchases open in the official shop.
-
-![Adventure inventory](images/06-backpack.png)
-
-![Traveler’s shop](images/07-market.png)
-
-Give each surprise its moment. Equipment, food and experience from the Enchanted Armoire are determined by Habitica.
-
-![Enchanted Armoire reveal](images/08-armoire.png)
-
-The catalog is prefetched after connecting; the character and inventory share cached data, so panels open without re-downloading and no background polling is needed. Screenshots use fictional account data.
+Screenshots use demonstration data.
 
 [Documentation](docs/Document.md)
 
