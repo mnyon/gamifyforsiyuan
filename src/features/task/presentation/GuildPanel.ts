@@ -162,6 +162,36 @@ export function renderGuild(
       copy.append(meta);
     }
     copy.append(description, reward);
+    if (cardDetails?.todos?.length) {
+      const preview = document.createElement('div');
+      preview.className = 'guild-todo-preview';
+      const label = document.createElement('p');
+      label.className = 'guild-card-details';
+      label.textContent = '符合条件的 Todo · 点击前往';
+      const todos = document.createElement('ul');
+      for (const todo of cardDetails.todos) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.className = 'guild-todo-link';
+        link.href = `siyuan://blocks/${encodeURIComponent(todo.id)}`;
+        link.textContent = todo.text;
+        link.title = todo.text;
+        link.setAttribute('aria-label', `前往 Todo：${todo.text}`);
+        item.append(link);
+        if (
+          run?.objective.kind === 'complete-todos' &&
+          run.objective.matchedIds.includes(todo.id)
+        ) {
+          const state = document.createElement('span');
+          state.className = 'guild-todo-state';
+          state.textContent = '已计入';
+          item.append(state);
+        }
+        todos.append(item);
+      }
+      preview.append(label, todos);
+      copy.append(preview);
+    }
     if (cardDetails?.page) {
       const note = document.createElement('a');
       note.className = 'guild-page-link';

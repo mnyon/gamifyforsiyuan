@@ -48,6 +48,44 @@ const shortPage: PageCandidate = {
   textOnly: true,
 };
 
+test('Todo offers include a jumpable preview of qualifying Todos', () => {
+  const { context } = fixture();
+  const aged = [
+    {
+      ...oldTodo,
+      id: 'oldest',
+      text: '  清理  旧文件 ',
+      created: '20240101000000',
+    },
+    { ...oldTodo, id: 'older', text: '整理旧资料', created: '20250101000000' },
+    { ...oldTodo, id: 'old', text: '归档旧项目', created: '20250501000000' },
+  ];
+  const candidates = guildCandidates(
+    context.day,
+    { write: false, tidy: false },
+    [...aged, { ...oldTodo, id: 'newer', text: '最近的待办', created: '20261201000000' }],
+    [],
+  );
+  const light = candidates.find((card) => card.type === 'todo' && card.difficulty === 'light');
+  assert.deepEqual(light?.todos, [{ id: 'oldest', text: '清理 旧文件' }]);
+  const challenge = candidates.find(
+    (card) => card.type === 'todo' && card.difficulty === 'challenge',
+  );
+  assert.deepEqual(
+    challenge?.todos?.map((todo) => todo.id),
+    ['oldest', 'older', 'old'],
+  );
+  assert.ok(challenge?.todos?.every((todo) => todo.id !== 'newer'));
+
+  const round = drawGuildRound('preview', context.day, () => 0, { candidates });
+  const stored: unknown = JSON.parse(JSON.stringify(round));
+  validateGuildRound(stored);
+  const [first] = stored.cards ?? [];
+  assert.ok(first);
+  first.todos = [];
+  assert.throws(() => validateGuildRound(stored), /guildRound\.cards/);
+});
+
 test('an aged guild task accepts a qualifying Todo outside the original list after confirmation', async () => {
   const { source, context } = fixture();
   const { round } = await prepareGuildCommand(source, {}, { kind: 'draw' }, context);

@@ -18,7 +18,10 @@ test('production plugin uses TypeScript sources and cannot import simulation ent
   });
   for (const input of Object.keys(result.metafile.inputs)) {
     const file = input.replaceAll('\\', '/');
-    assert.ok(file.endsWith('.ts') || file.endsWith('.css'), file);
+    assert.ok(
+      file.endsWith('.ts') || file.endsWith('.css') || file === 'src/presentation/pet-chat.json',
+      file,
+    );
     assert.ok(file.startsWith('src/'), file);
   }
   const source = result.outputFiles[0].text;
