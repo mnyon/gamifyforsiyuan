@@ -105,10 +105,10 @@ export class AdventureView {
     this.shopButton = shop;
     shop.onclick = () => this.navigate('shop');
     const bag = document.createElement('button');
-    bag.className = 'bag-entry';
+    bag.className = 'scene-entry bag-entry';
     bag.type = 'button';
     bag.setAttribute('aria-label', '打开冒险背包');
-    bag.innerHTML = `<span class="bag-window">${PACK_ART}<span class="bag-stars">✧</span></span><span class="bag-plaque">冒险背包 ›</span>`;
+    bag.innerHTML = `<span class="scene-window">${PACK_ART}<span class="scene-stars">✧</span></span><span class="scene-plaque">冒险背包 ›</span>`;
     required(this.root, '.scene').append(bag);
     this.bagButton = bag;
     bag.onclick = () => this.navigate('bag');

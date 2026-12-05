@@ -1,23 +1,25 @@
 # 主面板接入
 
-## 1. 按钮
+## 1. 入口
 
 `src/presentation/GamifyView.ts` 的 `header .tools` 中依次是：
 
 1. `◈` 金币外观
-2. `▦` 查看笔记地图
-3. `⚙` 连接设置
-4. `×` 收起卡片
+2. `⚙` 连接设置
+3. `×` 收起卡片
 
-地图按钮的标记：
+“旅人地图册”不再占用顶部工具栏，而是作为主面板角色场景左下角的一件冒险物件：
 
 ```html
-<button type="button" class="icon map-toggle"
-        aria-label="查看笔记地图" title="查看笔记地图"
-        aria-expanded="false" aria-controls="map-panel">▦</button>
+<button type="button" class="scene-entry map-entry map-toggle"
+        aria-label="展开旅人地图册" title="旅人地图册"
+        aria-expanded="false" aria-controls="map-panel">
+  <span class="scene-window">…地图卷轴图标…</span>
+  <span class="scene-plaque">旅人地图册 ›</span>
+</button>
 ```
 
-展开时 `aria-expanded="true"`，CSS 用 `var(--mint)` 高亮；首次采集/生成期间按钮 `disabled`，避免重复触发。关闭面板不会取消已经在后台运行的采集或生成，再次打开会复用 5 分钟内的会话快照，或等待当前任务完成。
+它复用背包入口的窗口、铭牌和悬停手感，但位于场景左侧；打开地图后主面板隐藏，因此入口随场景一起收起。首次采集/生成期间按钮 `disabled`，避免重复触发。关闭面板不会取消已经在后台运行的采集或生成，再次打开会复用 5 分钟内的会话快照，或等待当前任务完成。
 
 ## 2. 面板
 
@@ -26,7 +28,7 @@
 ```html
 <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden>
   <div class="map-head">
-    <h3 id="map-heading">笔记地图</h3>
+    <h3 id="map-heading">旅人地图册</h3>
     <div class="map-head-actions">
       <button type="button" data-export-image>导出图片</button>
       <button type="button" data-fullscreen>全屏</button>

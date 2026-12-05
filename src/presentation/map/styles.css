@@ -1,6 +1,3 @@
-.icon.map-toggle[aria-expanded='true'] {
-  color: var(--mint);
-}
 .map-panel {
   position: relative;
   margin-top: 12px;

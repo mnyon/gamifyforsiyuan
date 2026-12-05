@@ -11,6 +11,18 @@ import { AdventureView } from '../features/companion/presentation/AdventureView.
 import { HABITICA_ICON } from './icon.js';
 export const STAR_ICON = HABITICA_ICON;
 
+const MAP_ART = `<svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="crispEdges">
+  <path d="M8 13h5v39H8zM51 13h5v39h-5z" fill="#6d4630"/>
+  <path d="M11 15h42v35H11z" fill="#c89356"/>
+  <path d="M14 17h36v31H14z" fill="#e8c98d"/>
+  <path d="M17 21h8v5h-8zM30 19h10v7H30zM20 38h9v6h-9zM37 37h9v5h-9z" fill="#c69154"/>
+  <path d="M16 31c7-2 9 3 15 1s10-5 17-1" fill="none" stroke="#8d613d" stroke-width="2" stroke-dasharray="2 2"/>
+  <path d="M17 35h10M31 28h9M34 45h10" stroke="#9f7148" stroke-width="1"/>
+  <circle cx="42" cy="30" r="7" fill="#694630"/>
+  <path d="M42 24l2 5 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1z" fill="#f1d49a"/>
+  <path d="M49 15h3v35h-3zM10 15h3v35h-3z" fill="#a26c43"/>
+</svg>`;
+
 import { editingApproach } from '../features/progress/domain/ActivityProgress.js';
 import { CaretLight } from './CaretLight.js';
 import { RewardEffects } from './RewardEffects.js';
@@ -64,16 +76,16 @@ export class GamifyView {
     this.root = this.host.attachShadow({ mode: 'open' });
     this.root.innerHTML = `<style>${css}</style>
       <section class="card" aria-label="Gamify for SiYuan" hidden>
-        <header><div class="brand">${STAR_ICON}<span>GAMIFY <b>for SiYuan</b></span></div><div class="tools"><button type="button" class="icon coin-skin-toggle" aria-label="金币外观" title="金币外观" aria-expanded="false" aria-controls="coin-skin-settings">◈</button><button type="button" class="icon map-toggle" aria-label="查看笔记地图" title="查看笔记地图" aria-expanded="false" aria-controls="map-panel">▦</button><button class="icon settings-toggle" aria-label="连接设置" title="连接设置">⚙</button><button class="icon close" aria-label="收起卡片">×</button></div></header>
+        <header><div class="brand">${STAR_ICON}<span>GAMIFY <b>for SiYuan</b></span></div><div class="tools"><button type="button" class="icon coin-skin-toggle" aria-label="金币外观" title="金币外观" aria-expanded="false" aria-controls="coin-skin-settings">◈</button><button class="icon settings-toggle" aria-label="连接设置" title="连接设置">⚙</button><button class="icon close" aria-label="收起卡片">×</button></div></header>
         <div class="dashboard">
-          <div class="scene"><div class="orbit"></div><i class="star s1">✦</i><i class="star s2">✧</i><i class="star s3">·</i><i class="star s4">✦</i><div class="moon-halo"></div><div class="moon"></div><div class="hill back"></div><div class="hill front"></div><div class="pedestal"></div><i class="mote-ambient m1"></i><i class="mote-ambient m2"></i><i class="mote-ambient m3"></i><i class="mote-ambient m4"></i><div class="ground-glow"></div><div class="avatar" role="img" aria-label="Habitica 角色"><span class="placeholder">✧</span></div></div>
+          <div class="scene"><div class="orbit"></div><i class="star s1">✦</i><i class="star s2">✧</i><i class="star s3">·</i><i class="star s4">✦</i><div class="moon-halo"></div><div class="moon"></div><div class="hill back"></div><div class="hill front"></div><div class="pedestal"></div><i class="mote-ambient m1"></i><i class="mote-ambient m2"></i><i class="mote-ambient m3"></i><i class="mote-ambient m4"></i><div class="ground-glow"></div><div class="avatar" role="img" aria-label="Habitica 角色"><span class="placeholder">✧</span></div><button type="button" class="scene-entry map-entry map-toggle" aria-label="展开旅人地图册" title="旅人地图册" aria-expanded="false" aria-controls="map-panel"><span class="scene-window">${MAP_ART}<span class="scene-stars">✧</span></span><span class="scene-plaque">旅人地图册 ›</span></button></div>
           <div class="identity"><span class="eyebrow player-caption">YOUR ADVENTURE</span><h2 class="player-name">冒险，从这里开始</h2><div class="player-meta">连接你的 Habitica 角色</div></div>
           <div class="vitals" hidden><div class="bar-label"><span><i class="heart">♥</i> 生命值</span><span class="hp-text"></span></div><div class="track hp"><span></span></div><div class="coins"><span>◈ <b class="gold">0</b> <span class="gold-label">金币</span></span><span class="level"></span></div></div>
           <div class="notice" role="status"></div>
         </div>
         <form class="settings" hidden autocomplete="off"><span class="eyebrow">连接你的冒险</span><h2>与 Habitica 同行</h2><p>完成笔记里的小事，也让角色向前一步。</p><label>User ID<input name="userId" required spellcheck="false" autocomplete="off" placeholder="Habitica 用户 ID"></label><label>API Token<input name="token" type="password" required autocomplete="off" placeholder="Habitica API Token"></label><a href="https://habitica.com/user/settings/api" target="_blank" rel="noopener noreferrer">在 Habitica 中查看连接信息 ↗</a><label class="sound"><input name="sound" type="checkbox" checked> 完成音效<span>轻巧、短促的回应</span></label><button class="primary" type="submit">连接并保存</button><p class="privacy">凭据仅保存在当前设备；不上传笔记内容。连接时会创建一个最低难度的专用正向习惯。</p><div class="form-status" role="status"></div></form>
         <section class="coin-skin-settings" id="coin-skin-settings" aria-labelledby="coin-skin-heading" hidden></section>
-        <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden><div class="map-head"><h3 id="map-heading">笔记地图</h3><div class="map-head-actions"><button type="button" class="secondary" data-export-image aria-label="导出大图 SVG">导出图片</button><button type="button" class="secondary" data-fullscreen aria-label="全屏查看地图">全屏</button><button type="button" class="secondary" data-close>返回</button></div></div><div class="map-stage" role="img" tabindex="0" aria-label="由思源笔记生成的奇幻地图"><div class="map-viewport"></div><div class="map-zoom" role="group" aria-label="地图缩放"><button type="button" data-zoom-out aria-label="缩小地图">−</button><button type="button" data-zoom-in aria-label="放大地图">＋</button></div></div><div class="map-tooltip" role="tooltip" hidden></div><div class="map-filters" hidden></div><p class="map-status" role="status"></p></section>
+        <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden><div class="map-head"><h3 id="map-heading">旅人地图册</h3><div class="map-head-actions"><button type="button" class="secondary" data-export-image aria-label="导出大图 SVG">导出图片</button><button type="button" class="secondary" data-fullscreen aria-label="全屏查看地图">全屏</button><button type="button" class="secondary" data-close>返回</button></div></div><div class="map-stage" role="img" tabindex="0" aria-label="由思源笔记生成的奇幻地图"><div class="map-viewport"></div><div class="map-zoom" role="group" aria-label="地图缩放"><button type="button" data-zoom-out aria-label="缩小地图">−</button><button type="button" data-zoom-in aria-label="放大地图">＋</button></div></div><div class="map-tooltip" role="tooltip" hidden></div><div class="map-filters" hidden></div><p class="map-status" role="status"></p></section>
       </section><div class="toast" role="status" hidden>${STAR_ICON}<span></span></div><div class="particles" aria-hidden="true"></div><div class="line-effects" aria-hidden="true"></div><div class="announcer" role="status"></div>`;
     this.caret = new CaretLight(this);
     this.effects = new RewardEffects(this);
