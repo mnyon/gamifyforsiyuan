@@ -17,6 +17,10 @@ export type {
 export { WorldMap } from './application/map/WorldMap.js';
 export type { ChartSpec } from './application/map/WorldMap.js';
 export type { MapDrawing, MapDrawingOptions } from './application/rendering/MapDrawing.js';
+export { PARCHMENT_INK } from './application/rendering/MapTheme.js';
+export type { MapTheme } from './application/rendering/MapTheme.js';
+export { createWorldSnapshot, parseWorldSnapshot } from './application/snapshot/WorldSnapshot.js';
+export type { WorldSnapshot } from './application/snapshot/WorldSnapshot.js';
 export type { MapLabelContext, MapLabel } from './application/labels/MapLabel.js';
 export { cullOverlappingLabels } from './application/labels/MapLabel.js';
 export type {
@@ -66,11 +70,64 @@ export {
 } from './adapters/labels/AnnealingMapLabelPlacer.js';
 
 export type { NoteAtlas, NoteLink, NotePage } from './domain/NoteAtlas.js';
+export { projectNoteAtlas } from './application/semantics/ProjectNoteAtlas.js';
+export type { ProjectionOptions } from './application/semantics/ProjectNoteAtlas.js';
+export type { TagCategory } from './application/semantics/TagCategory.js';
+export {
+  classifyTag,
+  DEFAULT_SEMANTIC_PROFILE,
+  siteKindForTag,
+  terrainThemeFor,
+} from './application/semantics/SemanticRules.js';
+export type {
+  RegionTexture,
+  SemanticProfile,
+  TagRule,
+} from './application/semantics/SemanticRules.js';
+export { worldScale } from './application/semantics/WorldScale.js';
+export type { WorldScale } from './application/semantics/WorldScale.js';
+export type {
+  SemanticLandmark,
+  SemanticRegion,
+  SemanticResource,
+  SemanticRoute,
+  SemanticSettlement,
+  SettlementTier,
+  WorldSemantics,
+} from './application/semantics/WorldSemantics.js';
 export type { ReferenceView } from './application/ReferenceIndex.js';
 export { buildReferenceIndex } from './application/ReferenceIndex.js';
+export { PlanRoadsUseCase } from './application/roads/PlanRoads.js';
+export type { Road } from './application/roads/Road.js';
+export type { RoadInput, RoadPlanner } from './application/roads/RoadRepository.js';
+export { PlaceSitesUseCase } from './application/sites/PlaceSites.js';
+export type { MapSite, SiteKind } from './application/sites/MapSite.js';
+export type { SiteInput, SitePlanner } from './application/sites/SiteRepository.js';
+export { PlaceTerrainTexturesUseCase } from './application/texture/PlaceTerrainTextures.js';
+export type { TerrainTexture, TerrainTextureKind } from './application/texture/TerrainTexture.js';
+export type {
+  TerrainTextureInput,
+  TerrainTexturePlanner,
+} from './application/texture/TerrainTextureRepository.js';
 export { atlasSeed, toWorldMapCommand } from './application/NoteAtlasMapper.js';
 export type { MapPreviewOptions } from './application/NoteAtlasMapper.js';
 export type { SiYuanPost } from './adapters/siyuan/NoteAtlasCollector.js';
-export { collectNoteAtlas, createSiYuanPost } from './adapters/siyuan/NoteAtlasCollector.js';
+export {
+  collectNoteAtlas,
+  createSiYuanPost,
+  readIncomingCounts,
+  readNoteAtlasFingerprint,
+  readNoteLinksBetween,
+  readReferencePairCount,
+} from './adapters/siyuan/NoteAtlasCollector.js';
+export type {
+  CollectNoteAtlasOptions,
+  NoteAtlasFingerprint,
+} from './adapters/siyuan/NoteAtlasCollector.js';
+export { SemanticRoadPlanner } from './adapters/roads/SemanticRoadPlanner.js';
+export { SettlementSitePlanner, classifySiteKind } from './adapters/sites/SettlementSitePlanner.js';
+export { RegionTraitTexturePlanner } from './adapters/texture/RegionTraitTexturePlanner.js';
 export { createWorldMapGenerator } from './createWorldMapGenerator.js';
 export type { WorldMapGenerator } from './createWorldMapGenerator.js';
+export { WorldWorkerClient } from './worker/WorldWorkerClient.js';
+export type { WorkerGenerateOptions, WorkerGenerateResult } from './worker/WorldWorkerClient.js';

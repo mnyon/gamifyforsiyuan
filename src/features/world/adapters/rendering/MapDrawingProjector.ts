@@ -4,6 +4,28 @@ import { cullOverlappingLabels } from '../../application/labels/MapLabel.js';
 import type { MapDrawing, MapDrawingOptions } from '../../application/rendering/MapDrawing.js';
 import type { MapDrawingProjector } from '../../application/rendering/MapDrawingRepository.js';
 
+const markerSize = (weight: number | undefined): number =>
+  0.6 + 0.4 * Math.max(0, Math.min(1, weight ?? 1));
+
+const detailFor = (item: {
+  regionName?: string;
+  incomingReferences?: number;
+  characters?: number;
+  tags?: readonly string[];
+  updated?: string;
+}): string =>
+  [
+    item.regionName,
+    item.incomingReferences !== undefined ? `${item.incomingReferences} 入链` : '',
+    item.characters !== undefined ? `${item.characters} 字` : '',
+    item.tags?.length ? item.tags.map((tag) => '#' + tag).join(' ') : '',
+    item.updated && /^\d{8}/.test(item.updated)
+      ? `更新 ${item.updated.slice(0, 4)}-${item.updated.slice(4, 6)}-${item.updated.slice(6, 8)}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 /**
  * Projects the aggregate into normalised primitive arrays. Keeping this in
  * the adapter layer means the application never depends on SVG/JSON shape.
@@ -25,6 +47,34 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
           }));
     const territory =
       options.borders === false ? [] : (map.territory?.borders ?? []).map(normalize);
+    const region =
+      options.regionBorders === false ? [] : (map.territory?.regionBorders ?? []).map(normalize);
+    const road =
+      options.roads === false
+        ? []
+        : map.roads.map((item) => ({
+            points: normalize(item.points),
+            weight: item.weight,
+            direct: item.direct,
+            hierarchy: item.hierarchy,
+          }));
+    const site =
+      options.sites === false
+        ? []
+        : map.sites.map((item) => ({
+            ...map.extents.normalized(item.position),
+            kind: item.kind,
+            tag: item.tag,
+            pageId: item.pageId,
+          }));
+    const texture =
+      options.textures === false
+        ? []
+        : map.terrainTextures.map((item) => ({
+            ...map.extents.normalized(item.position),
+            kind: item.kind,
+            strength: item.strength,
+          }));
 
     const markerScale = Math.max(0.45, Math.min(1.5, map.imgWidth / 1920));
     const city =
@@ -33,7 +83,10 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
         : map.cities.map((c) => ({
             x: map.extents.normalized(c.position).x,
             y: map.extents.normalized(c.position).y,
-            r: 10 * markerScale,
+            r: 10 * markerScale * markerSize(c.weight),
+            name: c.name,
+            pageId: c.pageId,
+            detail: detailFor(c),
           }));
     const town =
       options.towns === false
@@ -41,7 +94,10 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
         : map.towns.map((t) => ({
             x: map.extents.normalized(t.position).x,
             y: map.extents.normalized(t.position).y,
-            r: 5 * markerScale,
+            r: 5 * markerScale * markerSize(t.weight),
+            name: t.name,
+            pageId: t.pageId,
+            detail: detailFor(t),
           }));
 
     let labels = options.labels === false ? [] : [...map.labels];
@@ -77,6 +133,7 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
     labels = cullOverlappingLabels(labels);
 
     return {
+      title: options.title ?? '笔记世界',
       width: map.imgWidth,
       height: map.imgHeight,
       drawScale,
@@ -85,7 +142,11 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
       slope,
       city,
       town,
+      road,
+      region,
       territory,
+      site,
+      texture,
       label: labels,
     };
   }

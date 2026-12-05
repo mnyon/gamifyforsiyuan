@@ -9,6 +9,9 @@ import {
   ErodeElevationFieldUseCase,
 } from '../hydrology/ComputeWatershed.js';
 import { PlaceSettlementsUseCase } from '../settlements/PlaceSettlements.js';
+import { PlanRoadsUseCase } from '../roads/PlanRoads.js';
+import { PlaceSitesUseCase } from '../sites/PlaceSites.js';
+import { PlaceTerrainTexturesUseCase } from '../texture/PlaceTerrainTextures.js';
 import { ComputeDominionsUseCase } from '../territories/ComputeDominions.js';
 import { ExtractLandmarksUseCase } from '../features/ExtractLandmarks.js';
 import { PlaceMapLabelsUseCase } from '../labels/PlaceMapLabels.js';
@@ -22,6 +25,9 @@ export interface GenerateWorldMapDependencies {
   erode: ErodeElevationFieldUseCase;
   hydrology: ComputeWatershedUseCase;
   settlements: PlaceSettlementsUseCase;
+  sites: PlaceSitesUseCase;
+  textures: PlaceTerrainTexturesUseCase;
+  roads?: PlanRoadsUseCase;
   territories: ComputeDominionsUseCase;
   features: ExtractLandmarksUseCase;
   labels: PlaceMapLabelsUseCase;
@@ -80,12 +86,24 @@ export class GenerateWorldMapUseCase {
     const cityCount = command.cityCount ?? random.intInclusive(3, 6);
     const townCount = command.townCount ?? random.intInclusive(8, 24);
     log(`Placing ${cityCount} cities and ${townCount} towns...`);
-    this.deps.settlements.execute(map, cityCount, townCount, random);
+    this.deps.settlements.execute(map, cityCount, townCount, random, command.semantics);
     mark('settlements');
+
+    log('Placing note landmarks...');
+    this.deps.sites.execute(map, command.semantics);
+    mark('sites');
 
     log('Computing territories...');
     this.deps.territories.execute(map);
     mark('territories');
+
+    log('Placing terrain textures...');
+    this.deps.textures.execute(map, command.semantics);
+    mark('textures');
+
+    log('Planning roads...');
+    this.deps.roads?.execute(map, command.semantics);
+    mark('roads');
 
     log('Extracting contours, rivers and slopes...');
     this.deps.features.execute(map);
@@ -96,13 +114,18 @@ export class GenerateWorldMapUseCase {
     mark('labels');
 
     const drawOptions: MapDrawingOptions = {
+      title: command.title ?? '笔记世界',
       drawScale: command.drawScale ?? 1,
       slopes: command.slopes ?? true,
       rivers: command.rivers ?? true,
       contours: command.contours ?? true,
       borders: command.borders ?? true,
+      regionBorders: command.regionBorders ?? true,
       cities: command.cities ?? true,
       towns: command.towns ?? true,
+      sites: command.sites ?? true,
+      textures: command.textures ?? true,
+      roads: command.roads ?? true,
       labels: command.labels ?? true,
       areaLabels: command.areaLabels ?? true,
     };

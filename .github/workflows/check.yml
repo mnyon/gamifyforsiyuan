@@ -12,6 +12,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run check
+      - run: npm run benchmark:world -- --assert
       - run: npm run build
       - run: npm run build:test
       - uses: actions/upload-artifact@v4

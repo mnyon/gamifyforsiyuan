@@ -105,6 +105,7 @@ export function planSettlements(
       territoryName: '',
       faceId,
       position: { ...face.site },
+      weight: 1,
     });
     penalise(cityPenalty, face.site, CITY_SEPARATION, 30);
     penalise(townPenalty, face.site, CITY_SEPARATION * 0.6, 20);
@@ -135,6 +136,7 @@ export function planSettlements(
       name: '',
       faceId: best,
       position: { ...face.site },
+      weight: 1,
     });
     penalise(townPenalty, face.site, TOWN_SEPARATION, 18);
     penalise(townBasePenalty, face.site, TOWN_SEPARATION, 10);

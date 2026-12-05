@@ -8,6 +8,8 @@ export interface NotePage {
   created?: string;
   updated?: string;
   bodyBlocks?: number;
+  /** Aggregated incoming occurrences when references are collected in summary mode. */
+  incomingReferences?: number;
   /** Null for a document at the notebook root, omitted when unavailable. */
   parentPageId?: string | null;
   blockCounts?: Readonly<Record<string, number>>;
@@ -28,4 +30,6 @@ export interface NoteAtlas {
   notebooks: { id: string; name: string }[];
   pages: NotePage[];
   references: NoteLink[];
+  /** Total distinct page pairs, available when references are not materialised. */
+  referenceCount?: number;
 }

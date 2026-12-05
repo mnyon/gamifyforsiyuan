@@ -28,6 +28,7 @@ interface LabelSpec {
   font: FontMetrics;
   area: number;
   kind: 'city' | 'town' | 'area';
+  weight: number;
 }
 
 const MARKER_OFFSETS: { x: number; y: number; score: number }[] = [
@@ -54,6 +55,11 @@ const MARKER_OFFSETS: { x: number; y: number; score: number }[] = [
 
 const AREA_SAMPLE_LIMIT = 60;
 const OVERLAP_PENALTY = 20;
+
+const weightFraction = (weight: number | undefined): number =>
+  Math.max(0, Math.min(1, weight ?? 1));
+const markerSize = (weight: number | undefined): number => 0.6 + 0.4 * weightFraction(weight);
+const fontScale = (weight: number | undefined): number => 0.85 + 0.15 * weightFraction(weight);
 
 function textBox(position: WorldPoint, width: number, height: number): WorldRect {
   return {
@@ -99,35 +105,59 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
   const cityIndex = new Map<number, number>();
   for (const city of cities) {
     cityIndex.set(city.id, specs.length);
-    specs.push({ text: city.name, font: font(35), area: 0, kind: 'city' });
+    specs.push({
+      text: city.name,
+      font: font(35 * fontScale(city.weight)),
+      area: 0,
+      kind: 'city',
+      weight: weightFraction(city.weight),
+    });
   }
   const townIndex = new Map<number, number>();
   for (const town of towns) {
     townIndex.set(town.id, specs.length);
-    specs.push({ text: town.name, font: font(25), area: 0, kind: 'town' });
+    specs.push({
+      text: town.name,
+      font: font(25 * fontScale(town.weight)),
+      area: 0,
+      kind: 'town',
+      weight: weightFraction(town.weight),
+    });
   }
+  const areaNames = new Set<string>();
   for (const city of cities) {
+    const areaName = city.territoryName.trim().toLowerCase();
+    if (!areaName || areaNames.has(areaName)) continue;
+    areaNames.add(areaName);
     specs.push({
       text: city.territoryName.toUpperCase(),
-      font: font(35),
+      font: font(28),
       area: city.id + 1,
       kind: 'area',
+      weight: 0,
     });
   }
 
   const markerBoxes: { box: WorldRect; label: number }[] = [];
   for (const city of cities) {
-    const r = 10 * scaleX * pixelScale;
+    const r = 10 * scaleX * pixelScale * markerSize(city.weight);
     markerBoxes.push({
       box: textBox(city.position, r * 2, r * 2),
       label: cityIndex.get(city.id)!,
     });
   }
   for (const town of towns) {
-    const r = 5 * scaleX * pixelScale;
+    const r = 5 * scaleX * pixelScale * markerSize(town.weight);
     markerBoxes.push({
       box: textBox(town.position, r * 2, r * 2),
       label: townIndex.get(town.id)!,
+    });
+  }
+  const siteRadius = Math.min(extents.width, extents.height) * 0.012;
+  for (const site of ctx.sites ?? []) {
+    markerBoxes.push({
+      box: textBox(site.position, siteRadius * 2, siteRadius * 2),
+      label: -1,
     });
   }
 
@@ -183,7 +213,8 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
             linePenalty(contourGrid, rect) +
             linePenalty(riverGrid, rect) +
             linePenalty(borderGrid, rect) +
-            orientation) /
+            orientation +
+            spec.weight * 24) /
           6;
         candidates[index].push({
           label: index,
@@ -202,13 +233,13 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     for (const city of cities) {
       if (cityIndex.get(city.id) === index) {
         marker = city.position;
-        markerRadius = 10 * scaleX * pixelScale;
+        markerRadius = 10 * scaleX * pixelScale * markerSize(city.weight);
       }
     }
     for (const town of towns) {
       if (townIndex.get(town.id) === index) {
         marker = town.position;
-        markerRadius = 5 * scaleX * pixelScale;
+        markerRadius = 5 * scaleX * pixelScale * markerSize(town.weight);
       }
     }
     if (!marker) continue;
@@ -233,7 +264,8 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
           linePenalty(contourGrid, rect) +
           linePenalty(riverGrid, rect) +
           linePenalty(borderGrid, rect) +
-          offset.score * 5) /
+          offset.score * 5 +
+          spec.weight * 24) /
         6;
       candidates[index].push({
         label: index,

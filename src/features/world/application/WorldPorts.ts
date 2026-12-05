@@ -18,6 +18,9 @@ export type {
 } from './hydrology/WatershedRepository.js';
 export type { SettlementNamer, SettlementPlanner } from './settlements/SettlementRepository.js';
 export type { DominionPlanner } from './territories/DominionRepository.js';
+export type { RoadPlanner } from './roads/RoadRepository.js';
+export type { SitePlanner } from './sites/SiteRepository.js';
+export type { TerrainTexturePlanner } from './texture/TerrainTextureRepository.js';
 export type { LandmarkExtractor } from './features/LandmarkRepository.js';
 export type { FontMetricsRepository, MapLabelPlacer } from './labels/MapLabelRepository.js';
 export type {

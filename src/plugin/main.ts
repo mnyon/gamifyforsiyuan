@@ -17,6 +17,7 @@ import { parseProgress } from '../features/progress/adapters/progressSchema.js';
 import { queryRows, taskRows, updatedRows } from '../adapters/siyuan/queryRows.js';
 import { actionResult } from '../adapters/habitica/schema.js';
 import { Plugin, toggleRightDock } from 'siyuan';
+import * as siyuanApi from 'siyuan';
 import { executeAction } from '../features/companion/application/executeAction.ts';
 import { acknowledgeAction } from '../features/companion/application/acknowledgeAction.ts';
 import { companionAction } from '../features/companion/domain/types.ts';
@@ -50,6 +51,7 @@ import { HabiticaError } from '../adapters/habitica/HabiticaError.ts';
 import { RewardAuditLog } from '../features/progress/adapters/RewardAuditLog.ts';
 import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.ts';
 import { SiYuanConnectionRepository as ConnectionStorage } from '../features/connection/adapters/SiYuanConnectionRepository.ts';
+import { SiYuanMapCacheStore } from '../features/world/adapters/siyuan/SiYuanMapCacheStore.ts';
 
 export default class GamifyForSiYuan extends Plugin {
   disposed = false;
@@ -108,6 +110,18 @@ export default class GamifyForSiYuan extends Plugin {
   createView(options: ViewOptions): GamifyView {
     return new GamifyView(options);
   }
+  openNote(pageId: string): boolean {
+    const globalOpen = (globalThis as { openTabById?: (id: string) => void }).openTabById;
+    if (typeof globalOpen === 'function') {
+      globalOpen(pageId);
+      return true;
+    }
+    if (typeof siyuanApi.openTabById === 'function') {
+      siyuanApi.openTabById(pageId);
+      return true;
+    }
+    return false;
+  }
   async onload() {
     this.disposed = false;
     if (
@@ -131,6 +145,8 @@ export default class GamifyForSiYuan extends Plugin {
       },
       onAdventureLoad: (page) => this.loadAdventure(page),
       onAdventureAction: (kind, key) => this.adventureAction(kind, key),
+      onOpenNote: (pageId) => this.openNote(pageId),
+      mapCache: new SiYuanMapCacheStore(this.name),
     });
     this.view.credentials(this.credentials);
     const reconcile = document.createElement('button');

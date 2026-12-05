@@ -5,6 +5,7 @@ import type {
   AdventureOptions,
   AdventureSnapshot,
 } from '../features/companion/presentation/AdventureView.js';
+import type { MapCacheStore } from '../features/world/application/cache/MapCache.js';
 export interface Point {
   x: number;
   y: number;
@@ -47,6 +48,8 @@ export interface ViewOptions {
   onTestAction?: (action: string) => Promise<unknown>;
   onAdventureLoad?: AdventureOptions['onLoad'];
   onAdventureAction?: AdventureOptions['onAction'];
+  onOpenNote?: (pageId: string) => boolean | void;
+  mapCache?: MapCacheStore;
 }
 export interface ViewSnapshot {
   state: ProgressState;

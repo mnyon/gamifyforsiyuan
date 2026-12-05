@@ -1,0 +1,281 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.ts';
+import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.ts';
+import { WorldWorkerClient } from '../src/features/world/worker/WorldWorkerClient.ts';
+import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.ts';
+import {
+  MapCache,
+  mapCacheKey,
+  mapFingerprintCacheKey,
+} from '../src/features/world/application/cache/MapCache.ts';
+import { mapErrorMessage } from '../src/presentation/MapError.ts';
+import { filterAtlas } from '../src/presentation/MapFilter.ts';
+import {
+  createWorldSnapshot,
+  parseWorldSnapshot,
+} from '../src/features/world/application/snapshot/WorldSnapshot.ts';
+
+const id = (n: number) => '20260101000000-' + n.toString(36).padStart(7, '0');
+
+const atlas = (): NoteAtlas => ({
+  notebooks: [
+    { id: id(1), name: 'Alpha' },
+    { id: id(2), name: 'Beta' },
+  ],
+  pages: [
+    {
+      id: id(10),
+      notebookId: id(1),
+      title: 'Harbor',
+      characters: 500,
+      bodyBlocks: 10,
+      tags: ['port'],
+      updated: '20260101000000',
+    },
+    {
+      id: id(11),
+      notebookId: id(2),
+      title: 'Library',
+      characters: 300,
+      bodyBlocks: 8,
+      tags: ['library'],
+      updated: '20260201000000',
+    },
+    {
+      id: id(12),
+      notebookId: id(1),
+      title: 'Farm',
+      characters: 200,
+      bodyBlocks: 4,
+      tags: ['farm'],
+      updated: '20260301000000',
+    },
+  ],
+  references: [],
+  referenceCount: 0,
+});
+
+test('async generation matches sync output and reports progress', async () => {
+  const command = {
+    ...toWorldMapCommand(atlas(), { width: 320, height: 200 }),
+    resolution: 0.3,
+  };
+  const generator = createWorldMapGenerator();
+  const sync = generator.generate(command);
+  const messages: string[] = [];
+  const async = await generator.generateAsync(command, {
+    onProgress: (message) => messages.push(message),
+  });
+
+  assert.equal(async.svg, sync.svg);
+  assert.equal(messages[0], '准备生成地图…');
+  assert.ok(messages.some((message) => message.startsWith('[voronoi]')));
+});
+
+test('async generation rejects before work when already aborted', async () => {
+  const command = {
+    ...toWorldMapCommand(atlas(), { width: 320, height: 200 }),
+    resolution: 0.3,
+  };
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    createWorldMapGenerator().generateAsync(command, { signal: controller.signal }),
+    (error: Error) => error.name === 'AbortError',
+  );
+});
+
+test('worker client falls back when workers are unavailable', async () => {
+  const client = new WorldWorkerClient();
+  const command = toWorldMapCommand(atlas(), { width: 320, height: 200 });
+  assert.equal(await client.generate(command), undefined);
+  client.terminate();
+});
+
+test('cache key tracks note content and options', () => {
+  const base = atlas();
+  const key = mapCacheKey(base, { width: 640, height: 400 });
+  assert.equal(key, mapCacheKey(atlas(), { width: 640, height: 400 }));
+  assert.notEqual(key, mapCacheKey(base, { width: 480, height: 300 }));
+  assert.notEqual(key, mapCacheKey({ ...base, referenceCount: 1 }, { width: 640, height: 400 }));
+  assert.notEqual(
+    key,
+    mapCacheKey(
+      {
+        ...base,
+        pages: base.pages.map((page) =>
+          page.id === id(10) ? { ...page, title: 'Harbor Renamed' } : page,
+        ),
+      },
+      { width: 640, height: 400 },
+    ),
+  );
+  assert.notEqual(
+    key,
+    mapCacheKey(
+      {
+        ...base,
+        pages: base.pages.map((page) =>
+          page.id === id(10) ? { ...page, updated: '20270101000000' } : page,
+        ),
+      },
+      { width: 640, height: 400 },
+    ),
+  );
+});
+
+test('fast cache key tracks the atlas fingerprint and canvas options', () => {
+  const key = mapFingerprintCacheKey('abc123', { width: 640, height: 400 });
+  assert.equal(key, mapFingerprintCacheKey('abc123', { width: 640, height: 400 }));
+  assert.notEqual(key, mapFingerprintCacheKey('abc124', { width: 640, height: 400 }));
+  assert.notEqual(key, mapFingerprintCacheKey('abc123', { width: 1280, height: 800 }));
+});
+
+test('in-memory map cache honours keys and ttl', () => {
+  const cache = new MapCache(1000);
+  cache.set('a', '<svg/>', { draw: 10 }, 1000);
+  assert.deepEqual(cache.get('a', 1500), {
+    svg: '<svg/>',
+    timings: { draw: 10 },
+    command: undefined,
+  });
+  assert.equal(cache.get('b', 1500), undefined);
+  assert.equal(cache.get('a', 2001), undefined);
+  cache.set('a', '<svg/>', { draw: 10 }, 3000);
+  cache.clear();
+  assert.equal(cache.get('a', 3000), undefined);
+});
+
+test('persistent cache round-trips and rejects unsafe svg', async () => {
+  let stored: unknown = null;
+  const store = {
+    async read() {
+      return stored;
+    },
+    async write(document: unknown) {
+      stored = document;
+    },
+  };
+  const cache = new MapCache(1000, store);
+  const command = toWorldMapCommand(atlas(), { width: 640, height: 400 });
+  await cache.save('key', '<svg></svg>', { draw: 5 }, 1000, command);
+
+  const restored = new MapCache(1000, store);
+  const loaded = await restored.load('key', 1500);
+  assert.deepEqual(loaded?.svg, '<svg></svg>');
+  assert.deepEqual(loaded?.timings, { draw: 5 });
+  assert.deepEqual(loaded?.command, command);
+  assert.deepEqual(
+    await new MapCache(1000, {
+      async read() {
+        return {
+          version: 1,
+          key: 'key',
+          storedAt: 1000,
+          svg: '<svg></svg>',
+          timings: { draw: 5 },
+        };
+      },
+      async write() {},
+    }).load('key', 1500),
+    {
+      svg: '<svg></svg>',
+      timings: { draw: 5 },
+      command: undefined,
+    },
+  );
+
+  stored = {
+    version: 1,
+    key: 'key',
+    storedAt: 1000,
+    svg: '<svg><script>alert(1)</script></svg>',
+    timings: { draw: 5 },
+  };
+  assert.equal(await new MapCache(1000, store).load('key', 1500), undefined);
+});
+
+test('classifies map errors and offline state', () => {
+  assert.equal(
+    mapErrorMessage(new Error('x'), { phase: 'collect', online: false }),
+    '当前处于离线状态，无法读取思源数据。',
+  );
+  assert.equal(
+    mapErrorMessage(new Error('Failed to fetch'), { phase: 'collect', online: true }),
+    '无法连接思源接口，请确认思源正在运行。',
+  );
+  assert.match(
+    mapErrorMessage(new Error('SiYuan HTTP 500'), { phase: 'collect', online: true }),
+    /思源接口暂时不可用/,
+  );
+  assert.equal(
+    mapErrorMessage(new Error('boom'), { phase: 'collect', online: true }),
+    '笔记采集失败：boom',
+  );
+  assert.equal(
+    mapErrorMessage(new Error('boom'), { phase: 'generate', online: true }),
+    '地图生成失败：boom',
+  );
+  const aborted = new Error('x');
+  aborted.name = 'AbortError';
+  assert.equal(mapErrorMessage(aborted, { phase: 'generate', online: true }), '已取消');
+});
+
+test('filters atlas pages, tags and references without re-collecting', () => {
+  const base: NoteAtlas = {
+    notebooks: [
+      { id: id(1), name: 'Alpha' },
+      { id: id(2), name: 'Beta' },
+    ],
+    pages: [
+      { id: id(10), notebookId: id(1), title: 'A1', characters: 10, tags: ['x'] },
+      { id: id(11), notebookId: id(1), title: 'A2', characters: 10, tags: ['y'] },
+      { id: id(12), notebookId: id(2), title: 'B1', characters: 10, tags: ['x'] },
+    ],
+    references: [
+      { sourceId: id(10), targetId: id(11), count: 2 },
+      { sourceId: id(10), targetId: id(12), count: 1 },
+      { sourceId: id(12), targetId: id(11), count: 1 },
+    ],
+    referenceCount: 3,
+  };
+
+  const alpha = filterAtlas(base, new Set([id(1)]), new Set());
+  assert.deepEqual(
+    alpha.pages.map((page) => page.id),
+    [id(10), id(11)],
+  );
+  assert.deepEqual(alpha.references, [{ sourceId: id(10), targetId: id(11), count: 2 }]);
+  assert.equal(alpha.referenceCount, 1);
+
+  const tagged = filterAtlas(base, new Set([id(1), id(2)]), new Set(['x']));
+  assert.deepEqual(
+    tagged.pages.map((page) => page.id),
+    [id(10), id(12)],
+  );
+  assert.deepEqual(tagged.references, [{ sourceId: id(10), targetId: id(12), count: 1 }]);
+  assert.equal(tagged.referenceCount, 1);
+
+  const empty = filterAtlas(base, new Set(), new Set());
+  assert.equal(empty.pages.length, 0);
+  assert.equal(empty.references.length, 0);
+});
+
+test('world snapshot keeps seed, semantics and options and rejects invalid versions', () => {
+  const command = toWorldMapCommand(atlas(), { width: 320, height: 200 });
+  const snapshot = createWorldSnapshot(command, new Date('2026-12-05T00:00:00.000Z'));
+  assert.equal(snapshot.version, 1);
+  assert.equal(snapshot.savedAt, '2026-12-05T00:00:00.000Z');
+  assert.deepEqual(parseWorldSnapshot(snapshot)?.command, command);
+
+  assert.equal(parseWorldSnapshot({ ...snapshot, version: 2 }), null);
+  assert.equal(parseWorldSnapshot({ ...snapshot, command: null }), null);
+  assert.equal(
+    parseWorldSnapshot({
+      ...snapshot,
+      command: { ...command, semantics: { ...command.semantics!, version: 2 } },
+    }),
+    null,
+  );
+});

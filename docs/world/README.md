@@ -5,7 +5,7 @@
 世界地图功能把两条独立路线合并进插件：
 
 - **NoteWorld 的思源采集器**：读取笔记本、页面元数据和引用关系，产出 `NoteAtlas`。
-- **FancyWorld 的程序化地图生成器**：把 `NoteAtlas` 投影为生成参数，运行二维黑白奇幻地图管线，输出 SVG。
+- **FancyWorld 的程序化地图生成器**：把 `NoteAtlas` 投影为生成参数，运行二维羊皮纸与墨水风格地图管线，输出 SVG。
 
 NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG 渲染和约 661 KB 的地名/字体数据也没有进入正式包。当前实现是「思源笔记驱动的真实地图生成」，不是静态示例图。
 
@@ -14,33 +14,43 @@ NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG
 | 环节 | 状态 | 入口 |
 | --- | --- | --- |
 | 思源采集 | 已接入 | `src/features/world/adapters/siyuan/NoteAtlasCollector.ts` |
+| 笔记语义投影（v1） | 已接入 | `src/features/world/application/semantics/ProjectNoteAtlas.ts` |
 | 笔记到生成参数 | 已接入 | `src/features/world/application/NoteAtlasMapper.ts` |
 | 地图生成管线 | 已接入 | `src/features/world/application/generation/GenerateWorldMap.ts` |
+| 区域、道路、地标渲染 | 已接入 | `src/features/world/application/{territories,roads,sites}/` |
 | 浏览器装配 | 已接入 | `src/features/world/createWorldMapGenerator.ts` |
 | 主面板按钮与面板 | 已接入 | `src/presentation/MapPanel.ts` |
-| 持久化 / Worker / 彩色渲染 | 未实现 | 见 [project-overview.md](project-overview.md) |
+| Worker 生成 | 已接入 | `src/features/world/worker/` |
+| 工作空间缓存 | 已接入 | `world-map-cache.json` |
+| 彩色渲染 | 不做，保持羊皮纸 + 墨水单色 | 见 [project-overview.md](project-overview.md) |
 
 ## 打开方式
 
 主面板顶部工具栏中，金币外观按钮 `◈` 与连接设置按钮 `⚙` 之间的 `▦` 即「查看笔记地图」。点击后：
 
-1. 采集当前思源工作空间的笔记本、页面和引用；
-2. 按笔记本数、笔记数、引用数推导种子和聚落数量；
-3. 现场生成一张 640×400 的 SVG，并在卡片内展示。
+1. 先读取轻量指纹，命中缓存时直接显示上次生成的地图；
+2. 未命中时采集当前思源工作空间的笔记本、页面和引用；
+3. 按笔记本数、笔记数、引用数推导种子和聚落数量；
+4. 在 Worker 中生成一张 640×400 的 SVG，并在卡片内展示。
 
-生成是同步的，低分辨率下约 0.9 秒。完整交互与生命周期见 [ui-integration.md](ui-integration.md)。
+低分辨率生成约 1–2 秒（含区域、道路和地标寻路；Worker 不可用时回退主线程）；重复打开通常只需缓存检查。完整交互与生命周期见 [ui-integration.md](ui-integration.md)。
 
 ## 数据边界
 
 - 采集只读页面元数据与引用，不修改笔记，不把正文发送到外部。
-- 当前不落盘生成的地图，也不持久化 `NoteAtlas`；关闭面板即释放 SVG DOM。
-- 地名和字体度量在内存中生成，不加载 GeoNames `countrycities.json` 或 `fontdata.json`。
+- 不持久化 `NoteAtlas`；生成地图的 SVG 与 `seed + semantics + options` 会写入工作空间缓存，关闭面板后释放 DOM，但缓存仍可复用。
+- 地名优先使用页面标题，字体度量在内存中生成，不加载 GeoNames `countrycities.json` 或 `fontdata.json`。
 
 ## 文档索引
 
 | 文档 | 内容 |
 | --- | --- |
 | [project-overview.md](project-overview.md) | 能力、设计目标、已知边界 |
+| [roadmap.md](roadmap.md) | 全局里程碑、运行时门槛与风险 |
+| [m2-runtime.md](m2-runtime.md) | M2 采集、Worker、缓存与取消设计 |
+| [m3-visual.md](m3-visual.md) | M3 羊皮纸/墨水视觉语言与地貌计划 |
+| [m4-interaction.md](m4-interaction.md) | M4 点击、缩放、导出与移动端交互 |
+| [m5-platform.md](m5-platform.md) | M5 主题契约、扩展点、快照与国际化 |
 | [architecture.md](architecture.md) | Entity 分层、依赖规则、端口与替换点 |
 | [note-atlas.md](note-atlas.md) | NoteWorld 采集器与 `NoteAtlas` 数据模型 |
 | [generation.md](generation.md) | FancyWorld 生成管线、浏览器装配与当前参数 |

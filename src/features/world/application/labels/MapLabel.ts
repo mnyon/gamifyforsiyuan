@@ -3,6 +3,7 @@ import type { WorldPoint, WorldRect } from '../../domain/SpatialPrimitives.js';
 import { rectsOverlap } from '../../domain/SpatialPrimitives.js';
 import type { WorldGraph } from '../../domain/WorldGraph.js';
 import type { LandCover } from '../hydrology/Watershed.js';
+import type { MapSite } from '../sites/MapSite.js';
 import type { City, Town } from '../settlements/Settlement.js';
 
 export type MapLabelKind = 'city' | 'town' | 'area';
@@ -41,6 +42,7 @@ export interface MapLabelContext {
   random: import('../shared/GenerationPorts.js').RandomSource;
   cities: readonly City[];
   towns: readonly Town[];
+  sites?: readonly MapSite[];
   owner: Int32Array;
   land: LandCover;
   contourPoints: readonly WorldPoint[];

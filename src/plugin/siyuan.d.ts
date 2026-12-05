@@ -33,6 +33,7 @@ declare module 'siyuan' {
     destroy(): void;
   }
   export function getFrontend(): string;
+  export function openTabById(id: string): void;
   export function toggleRightDock(show: boolean): void;
 }
 declare var siyuan:

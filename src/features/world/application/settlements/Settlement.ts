@@ -6,6 +6,17 @@ export interface City {
   territoryName: string;
   faceId: number;
   position: WorldPoint;
+  /** Source note page when the settlement came from a semantic projection. */
+  pageId?: string;
+  /** Notebook that owns the settlement's semantic region. */
+  regionId?: string;
+  regionName?: string;
+  incomingReferences?: number;
+  characters?: number;
+  tags?: readonly string[];
+  updated?: string;
+  /** Relative note importance in 0..1. */
+  weight: number;
 }
 
 export interface Town {
@@ -13,6 +24,17 @@ export interface Town {
   name: string;
   faceId: number;
   position: WorldPoint;
+  /** Source note page when the settlement came from a semantic projection. */
+  pageId?: string;
+  /** Notebook that owns the settlement's semantic region. */
+  regionId?: string;
+  regionName?: string;
+  incomingReferences?: number;
+  characters?: number;
+  tags?: readonly string[];
+  updated?: string;
+  /** Relative note importance in 0..1. */
+  weight: number;
 }
 
 export interface SettlementPlan {

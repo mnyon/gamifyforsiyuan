@@ -5,7 +5,10 @@ import type { WorldGraph, WorldFace } from '../../domain/WorldGraph.js';
 import type { SlopePatch } from '../features/LandmarkSet.js';
 import type { LandCover, SlopeField } from '../hydrology/Watershed.js';
 import type { MapLabel } from '../labels/MapLabel.js';
+import type { Road } from '../roads/Road.js';
+import type { MapSite } from '../sites/MapSite.js';
 import type { City, Town } from '../settlements/Settlement.js';
+import type { TerrainTexture } from '../texture/TerrainTexture.js';
 import type { Dominion } from '../territories/Dominion.js';
 
 export interface ChartSpec {
@@ -41,6 +44,9 @@ export class WorldMap {
   contours: WorldPoint[][] = [];
   rivers: WorldPoint[][] = [];
   slopePolygons: SlopePatch[] = [];
+  roads: Road[] = [];
+  sites: MapSite[] = [];
+  terrainTextures: TerrainTexture[] = [];
 
   readonly sampleExtents: Extent2d;
 

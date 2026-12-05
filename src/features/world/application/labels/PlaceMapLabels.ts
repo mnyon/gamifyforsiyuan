@@ -23,6 +23,7 @@ export class PlaceMapLabelsUseCase {
       random,
       cities: map.cities,
       towns: map.towns,
+      sites: map.sites,
       owner,
       land: hydrology.land,
       contourPoints: flatten(map.contours),

@@ -58,14 +58,18 @@ function smoothOwners(
   owner: Int32Array,
   land: LandCover,
   cityFaces: ReadonlySet<number>,
+  regionOwner?: Int32Array,
 ): void {
   for (let iteration = 0; iteration < 2; iteration++) {
     const next = new Int32Array(owner);
     for (const face of graph.faces) {
       if (!land[face.id] || cityFaces.has(face.id)) continue;
+      const region = regionOwner?.[face.id] ?? -1;
+      if (regionOwner && region < 0) continue;
       const counts = new Map<number, number>();
       for (const neighbor of face.neighbors) {
         if (neighbor < 0 || !land[neighbor]) continue;
+        if (regionOwner && regionOwner[neighbor] !== region) continue;
         const o = owner[neighbor];
         if (o < 0) continue;
         counts.set(o, (counts.get(o) ?? 0) + 1);
@@ -89,12 +93,15 @@ function cleanupDisjoint(
   owner: Int32Array,
   land: LandCover,
   cityFaces: ReadonlySet<number>,
+  regionOwner?: Int32Array,
 ): void {
   const count = graph.faces.length;
   const visited = new Uint8Array(count);
 
   for (let start = 0; start < count; start++) {
     if (!land[start] || owner[start] < 0 || visited[start]) continue;
+    const region = regionOwner?.[start] ?? -1;
+    if (regionOwner && region < 0) continue;
     const territory = owner[start];
     const component: number[] = [];
     const queue = [start];
@@ -107,6 +114,7 @@ function cleanupDisjoint(
         if (neighbor < 0 || !land[neighbor] || visited[neighbor] || owner[neighbor] !== territory) {
           continue;
         }
+        if (regionOwner && regionOwner[neighbor] !== region) continue;
         visited[neighbor] = 1;
         queue.push(neighbor);
       }
@@ -119,6 +127,7 @@ function cleanupDisjoint(
     for (const id of component) {
       for (const neighbor of graph.faces[id].neighbors) {
         if (neighbor < 0 || !land[neighbor]) continue;
+        if (regionOwner && regionOwner[neighbor] !== region) continue;
         const o = owner[neighbor];
         if (o < 0 || o === territory) continue;
         contacts.set(o, (contacts.get(o) ?? 0) + 1);
@@ -209,6 +218,66 @@ export function extractDominionBorders(graph: WorldGraph, owner: Int32Array): Wo
   return paths;
 }
 
+interface RegionPartition {
+  owner: Int32Array;
+  indexByCity: Int32Array;
+  regionIds: string[];
+}
+
+/**
+ * Partition land by semantic region first: each notebook contributes its
+ * heaviest city as a region capital, then faces are assigned to the nearest
+ * capital. Cities later compete only inside their own region.
+ */
+function partitionRegions(
+  graph: WorldGraph,
+  height: ElevationField,
+  flux: ElevationField,
+  land: LandCover,
+  cities: readonly City[],
+): RegionPartition | null {
+  if (cities.length < 2 || cities.some((city) => !city.regionId)) return null;
+  const regionIds = [...new Set(cities.map((city) => city.regionId!))].sort();
+  if (!regionIds.length) return null;
+
+  const regionIndex = new Map(regionIds.map((id, index) => [id, index]));
+  const capitals = regionIds.map((id) => {
+    const candidates = cities.filter((city) => city.regionId === id);
+    let best = candidates[0];
+    for (const city of candidates) {
+      if (city.weight > best.weight) best = city;
+    }
+    return best;
+  });
+  const costs = capitals.map((city) => shortestPaths(graph, height, flux, land, city));
+  const count = graph.faces.length;
+  const owner = new Int32Array(count).fill(-1);
+
+  for (let faceId = 0; faceId < count; faceId++) {
+    if (!land[faceId]) continue;
+    let best = -1;
+    let bestCost = Infinity;
+    for (let region = 0; region < costs.length; region++) {
+      const cost = costs[region][faceId];
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = region;
+      }
+    }
+    owner[faceId] = bestCost < Infinity ? best : -1;
+  }
+
+  const capitalFaces = new Set(capitals.map((city) => city.faceId));
+  smoothOwners(graph, owner, land, capitalFaces);
+  cleanupDisjoint(graph, owner, land, capitalFaces);
+
+  const indexByCity = new Int32Array(cities.length).fill(-1);
+  cities.forEach((city, index) => {
+    indexByCity[index] = city.regionId ? (regionIndex.get(city.regionId) ?? -1) : -1;
+  });
+  return { owner, indexByCity, regionIds };
+}
+
 export function computeDominions(
   graph: WorldGraph,
   height: ElevationField,
@@ -219,6 +288,8 @@ export function computeDominions(
   const count = graph.faces.length;
   const movementCosts: Float64Array[] = [];
   const owner = new Int32Array(count).fill(-1);
+  const region = partitionRegions(graph, height, flux, land, cities);
+  const regionOwner = region?.owner ?? new Int32Array(count).fill(-1);
 
   for (const city of cities) {
     movementCosts.push(shortestPaths(graph, height, flux, land, city));
@@ -226,9 +297,12 @@ export function computeDominions(
 
   for (let faceId = 0; faceId < count; faceId++) {
     if (!land[faceId]) continue;
+    const regionIndex = region ? regionOwner[faceId] : -1;
+    if (region && regionIndex < 0) continue;
     let best = -1;
     let bestCost = Infinity;
     for (let city = 0; city < movementCosts.length; city++) {
+      if (region && region.indexByCity[city] !== regionIndex) continue;
       const cost = movementCosts[city][faceId];
       if (cost < bestCost) {
         bestCost = cost;
@@ -239,13 +313,16 @@ export function computeDominions(
   }
 
   const cityFaces = new Set(cities.map((c) => c.faceId));
-  smoothOwners(graph, owner, land, cityFaces);
-  cleanupDisjoint(graph, owner, land, cityFaces);
+  smoothOwners(graph, owner, land, cityFaces, region?.owner);
+  cleanupDisjoint(graph, owner, land, cityFaces, region?.owner);
 
   return {
     owner,
+    regionIds: region?.regionIds ?? [],
+    regionOwner,
     movementCosts,
     borders: extractDominionBorders(graph, owner),
+    regionBorders: region ? extractDominionBorders(graph, regionOwner) : [],
   };
 }
 

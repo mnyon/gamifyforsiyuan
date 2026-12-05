@@ -1,15 +1,20 @@
 import type { NoteAtlas } from '../domain/NoteAtlas.js';
 import type { GenerateWorldMapCommand } from './generation/ChartSpec.js';
+import { projectNoteAtlas } from './semantics/ProjectNoteAtlas.js';
+import type { SemanticProfile } from './semantics/SemanticRules.js';
+import { worldScale } from './semantics/WorldScale.js';
 
 export interface MapPreviewOptions {
   width?: number;
   height?: number;
   seed?: number;
+  profile?: SemanticProfile;
 }
 
 /** FNV-1a, folded into a 32-bit integer seed so the same atlas is reproducible. */
 export function atlasSeed(atlas: NoteAtlas): number {
-  const source = atlas.pages.map((page) => page.id).join('|') + '#' + atlas.references.length;
+  const references = atlas.referenceCount ?? atlas.references.length;
+  const source = atlas.pages.map((page) => page.id).join('|') + '#' + references;
   let hash = 0x811c9dc5;
   for (let i = 0; i < source.length; i++) {
     hash ^= source.charCodeAt(i);
@@ -23,9 +28,7 @@ export function toWorldMapCommand(
   atlas: NoteAtlas,
   options: MapPreviewOptions = {},
 ): GenerateWorldMapCommand {
-  const notebookCount = new Set(atlas.pages.map((page) => page.notebookId)).size;
-  const cityCount = Math.max(1, Math.min(6, Math.round(notebookCount * 1.5)));
-  const townCount = Math.max(2, Math.min(24, Math.round(atlas.pages.length / 40)));
+  const scale = worldScale(atlas);
 
   return {
     seed: options.seed ?? atlasSeed(atlas),
@@ -33,9 +36,10 @@ export function toWorldMapCommand(
     width: options.width ?? 640,
     height: options.height ?? 400,
     erosionIterations: 2,
-    cityCount,
-    townCount,
+    cityCount: scale.cityCount,
+    townCount: scale.townCount,
     labels: true,
-    areaLabels: false,
+    areaLabels: true,
+    semantics: projectNoteAtlas(atlas, { ...scale, profile: options.profile }),
   };
 }

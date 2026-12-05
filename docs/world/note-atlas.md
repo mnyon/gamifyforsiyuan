@@ -9,10 +9,11 @@ export interface NoteAtlas {
   notebooks: { id: string; name: string }[];
   pages: NotePage[];
   references: NoteLink[];
+  referenceCount?: number;
 }
 ```
 
-`NotePage` 带 `id`、`notebookId`、`title`、`characters`，以及可选的 `path`、`created`、`updated`、`parentPageId`、`bodyBlocks`、`blockCounts`、`tags`、`assets`。`NoteLink` 记录 `sourceId`、`targetId`、`count`，以及可选的 `directCount`。
+`NotePage` 带 `id`、`notebookId`、`title`、`characters`，以及可选的 `path`、`created`、`updated`、`parentPageId`、`bodyBlocks`、`blockCounts`、`tags`、`assets`、`incomingReferences`。`NoteLink` 记录 `sourceId`、`targetId`、`count`，以及可选的 `directCount`。
 
 ## 2. 采集链路
 
@@ -27,6 +28,16 @@ export interface NoteAtlas {
 | 过滤 | 内存集合 | 丢弃端点不在 `capturedPages` 中的引用 |
 
 分页批次为 256。所有响应都做运行时校验：ID 必须匹配思源 ID 格式，计数值必须是非负安全整数，游标必须严格前进，否则直接报错，不静默吞掉异常。
+
+主面板使用 **summary 模式**，不拉取全部引用边：
+
+| 步骤 | 产出 |
+| --- | --- |
+| 汇总每页入链 | `NotePage.incomingReferences` |
+| 汇总去重引用对数 | `NoteAtlas.referenceCount` |
+| 投影出聚落后 | 只为入选页面读取边（通常 ≤30 页） |
+
+`collectNoteAtlas(post, { references: 'full' })` 仍保留完整引用模式。summary 与 full 使用同一个 `referenceCount` 作为种子输入，避免同一份笔记产生不同种子。
 
 `createSiYuanPost()` 使用同源相对路径 `fetch`，只发送 JSON，不走 Token：`redirect: 'error'`，15 秒超时，`code !== 0` 视为 API 错误。
 
@@ -61,12 +72,23 @@ export interface NoteAtlas {
 | `atlasSeed(atlas)` | `seed` | 32 位无符号整数 |
 | 固定 | `resolution = 0.16`，`width = 640`，`height = 400`，`erosionIterations = 2` | 低分辨率预览 |
 
-`labels = true`，`areaLabels = false`：保留聚落标签，关闭区域标签以减少版面拥挤。
+`labels = true`，`areaLabels = true`：保留聚落标签，并显示按笔记本名去重的区域标签。
 
-端到端验证示例：4 个笔记本、120 篇笔记、18 条引用 → `seed=499705571`、`6 城 / 3 镇`、约 17,000 面、15 个标签、约 850 ms。
+除了生成命令，`projectNoteAtlas()` 还会产出 `WorldSemantics.version = 1`：
+
+| 字段 | 来源 | 用途 |
+| --- | --- | --- |
+| 区域 `traits` / `dominantTags` | 标签分类与词频 | 区域地貌倾向、后续生物群系 |
+| 聚落 `parentPageId` / `childCount` / `depth` | 页面层级 | 父子道路、聚落深度、权重加成 |
+| 聚落 `created` / `updated` / `age` / `activity` | 时间字段 | 聚落年龄与活跃度 |
+| 聚落 `assetCount` | 附件 | 资源规模 |
+| 路线 `kind` | 引用或父子关系 | 引用道路 vs 层级道路 |
+| 资源 `path` / `count` | 附件 | 资源地标 |
+
+端到端验证示例：4 个笔记本、120 篇笔记、18 条引用 → `seed=499705571`、`6 城 / 3 镇`、约 17,000 面、15 个标签、约 1–2 秒（含区域、道路与地标）。
 
 ## 6. 数据边界
 
 - 采集器只读；插件不会修改思源笔记，也不会把正文发往 Habitica 或任何外部服务。
-- `tags`、`assets`、`blockCounts`、`parentPageId` 已被采集并保留在 Entity 中，但当前地图映射尚未使用它们。它们是后续把标签变成地标、把父页层级变成道路/领地的天然落点。
+- `tags`、`assets`、`parentPageId`、`created`、`updated` 已进入语义投影：标签和附件变成地标，父页面变成层级道路，时间变成年龄/活跃度。`blockCounts` 仍只参与聚落权重计算。
 - `NoteAtlas` 当前只存在于内存；关闭面板后由 `MapPanel` 释放相关 DOM，采集结果本身不落盘。

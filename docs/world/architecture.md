@@ -15,7 +15,7 @@ src/presentation/MapPanel.ts    展示层：按钮、面板、SVG 注入、生�
 - `domain` 与 `application` 不访问 `window`、`document`、`fetch`、`localStorage` 或 Node 内置模块。
 - `adapters` 实现应用端口；思源采集与 DOM 相关代码只在这里出现。
 - `src/features/world/index.ts` 是浏览器安全导出面，排除 CLI、Node I/O 和原生 PNG。
-- 插件的架构测试会检查正式构建输入：不能出现 `node_modules`，正式入口不能引用 `dev/`、`tools/` 或 `tests/`。
+- 插件的架构测试会检查正式构建输入：不能出现 `node_modules`，正式入口不能引用 `dev/`、`tools/` 或 `tests/`；`world/domain` 与 `world/application` 的依赖方向也会单独校验。
 
 `delaunator` 与 `robust-predicates` 已预打包为 `domain/DelaunatorBundle.ts`，因此构建输入全部位于 `src/` 内。
 
@@ -32,25 +32,35 @@ src/features/world/
     hydrology/             Watershed、填洼 / 流向 / 坡度 / 侵蚀用例
     settlements/           City / Town / SettlementPlan、选址用例
     territories/           Dominion、领地计算用例
+    roads/                 Road、道路规划用例与端口
+    sites/                 MapSite、标签地标规划用例与端口
     features/              LandmarkSet、要素提取用例
     labels/                MapLabel、字体 / 标签端口、退火布局用例
     rendering/             MapDrawing、投影器与绘制结果
+    texture/               区域标签倾向 → 地貌纹理
+    cache/                 指纹 / 内容缓存与工作空间文档校验
+    snapshot/              seed + semantics + options 快照
     shared/                RNG / Clock 端口、计时与日志
+    semantics/             笔记语义模型、标签分类、世界尺度与 NoteAtlas 投影
     NoteAtlasMapper.ts     思源笔记 → 生成命令
     ReferenceIndex.ts      引用索引
     WorldPorts.ts          端口汇总导出
   adapters/
-    siyuan/                NoteAtlasCollector（思源采集）
+    siyuan/                NoteAtlasCollector（思源采集）、SiYuanMapCacheStore
     random/                DeterministicRngFactory
     map/                   WorldGraphAdapter（Poisson + Voronoi）
     terrain/               高程原语与随机高程场
     hydrology/             默认水文算法
     settlements/           贪心选址 + 内存命名器
     territories/           Dijkstra 领地与边界
+    roads/                 语义引用 → 地形感知道路
+    sites/                 标签 → 聚落旁的小型地标符号
+    texture/               区域地貌纹理标记
     features/              海岸线 / 河流 / 坡面提取
     labels/                退火标签布局 + 近似字体度量
     rendering/             绘制投影 + SVG 渲染
     time/                  SystemClock
+  worker/                  Blob Worker 入口与消息客户端
   createWorldMapGenerator.ts  浏览器装配根
   index.ts                    公共导出面
 ```
@@ -98,6 +108,9 @@ src/features/world/
 | features | 要素提取 | `PolylineLandmarkExtractor` |
 | labels | 标签放置与字体 | `AnnealingMapLabelPlacer` + `ApproxFontMetricsRepository` |
 | rendering | 投影与 SVG | `DefaultMapDrawingProjector` + `renderMapSvg` |
+| roads | 语义路线 → 道路 | `SemanticRoadPlanner` |
+| sites | 标签 / 附件 → 地标 | `SettlementSitePlanner` |
+| texture | 区域标签 → 地貌纹理 | `RegionTraitTexturePlanner` |
 | random / time | `RandomFactory` / `Clock` | `DeterministicRngFactory` / `SystemClock` |
 
 上游的 `FileMapOutputRepository`、`JsonNameRepository`、`JsonFontRepository`、`ResvgPngRenderer` 与 CLI 适配器不在插件中。

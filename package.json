@@ -18,7 +18,9 @@
     "preview:note-world": "npm run build:note-world && node --import tsx dev/note-world/server.ts",
     "verify:note-world": "node --import tsx tools/verify-note-world.ts",
     "verify:adventure": "node --import tsx tools/verify-adventure.ts",
-    "verify:activity": "node --import tsx tools/verify-activity.ts"
+    "verify:activity": "node --import tsx tools/verify-activity.ts",
+    "benchmark:world": "node --import tsx tools/benchmark-world.ts",
+    "deploy": "node --import tsx tools/deploy.ts"
   },
   "license": "MIT",
   "devDependencies": {

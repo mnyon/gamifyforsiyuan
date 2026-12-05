@@ -11,6 +11,16 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 const { build } = await import('esbuild');
+const workerBuild = await build({
+  entryPoints: [path.join(root, 'src/features/world/worker/worldWorker.ts')],
+  bundle: true,
+  write: false,
+  platform: 'browser',
+  format: 'iife',
+  target: 'es2022',
+});
+const worldWorkerSource = workerBuild.outputFiles?.[0]?.text;
+if (!worldWorkerSource) throw new Error('World worker build produced no output');
 await build({
   entryPoints: [
     path.join(
@@ -26,7 +36,10 @@ await build({
   target: 'es2022',
   external: ['siyuan'],
   loader: { '.css': 'text' },
-  define: { TEST_BUILD: String(testBuild) },
+  define: {
+    TEST_BUILD: String(testBuild),
+    __WORLD_WORKER_SOURCE__: JSON.stringify(worldWorkerSource),
+  },
 });
 await build({
   entryPoints: [path.join(root, 'tests/fixtures/plugin-simulation/preview.ts')],
@@ -37,6 +50,7 @@ await build({
   globalName: 'GamifyPreview',
   target: 'es2022',
   loader: { '.css': 'text' },
+  define: { __WORLD_WORKER_SOURCE__: JSON.stringify(worldWorkerSource) },
 });
 for (const file of [
   'plugin.json',

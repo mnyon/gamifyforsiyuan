@@ -102,3 +102,56 @@ test('Habitica client and companion projections contain no legacy JS dependency'
   for (const legacy of ['habitica.js', 'companion-model.js'])
     assert.equal(fs.existsSync(legacy), false, legacy);
 });
+
+function walk(directory: string): string[] {
+  const files: string[] = [];
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...walk(full));
+    else if (entry.name.endsWith('.ts')) files.push(full);
+  }
+  return files;
+}
+
+test('world domain and application depend only inward', () => {
+  const base = 'src/features/world';
+  for (const layer of ['domain', 'application']) {
+    for (const file of walk(path.join(base, layer))) {
+      const source = fs.readFileSync(file, 'utf8');
+      const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+      assert.doesNotMatch(
+        code,
+        /\b(?:window|document|fetch|localStorage|indexedDB|XMLHttpRequest)\b/,
+        file,
+      );
+      const directory = path.dirname(file);
+      for (const match of source.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
+        const dependency = match[1];
+        assert.ok(dependency.startsWith('.'), file + ' -> ' + dependency);
+        const relative = path
+          .relative(base, path.resolve(directory, dependency))
+          .replaceAll('\\', '/');
+        assert.ok(
+          relative.startsWith('domain/') ||
+            (layer === 'application' && relative.startsWith('application/')),
+          file + ' -> ' + dependency,
+        );
+      }
+    }
+  }
+});
+
+test('world browser composition bundles only world sources', async () => {
+  const result = await build({
+    entryPoints: ['src/features/world/createWorldMapGenerator.ts'],
+    bundle: true,
+    write: false,
+    platform: 'browser',
+    format: 'esm',
+    metafile: true,
+  });
+  for (const input of Object.keys(result.metafile.inputs)) {
+    const file = input.replaceAll('\\', '/');
+    assert.match(file, /^src\/features\/world\//, file);
+  }
+});

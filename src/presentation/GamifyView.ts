@@ -34,6 +34,7 @@ export class GamifyView {
   effects: RewardEffects;
   private readonly coinSkinSettings: CoinSkinSettings;
   private readonly mapPanel: MapPanel;
+  private readonly onOpenNote?: (pageId: string) => boolean | void;
   scene: SceneFeedback;
   effectTimers: Set<number>;
   outside: (event: PointerEvent) => void;
@@ -46,7 +47,16 @@ export class GamifyView {
   lastSound = 0;
   opener?: HTMLElement;
   avatarKey: string | null = null;
-  constructor({ css, onConnect, onSound, onAdventureLoad, onAdventureAction }: ViewOptions) {
+  constructor({
+    css,
+    onConnect,
+    onSound,
+    onAdventureLoad,
+    onAdventureAction,
+    onOpenNote,
+    mapCache,
+  }: ViewOptions) {
+    this.onOpenNote = onOpenNote;
     this.host = document.createElement('div');
     this.host.id = 'gamify-for-siyuan-view';
     this.root = this.host.attachShadow({ mode: 'open' });
@@ -61,7 +71,7 @@ export class GamifyView {
         </div>
         <form class="settings" hidden autocomplete="off"><span class="eyebrow">连接你的冒险</span><h2>与 Habitica 同行</h2><p>完成笔记里的小事，也让角色向前一步。</p><label>User ID<input name="userId" required spellcheck="false" autocomplete="off" placeholder="Habitica 用户 ID"></label><label>API Token<input name="token" type="password" required autocomplete="off" placeholder="Habitica API Token"></label><a href="https://habitica.com/user/settings/api" target="_blank" rel="noopener noreferrer">在 Habitica 中查看连接信息 ↗</a><label class="sound"><input name="sound" type="checkbox" checked> 完成音效<span>轻巧、短促的回应</span></label><button class="primary" type="submit">连接并保存</button><p class="privacy">凭据仅保存在当前设备；不上传笔记内容。连接时会创建一个最低难度的专用正向习惯。</p><div class="form-status" role="status"></div></form>
         <section class="coin-skin-settings" id="coin-skin-settings" aria-labelledby="coin-skin-heading" hidden></section>
-        <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden><h3 id="map-heading">笔记地图</h3><div class="map-stage" role="img" aria-label="由思源笔记生成的奇幻地图"></div><p class="map-status" role="status"></p><div class="map-actions"><button type="button" class="secondary" data-close>返回</button></div></section>
+        <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden><div class="map-head"><h3 id="map-heading">笔记地图</h3><div class="map-head-actions"><button type="button" class="secondary" data-export-image aria-label="导出大图 SVG">导出图片</button><button type="button" class="secondary" data-fullscreen aria-label="全屏查看地图">全屏</button><button type="button" class="secondary" data-close>返回</button></div></div><div class="map-stage" role="img" tabindex="0" aria-label="由思源笔记生成的奇幻地图"><div class="map-viewport"></div><div class="map-zoom" role="group" aria-label="地图缩放"><button type="button" data-zoom-out aria-label="缩小地图">−</button><button type="button" data-zoom-in aria-label="放大地图">＋</button></div></div><div class="map-tooltip" role="tooltip" hidden></div><div class="map-filters" hidden></div><p class="map-status" role="status"></p></section>
       </section><div class="toast" role="status" hidden>${STAR_ICON}<span></span></div><div class="particles" aria-hidden="true"></div><div class="line-effects" aria-hidden="true"></div><div class="announcer" role="status"></div>`;
     this.caret = new CaretLight(this);
     this.effects = new RewardEffects(this);
@@ -84,14 +94,25 @@ export class GamifyView {
         this.effects.coinSkin = skin;
       },
       (open) => {
-        if (open) this.isSettings = false;
+        if (open) {
+          this.isSettings = false;
+          this.mapPanel.close();
+        }
         this.renderCardSection(open);
       },
     );
-    this.mapPanel = new MapPanel(this.root, this, (open) => {
-      if (open) this.isSettings = false;
-      this.renderCardSection(this.coinSkinSettings.isOpen, open);
-    });
+    this.mapPanel = new MapPanel(
+      this.root,
+      this,
+      (open) => {
+        if (open) {
+          this.isSettings = false;
+          this.coinSkinSettings.close();
+        }
+        this.renderCardSection(this.coinSkinSettings.isOpen, open);
+      },
+      mapCache,
+    );
     required(form, ':scope > .privacy').textContent =
       '凭据仅用于 Habitica，不上传笔记内容。未开启同步时仅保存在当前设备。';
     form.onsubmit = async (event) => {
@@ -130,6 +151,7 @@ export class GamifyView {
     };
     this.escape = (event) => {
       if (event.key === 'Escape' && !this.card.hidden) {
+        if (this.mapPanel.exitImmersive()) return;
         if (this.mapPanel.close(true)) return;
         if (this.coinSkinSettings.close(true)) return;
         this.close();
@@ -158,6 +180,11 @@ export class GamifyView {
     // .mobile is the platform projection (see plugin/platform.ts); skip
     // autofocus on mobile so the keyboard does not pop uninvited.
     if (show && !this.host.classList.contains('mobile')) required(this.root, 'input').focus();
+  }
+
+  openNote(pageId: string): boolean {
+    if (!this.onOpenNote) return false;
+    return this.onOpenNote(pageId) !== false;
   }
   private renderCardSection(appearanceOpen: boolean, mapOpen = this.mapPanel?.isOpen ?? false) {
     required(this.root, '.settings').hidden = !this.isSettings;

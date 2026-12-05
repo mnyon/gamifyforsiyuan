@@ -1,0 +1,222 @@
+import type { NoteAtlas } from '../../domain/NoteAtlas.js';
+import type { GenerateWorldMapCommand } from '../generation/ChartSpec.js';
+import type { Timings } from '../shared/GenerationTelemetry.js';
+import {
+  createWorldSnapshot,
+  parseWorldSnapshot,
+  type WorldSnapshot,
+} from '../snapshot/WorldSnapshot.js';
+
+export interface MapCacheKeyOptions {
+  width: number;
+  height: number;
+  seed?: number;
+}
+
+export interface MapFingerprintKeyOptions {
+  width: number;
+  height: number;
+}
+
+export interface CachedMap {
+  svg: string;
+  timings: Timings;
+  command?: GenerateWorldMapCommand;
+}
+
+export interface CachedMapDocument {
+  version: 1;
+  key: string;
+  storedAt: number;
+  svg: string;
+  timings: Timings;
+  snapshot?: WorldSnapshot;
+}
+
+export interface MapCacheStore {
+  read(): Promise<unknown>;
+  write(cached: CachedMapDocument): Promise<void>;
+}
+
+const FNV_OFFSET = 0x811c9dc5;
+const FNV_PRIME = 0x01000193;
+const MAX_CACHED_SVG = 2 * 1024 * 1024;
+
+function feed(hash: number, value: string): number {
+  let next = hash;
+  for (let index = 0; index < value.length; index++) {
+    next ^= value.charCodeAt(index);
+    next = Math.imul(next, FNV_PRIME);
+  }
+  return next >>> 0;
+}
+
+const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Content key for the note preview. It deliberately excludes selected edges:
+ * the cache is checked before those edges are fetched, and `referenceCount`
+ * already captures graph-level changes.
+ */
+export function mapCacheKey(atlas: NoteAtlas, options: MapCacheKeyOptions): string {
+  let hash = FNV_OFFSET;
+  hash = feed(hash, 'map-v7');
+  hash = feed(hash, `${options.width}x${options.height}:${options.seed ?? ''}`);
+  hash = feed(hash, `refs:${atlas.referenceCount ?? atlas.references.length}`);
+
+  for (const notebook of [...atlas.notebooks].sort((a, b) => compare(a.id, b.id))) {
+    hash = feed(hash, `n:${notebook.id}:${notebook.name}`);
+  }
+  for (const page of [...atlas.pages].sort((a, b) => compare(a.id, b.id))) {
+    hash = feed(hash, `p:${page.id}:${page.notebookId}:${page.title}`);
+    hash = feed(
+      hash,
+      `m:${page.characters}:${page.bodyBlocks ?? 0}:${page.created ?? ''}:${page.updated ?? ''}:${page.parentPageId ?? ''}`,
+    );
+    for (const tag of [...(page.tags ?? [])].sort(compare)) hash = feed(hash, `t:${tag}`);
+    for (const asset of [...(page.assets ?? [])].sort((a, b) => compare(a.path, b.path))) {
+      hash = feed(hash, `a:${asset.path}:${asset.count}`);
+    }
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+/**
+ * Fast cache key used before the full atlas is collected. The fingerprint is
+ * produced by one compact SQL query and changes when the page set, page
+ * timestamps, notebook catalog or reference count changes.
+ */
+export function mapFingerprintCacheKey(
+  fingerprint: string,
+  options: MapFingerprintKeyOptions,
+): string {
+  let hash = FNV_OFFSET;
+  hash = feed(hash, 'map-v7:fast');
+  hash = feed(hash, `${options.width}x${options.height}`);
+  hash = feed(hash, fingerprint);
+  return hash.toString(16).padStart(8, '0');
+}
+
+export class MapCache {
+  private entry?: {
+    key: string;
+    svg: string;
+    timings: Timings;
+    storedAt: number;
+    command?: GenerateWorldMapCommand;
+  };
+
+  constructor(
+    private readonly ttlMs = 5 * 60_000,
+    private readonly store?: MapCacheStore,
+  ) {}
+
+  get(key: string, now = Date.now()): CachedMap | undefined {
+    if (!this.entry || this.entry.key !== key) return undefined;
+    if (now - this.entry.storedAt > this.ttlMs) {
+      this.entry = undefined;
+      return undefined;
+    }
+    return {
+      svg: this.entry.svg,
+      timings: this.entry.timings,
+      command: this.entry.command,
+    };
+  }
+
+  set(
+    key: string,
+    svg: string,
+    timings: Timings,
+    now = Date.now(),
+    command?: GenerateWorldMapCommand,
+  ): void {
+    this.entry = { key, svg, timings, storedAt: now, command };
+  }
+
+  async load(key: string, now = Date.now()): Promise<CachedMap | undefined> {
+    const memory = this.get(key, now);
+    if (memory) return memory;
+    if (!this.store) return undefined;
+    const cached = parseCachedMap(await this.store.read().catch(() => null));
+    if (!cached || cached.key !== key) return undefined;
+    if (now - cached.storedAt > this.ttlMs) return undefined;
+    this.entry = {
+      key: cached.key,
+      svg: cached.svg,
+      timings: cached.timings,
+      storedAt: cached.storedAt,
+      command: cached.snapshot?.command,
+    };
+    return {
+      svg: cached.svg,
+      timings: cached.timings,
+      command: cached.snapshot?.command,
+    };
+  }
+
+  async save(
+    key: string,
+    svg: string,
+    timings: Timings,
+    now = Date.now(),
+    command?: GenerateWorldMapCommand,
+  ): Promise<void> {
+    this.set(key, svg, timings, now, command);
+    if (!this.store) return;
+    await this.store
+      .write({
+        version: 1,
+        key,
+        storedAt: now,
+        svg,
+        timings,
+        snapshot: command ? createWorldSnapshot(command) : undefined,
+      })
+      .catch(() => undefined);
+  }
+
+  clear(): void {
+    this.entry = undefined;
+  }
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function safeSvg(svg: string): boolean {
+  return (
+    svg.startsWith('<svg') &&
+    svg.length <= MAX_CACHED_SVG &&
+    !/<script[\s>]/i.test(svg) &&
+    !/<foreignObject[\s>]/i.test(svg) &&
+    !/\son[a-z]+\s*=/i.test(svg) &&
+    !/javascript:/i.test(svg)
+  );
+}
+
+function parseCachedMap(value: unknown): CachedMapDocument | undefined {
+  if (!record(value) || value.version !== 1) return undefined;
+  if (typeof value.key !== 'string' || typeof value.storedAt !== 'number') return undefined;
+  if (!Number.isSafeInteger(value.storedAt)) return undefined;
+  if (typeof value.svg !== 'string' || !safeSvg(value.svg)) return undefined;
+  if (!record(value.timings)) return undefined;
+  const parsedSnapshot =
+    value.snapshot === undefined ? undefined : parseWorldSnapshot(value.snapshot);
+  if (value.snapshot !== undefined && !parsedSnapshot) return undefined;
+  const snapshot = parsedSnapshot ?? undefined;
+  const timings: Timings = {};
+  for (const [stage, ms] of Object.entries(value.timings)) {
+    if (typeof ms !== 'number' || !Number.isFinite(ms)) return undefined;
+    timings[stage] = ms;
+  }
+  return {
+    version: 1,
+    key: value.key,
+    storedAt: value.storedAt,
+    svg: value.svg,
+    timings,
+    snapshot,
+  };
+}

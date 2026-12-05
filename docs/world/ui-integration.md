@@ -17,7 +17,7 @@
         aria-expanded="false" aria-controls="map-panel">▦</button>
 ```
 
-展开时 `aria-expanded="true"`，CSS 用 `var(--mint)` 高亮；采集/生成期间按钮 `disabled`，避免重复触发。
+展开时 `aria-expanded="true"`，CSS 用 `var(--mint)` 高亮；首次采集/生成期间按钮 `disabled`，避免重复触发。关闭面板不会取消已经在后台运行的采集或生成，再次打开会复用 5 分钟内的会话快照，或等待当前任务完成。
 
 ## 2. 面板
 
@@ -25,16 +25,27 @@
 
 ```html
 <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden>
-  <h3 id="map-heading">笔记地图</h3>
-  <div class="map-stage" role="img" aria-label="由思源笔记生成的奇幻地图"></div>
+  <div class="map-head">
+    <h3 id="map-heading">笔记地图</h3>
+    <div class="map-head-actions">
+      <button type="button" data-export-image>导出图片</button>
+      <button type="button" data-fullscreen>全屏</button>
+      <button type="button" data-close>返回</button>
+    </div>
+  </div>
+  <div class="map-stage" role="img" tabindex="0">
+    <div class="map-viewport"></div>
+    <div class="map-zoom"><button data-zoom-out>−</button><button data-zoom-in>＋</button></div>
+  </div>
+  <div class="map-tooltip" role="tooltip" hidden></div>
+  <div class="map-filters" hidden></div>
   <p class="map-status" role="status"></p>
-  <div class="map-actions"><button type="button" class="secondary" data-close>返回</button></div>
 </section>
 ```
 
-`.map-stage` 固定 16:10 宽高比、白底、圆角边框；生成的 SVG 通过 `innerHTML` 注入 `.map-canvas` 容器，CSS 设为 `width:100%; height:100%`。
+`.map-stage` 固定 16:10 宽高比、羊皮纸底色、圆角边框和 `touch-action: none`；生成的 SVG 通过 `innerHTML` 注入 `.map-canvas` 容器，CSS 设为 `width:100%; height:100%`。全屏模式使用 `position: fixed`，移动端铺满视口。
 
-样式在 `src/presentation/map/styles.css`，由 `src/presentation/css.ts` 汇入 `PLUGIN_CSS`。移动端按钮与「返回」最小高度 44 px。
+样式在 `src/presentation/map/styles.css`，由 `src/presentation/css.ts` 汇入 `PLUGIN_CSS`。移动端地图按钮、缩放按钮和返回按钮保持至少 44 px 点击尺寸。
 
 ## 3. MapPanel 生命周期
 
@@ -42,40 +53,51 @@
 
 | 行为 | 实现 |
 | --- | --- |
-| 打开 | `open()`：设 `hidden=false`、`aria-expanded=true`、禁用按钮，调用 `onToggle(true)` |
-| 采集 | `collectNoteAtlas(createSiYuanPost())` |
-| 让出主线程 | `await new Promise(resolve => view.later(resolve, 0))` |
-| 生成 | `generator.generate(command, message => say(message))` |
-| 展示 | `stage.replaceChildren(holder)`，holder 内为 SVG |
+| 打开 | `open()`：5 分钟内直接显示会话快照；否则读取指纹、尝试工作空间缓存 |
+| 采集 | 缓存未命中时 `collectNoteAtlas(post, { references: 'summary' })`，只汇总入链和引用总数 |
+| 聚落引用 | `readNoteLinksBetween()` 只为入选聚落读取引用边，通常 ≤30 个页面 |
+| 生成 | 优先 `WorldWorkerClient`（Blob Worker）；Worker、Blob 或 CSP 不可用时回退 `generateAsync()` 主线程管线 |
+| 展示 | `viewport.replaceChildren(holder)`，holder 内为 SVG；同时写入内存与工作空间缓存 |
 | 状态 | `say()` 写入 `.map-status`，同时作为 `role="status"` 播报 |
-| 关闭 | `close(restoreFocus?)`：隐藏面板、清空 stage、恢复按钮、调用 `onToggle(false)` |
-| 快捷键 | Escape 优先关闭地图面板，其次关闭金币外观设置 |
-| 卡片收起 | `renderCardSection()` 同时隐藏地图面板 |
-| 插件卸载 | `GamifyView.destroy()` 调用 `mapPanel.destroy()`，清空 `onclick` |
+| 关闭 | `close(restoreFocus?)`：隐藏面板、清空 DOM、恢复按钮；后台任务继续完成并写缓存 |
+| 卸载 | `destroy()`：中止采集、终止 Worker、清空内存缓存和全局开发接口 |
+| 快捷键 | Escape 先退出全屏，再关闭地图面板，最后关闭金币外观设置 |
 
-`busy` 标志防止重复点击；`view.destroyed` 在每次异步等待后检查，避免卸载后写 DOM。
+`busy` 标志防止重复发起任务；`run` 令牌和 `AbortController` 让旧任务不会覆盖新任务状态。`view.destroyed` 在每次异步等待后检查，避免插件卸载后写 DOM。
 
-## 4. 状态文案
+## 4. 地图交互
+
+- 城市、城镇和聚落旁地标在 SVG 中带有 `data-page-id`、`data-title` 与 `data-meta`。
+- 悬停显示原生 SVG `<title>` 与自定义浮层；点击通过 `onOpenNote(pageId)` 打开思源笔记。
+- 滚轮以光标位置为中心缩放，拖拽平移，双击聚落/地标居中放大；键盘 `+` / `-` / `0` 也可缩放和复位。
+- “导出图片”默认生成 1280×800 SVG；没有可用生成命令时回退导出当前 SVG。
+- “全屏”进入沉浸式查看，Esc 先退出全屏。
+- 开发者控制台可使用 `window.__gamifyMapDev` 导出 PNG、大图、快照、打印以及切换筛选。
+
+## 5. 状态文案
 
 | 阶段 | 文案 |
 | --- | --- |
+| 缓存检查 | `正在检查地图缓存……` |
 | 采集中 | `正在采集思源笔记……` |
-| 无笔记 | `没有采集到笔记，无法生成地图。` |
+| 聚落引用 | `正在读取聚落之间的引用（N 个聚落）……` |
 | 生成前 | `正在生成地图（N 篇笔记）……` |
 | 成功 | `已生成 · N 篇笔记 · M 条引用 · XXX ms`，XXX 为 `timings.draw` |
-| 失败 | 显示 `Error.message` 或字符串化错误 |
+| 失败 | 离线、连接失败、权限错误或原始错误信息，保留面板与重试入口 |
 
 阶段日志（如 `[voronoi] 120 ms`）来自 `GenerateWorldMapUseCase` 的 `log` 回调，会覆盖当前状态行；最终成功文案覆盖全部中间日志。
 
-## 5. 与现有交互的关系
+## 6. 与现有交互的关系
 
 - `GamifyView.settings(show)` 打开设置时会先关闭地图面板和金币外观设置，避免叠加。
-- `ViewOptions` 与 `main.ts` 没有为地图新增回调：`MapPanel` 自己组合 world feature 的公共函数。
-- 正式插件入口已经引用 world 模块，构建输入约 92 个文件，全部在 `src/` 内，没有 `node_modules` 输入。
+- 金币外观与地图面板互斥；打开一个会关闭另一个。
+- `ViewOptions` 新增 `onOpenNote` 与 `mapCache`；`main.ts` 注入思源 `openTabById` 和工作空间缓存适配器。
+- 地图面板不直接依赖 `NoteAtlas` 渲染；生成器只返回 SVG、timings 和可序列化的 `MapDrawing`。
 
-## 6. 已知体验问题
+## 7. 已知体验问题
 
-- 生成仍是同步的，约 0.9 秒内 UI 不响应；需要 Worker 化。
 - 640×400 下字号按宽度缩放，标签相对偏大；见 [boundary-probe.md](boundary-probe.md)。
-- 地名是内存生成的虚构名，不反映真实笔记标题；当前只有数量维度参与映射，见 [note-atlas.md](note-atlas.md)。
-- 当前没有缩放、拖拽、导出、锚点定位或点击聚落跳转到笔记的交互。
+- Worker 不可用时仍会回退主线程同步生成，1–2 秒内界面可能短暂停顿。
+- 工作空间缓存当前只保存一份地图文档，开发筛选结果与主地图会互相覆盖缓存。
+- 当前固定 16:10 预览；16:9 与更细的标签缩放仍是后续调整项。
+- 当前没有 3D；NoteWorld 的 Three.js 体素世界没有进入插件。

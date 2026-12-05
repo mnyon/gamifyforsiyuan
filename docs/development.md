@@ -30,6 +30,106 @@ npm run build:test
 
 安装 Chrome 后可执行 `npm run verify:adventure` 和 `npm run verify:activity`。这些检查使用虚构数据，运行前先执行 `npm run build`。
 
+### 直接部署到思源插件目录
+
+开发时不必手动复制 `dist/gamify-for-siyuan`：
+
+```sh
+npm run deploy -- --to "<工作空间>/data/plugins/gamify-for-siyuan"
+```
+
+默认会先执行正式构建，再把 `dist/gamify-for-siyuan` 的文件同步到目标目录。
+
+| 选项          | 作用                                       |
+| ------------- | ------------------------------------------ |
+| `--to <path>` | 目标插件目录；也可把路径作为第一个位置参数 |
+| `--no-build`  | 跳过构建，直接同步现有 `dist`              |
+| `--test`      | 使用测试构建 `dist/test/gamify-for-siyuan` |
+| `--dry-run`   | 只列出将同步的文件                         |
+| `--clean`     | 删除目标中源构建不存在的旧文件             |
+| `--force`     | 目标目录不像插件目录时仍继续               |
+
+注意：
+
+- 目标必须位于 `dist/` 之外，且不能是仓库根目录或磁盘根目录。
+- 如果目标文件被思源占用，脚本会提示先在思源中停用插件，或退出思源后重试。
+- `--clean` 会删除目标中的旧文件，但保留 `.git`、`.svn` 和 `node_modules`。
+
+## 可观测性与 AI 协作调试
+
+复杂 UI 问题不要只靠“看起来没反应”描述。优先给功能加**有限长度、结构化、仅本地**的调试日志。
+
+### 约定
+
+1. 使用稳定的前缀，例如 `[gamify-map]`。
+2. 记录事件名和关键上下文，而不是拼一长段自然语言。
+3. 保留最近 N 条（当前地图是 200 条），避免无限增长。
+4. 同时写入 `console.debug` 和一个全局数组，方便用户直接回传。
+5. 不记录凭据、笔记正文或任何敏感内容。
+
+地图交互的示例实现：
+
+```ts
+mapDebug('click', { target, pageId, title });
+mapDebug('open-note', { pageId, opened });
+```
+
+日志保存在：
+
+```js
+window.__gamifyMapLog
+```
+
+### 让用户提供有效信息
+
+请用户在浏览器控制台执行：
+
+```js
+copy(JSON.stringify(window.__gamifyMapLog, null, 2))
+```
+
+然后把结果贴回来。这样能同时看到：
+
+- 事件是否触发
+- 命中元素是什么
+- 页面 ID/标题是否存在
+- 打开笔记是否返回成功
+- 是否走了缓存或后台任务
+
+### 适用场景
+
+- 点击/悬停/拖拽没有反应
+- 事件命中了错误元素
+- 缓存命中与后台任务状态不明确
+- Worker 与主线程回退难以判断
+
+埋点应保持低噪声：只在状态变化时记录，不要在每个 `pointermove` 上刷日志。
+
+地图缓存可查看 `fingerprint-cache-hit`、`fingerprint-miss` 和
+`fingerprint-failed`。它们分别表示轻量指纹命中、内容已变化需要完整采集，
+以及当前内核不支持该优化而回退到正常采集。
+
+### 地图开发者命令
+
+地图打开后，控制台可使用：
+
+```js
+window.__gamifyMapDev.refresh();
+window.__gamifyMapDev.resetView();
+window.__gamifyMapDev.exportSvg();
+window.__gamifyMapDev.exportPng();
+window.__gamifyMapDev.exportLarge();
+window.__gamifyMapDev.exportSnapshot();
+window.__gamifyMapDev.importSnapshot(jsonOrObject);
+window.__gamifyMapDev.print();
+window.__gamifyMapDev.toggleFullscreen();
+window.__gamifyMapDev.filters();
+window.__gamifyMapDev.showFilters(true);
+window.__gamifyMapDev.setFilters(['notebook-id'], ['tag']);
+```
+
+这些命令用于开发测试，不占用普通用户的操作区。
+
 ## 发布
 
 1. 确认 `package.json`、`package-lock.json` 和 `plugin.json` 的版本一致；根据实际发布决定新版本号。
