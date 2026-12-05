@@ -43,7 +43,7 @@
 </section>
 ```
 
-`.map-stage` 固定 16:10 宽高比、羊皮纸底色、圆角边框和 `touch-action: none`；生成的 SVG 通过 `innerHTML` 注入 `.map-canvas` 容器，CSS 设为 `width:100%; height:100%`。全屏模式使用 `position: fixed`，移动端铺满视口。
+`.map-stage` 固定 16:10 宽高比、羊皮纸底色、圆角边框和 `touch-action: none`；生成的 SVG 通过 `innerHTML` 注入 `.map-canvas` 容器，CSS 设为 `width:100%; height:100%`。全屏模式使用 `position: fixed`，桌面端顶部保留 52 px，避开 SiYuan 右上角窗口控制按钮；移动端铺满视口。
 
 样式在 `src/presentation/map/styles.css`，由 `src/presentation/css.ts` 汇入 `PLUGIN_CSS`。移动端地图按钮、缩放按钮和返回按钮保持至少 44 px 点击尺寸。
 
