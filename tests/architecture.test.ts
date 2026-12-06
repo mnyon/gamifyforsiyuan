@@ -25,7 +25,7 @@ test('production plugin uses TypeScript sources and cannot import simulation ent
       bundledDependency ||
         file.endsWith('.ts') ||
         file.endsWith('.css') ||
-        file === 'src/presentation/pet-chat.json',
+        (file.startsWith('src/') && file.endsWith('.json')),
       file,
     );
     assert.ok(file.startsWith('src/') || bundledDependency, file);

@@ -1,4 +1,5 @@
 import type { Timings } from '../../features/world/application/shared/GenerationTelemetry.js';
+import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
 
 export interface MapPanelToggle {
   (open: boolean): void;
@@ -26,4 +27,5 @@ export interface MapSnapshot {
   references: number;
   storedAt: number;
   summary?: string;
+  chronicle?: WorldChronicle;
 }

@@ -30,7 +30,19 @@ npm run build:test
 
 正式安装包为 `dist/package.zip`，测试包为 `dist/package-test.zip`。构建会先清理对应生成目录，避免旧文件混入。
 
-安装 Chrome 后可执行 `npm run verify:adventure` 和 `npm run verify:activity`。这些检查使用虚构数据，运行前先执行 `npm run build`。
+安装 Chrome 后可执行 `npm run verify:adventure`、`npm run verify:activity` 和 `npm run verify:chronicle`。这些检查使用虚构数据，运行前先执行 `npm run build`。
+
+### 世界志素材编辑器
+
+世界志的叙事素材由源码文件 `src/features/world/application/chronicle/defaultChronicle.json` 提供。开发时可启动本地编辑器：
+
+```sh
+npm run chronicle:editor
+```
+
+命令会构建编辑器、启动仅监听 `127.0.0.1` 的临时服务，并自动打开浏览器。编辑器直接读写上述源码文件，编辑后自动保存；`Ctrl+S` 立即保存。服务不会写 `dist`、不会访问 SiYuan 工作区，也不接受任意目标路径。
+
+保存后需要重新执行 `npm run build` 或部署命令，改动才会进入插件。配置结构、字段和校验规则见 [world/chronicle.md](world/chronicle.md)。
 
 ### 直接部署到思源插件目录
 

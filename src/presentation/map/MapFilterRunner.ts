@@ -7,12 +7,15 @@ import {
   readNoteLinksBetween,
   toWorldMapCommand,
   type GenerateWorldMapCommand,
+  type WorkerGenerateResult,
   type WorldMapGenerator,
 } from '../../features/world/index.js';
 import type { WorldWorkerClient } from '../../features/world/worker/WorldWorkerClient.js';
 import { mapDebug } from '../MapDebug.js';
 import { mapErrorMessage, type MapErrorPhase } from '../MapError.js';
 import { filterAtlas } from '../MapFilter.js';
+import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
+import { renderMapChronicle } from './chronicle.js';
 import type { MapSnapshot } from './types.js';
 
 export interface MapFilterRunnerOptions {
@@ -34,6 +37,7 @@ export interface MapFilterRunnerOptions {
     timings: Timings,
     cached: boolean,
     summary?: string,
+    chronicle?: WorldChronicle,
   ): void;
 }
 
@@ -125,19 +129,29 @@ export class MapFilterRunner {
       const cached = await options.cache.load(cacheKey);
       if (!active()) return;
       if (cached) {
+        const chronicle = renderMapChronicle(cached.chronicleFacts);
         options.setSnapshot({
           svg: cached.svg,
           timings: cached.timings,
           pages: pages.length,
           references: references.length,
           storedAt: Date.now(),
+          chronicle,
         });
-        options.show(cached.svg, pages.length, references.length, cached.timings, true);
+        options.show(
+          cached.svg,
+          pages.length,
+          references.length,
+          cached.timings,
+          true,
+          undefined,
+          chronicle,
+        );
         return;
       }
 
       phase = 'generate';
-      let generated: { svg: string; timings: Timings } | undefined;
+      let generated: WorkerGenerateResult | undefined;
       try {
         generated = await options.worker.generate(command, {
           signal: controller.signal,
@@ -156,15 +170,24 @@ export class MapFilterRunner {
       if (!active()) return;
 
       const { svg, timings } = generated;
+      const chronicle = renderMapChronicle(generated.chronicleFacts);
       options.setSnapshot({
         svg,
         timings,
         pages: pages.length,
         references: references.length,
         storedAt: Date.now(),
+        chronicle,
       });
-      options.show(svg, pages.length, references.length, timings, false);
-      void options.cache.save(cacheKey, svg, timings, Date.now(), command);
+      options.show(svg, pages.length, references.length, timings, false, undefined, chronicle);
+      void options.cache.save(
+        cacheKey,
+        svg,
+        timings,
+        Date.now(),
+        command,
+        generated.chronicleFacts,
+      );
     } catch (error) {
       if (!active()) return;
       options.setLoading(false);

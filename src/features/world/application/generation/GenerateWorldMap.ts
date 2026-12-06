@@ -14,6 +14,7 @@ import { PlaceSitesUseCase } from '../sites/PlaceSites.js';
 import { PlaceTerrainTexturesUseCase } from '../texture/PlaceTerrainTextures.js';
 import { ComputeDominionsUseCase } from '../territories/ComputeDominions.js';
 import { ExtractLandmarksUseCase } from '../features/ExtractLandmarks.js';
+import { PlaceLandformsUseCase } from '../landforms/PlaceLandforms.js';
 import { PlaceMapLabelsUseCase } from '../labels/PlaceMapLabels.js';
 import type { Clock, RandomFactory } from '../shared/GenerationPorts.js';
 import type { LogSink, Timings } from '../shared/GenerationTelemetry.js';
@@ -30,6 +31,7 @@ export interface GenerateWorldMapDependencies {
   roads?: PlanRoadsUseCase;
   territories: ComputeDominionsUseCase;
   features: ExtractLandmarksUseCase;
+  landforms: PlaceLandformsUseCase;
   labels: PlaceMapLabelsUseCase;
   projector: MapDrawingProjector;
   random: RandomFactory;
@@ -108,6 +110,10 @@ export class GenerateWorldMapUseCase {
     log('Extracting contours, rivers and slopes...');
     this.deps.features.execute(map);
     mark('features');
+
+    log('Extracting named landforms...');
+    this.deps.landforms.execute(map, command.semantics);
+    mark('landforms');
 
     log('Placing labels...');
     this.deps.labels.execute(map, random);

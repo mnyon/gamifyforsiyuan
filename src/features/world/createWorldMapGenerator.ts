@@ -11,11 +11,14 @@ import { PlaceSitesUseCase } from './application/sites/PlaceSites.js';
 import { PlaceTerrainTexturesUseCase } from './application/texture/PlaceTerrainTextures.js';
 import { ComputeDominionsUseCase } from './application/territories/ComputeDominions.js';
 import { ExtractLandmarksUseCase } from './application/features/ExtractLandmarks.js';
+import { PlaceLandformsUseCase } from './application/landforms/PlaceLandforms.js';
 import { PlaceMapLabelsUseCase } from './application/labels/PlaceMapLabels.js';
 import type {
   GenerateWorldMapCommand,
   GenerateWorldMapResult,
 } from './application/generation/ChartSpec.js';
+import { extractChronicleFacts } from './application/chronicle/ExtractChronicleFacts.js';
+import type { ChronicleFacts } from './application/chronicle/ChronicleFacts.js';
 import { PARCHMENT_INK } from './application/rendering/MapTheme.js';
 import type { LogSink } from './application/shared/GenerationTelemetry.js';
 
@@ -33,6 +36,7 @@ import { GreedySettlementPlanner } from './adapters/settlements/GreedySettlement
 import { GeneratedSettlementNamer } from './adapters/settlements/GeneratedSettlementNamer.js';
 import { DijkstraDominionPlanner } from './adapters/territories/DijkstraDominionPlanner.js';
 import { PolylineLandmarkExtractor } from './adapters/features/PolylineLandmarkExtractor.js';
+import { TerrainLandformPlanner } from './adapters/landforms/TerrainLandformPlanner.js';
 import { SemanticRoadPlanner } from './adapters/roads/SemanticRoadPlanner.js';
 import { SettlementSitePlanner } from './adapters/sites/SettlementSitePlanner.js';
 import { RegionTraitTexturePlanner } from './adapters/texture/RegionTraitTexturePlanner.js';
@@ -42,15 +46,17 @@ import { DefaultMapDrawingProjector } from './adapters/rendering/MapDrawingProje
 import { SvgMapDrawingRenderer } from './adapters/rendering/SvgMapDrawingRenderer.js';
 import { SystemClock } from './adapters/time/SystemClock.js';
 
+export interface GeneratedWorldMap extends GenerateWorldMapResult {
+  svg: string;
+  chronicleFacts: ChronicleFacts;
+}
+
 export interface WorldMapGenerator {
-  generate(
-    command: GenerateWorldMapCommand,
-    log?: LogSink,
-  ): GenerateWorldMapResult & { svg: string };
+  generate(command: GenerateWorldMapCommand, log?: LogSink): GeneratedWorldMap;
   generateAsync(
     command: GenerateWorldMapCommand,
     options?: { signal?: AbortSignal; onProgress?: LogSink },
-  ): Promise<GenerateWorldMapResult & { svg: string }>;
+  ): Promise<GeneratedWorldMap>;
 }
 
 function abortError(): Error {
@@ -81,6 +87,7 @@ export function createWorldMapGenerator(): WorldMapGenerator {
     roads: new PlanRoadsUseCase(new SemanticRoadPlanner()),
     territories: new ComputeDominionsUseCase(new DijkstraDominionPlanner()),
     features: new ExtractLandmarksUseCase(new PolylineLandmarkExtractor()),
+    landforms: new PlaceLandformsUseCase(new TerrainLandformPlanner()),
     labels: new PlaceMapLabelsUseCase(
       new AnnealingMapLabelPlacer(new ApproxFontMetricsRepository()),
     ),
@@ -91,7 +98,14 @@ export function createWorldMapGenerator(): WorldMapGenerator {
 
   const run = (command: GenerateWorldMapCommand, log?: LogSink) => {
     const result = generate.execute(command, log);
-    return { ...result, svg: renderer.render(result.draw) };
+    return {
+      ...result,
+      svg: renderer.render(result.draw),
+      chronicleFacts: extractChronicleFacts(result.map, command.semantics, {
+        seed: command.seed,
+        title: command.title,
+      }),
+    };
   };
 
   return {

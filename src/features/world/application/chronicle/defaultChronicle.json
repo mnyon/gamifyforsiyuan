@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "locale": "zh-CN",
+  "templates": {
+    "summary": [
+      "{world}由{regions}组成，{anchor}是其中最醒目的地方。",
+      "在{world}，{regions}彼此相连，旅人最先记住的是{anchor}。"
+    ],
+    "overview": [
+      "这片大陆由{regions}组成。{terrainPhrase}",
+      "{regions}铺开了{world}的轮廓。{terrainPhrase}"
+    ],
+    "journey": ["从{from}出发，沿{route}向{to}去。", "{from}与{to}之间由{route}相连。"],
+    "range": [
+      "{name}自{from}起势，沿{region}的边缘绵延至{to}。",
+      "{name}横在{region}之间，从{from}一路伸向{to}。"
+    ],
+    "river": [
+      "{name}从{from}附近发源，绕过{region}，最终在{to}旁汇入低地。",
+      "{name}一路穿过{region}，在{from}与{to}之间留下几道浅滩。"
+    ],
+    "landmark": ["旅人常提起{name}。", "{name}一带，是地图上最容易被记住的地方之一。"],
+    "closing": ["地图边缘仍留着一片空白。", "再往外，纸页只剩风声。"]
+  },
+  "nameBanks": {
+    "range": {
+      "prefix": ["灰脊", "苍岚", "远岫", "雾梁", "青崖", "寒屏"],
+      "suffix": ["山脉", "山脊", "岭"]
+    },
+    "river": {
+      "prefix": ["白", "长", "青", "寒", "澄", "暮"],
+      "suffix": ["河", "川", "溪", "江"]
+    }
+  },
+  "atoms": [
+    {
+      "id": "port-busy",
+      "scope": "settlement",
+      "slot": "overview",
+      "when": {
+        "roles": ["port"],
+        "activity": "high"
+      },
+      "weight": 2,
+      "text": "{name}的桅杆终年不落，潮声里混着商贩的吆喝。"
+    },
+    {
+      "id": "port-quiet",
+      "scope": "settlement",
+      "slot": "overview",
+      "when": {
+        "roles": ["port"],
+        "activity": "low"
+      },
+      "weight": 1,
+      "text": "{name}的码头安静得能听见缆绳拍打木桩。"
+    },
+    {
+      "id": "library-city",
+      "scope": "settlement",
+      "slot": "overview",
+      "when": {
+        "roles": ["library"]
+      },
+      "weight": 2,
+      "text": "{name}的书库比城墙还老，旅人常在灯下补写见闻。"
+    },
+    {
+      "id": "farm-country",
+      "scope": "settlement",
+      "slot": "overview",
+      "when": {
+        "roles": ["farm"]
+      },
+      "weight": 1.5,
+      "text": "{name}的田埂一直铺到地图边缘，风过时像一片缓慢的海。"
+    },
+    {
+      "id": "market-town",
+      "scope": "settlement",
+      "slot": "overview",
+      "when": {
+        "roles": ["market"]
+      },
+      "weight": 1.5,
+      "text": "{name}的集市把四面八方的口音搅在一起。"
+    },
+    {
+      "id": "tower-watch",
+      "scope": "settlement",
+      "slot": "overview",
+      "when": {
+        "roles": ["tower"]
+      },
+      "weight": 1,
+      "text": "{name}的塔楼替夜行人看着远处的路。"
+    },
+    {
+      "id": "forest-edge",
+      "scope": "settlement",
+      "slot": "overview",
+      "when": {
+        "roles": ["forest"]
+      },
+      "weight": 1,
+      "text": "{name}被林地围住，屋顶上常落着细碎的松针。"
+    },
+    {
+      "id": "mountain-foot",
+      "scope": "settlement",
+      "slot": "overview",
+      "when": {
+        "roles": ["mountain"]
+      },
+      "weight": 1,
+      "text": "{name}背后是起伏的山影，清晨的雾总比别处更慢散去。"
+    },
+    {
+      "id": "old-settlement",
+      "scope": "settlement",
+      "slot": "overview",
+      "when": {
+        "age": "high"
+      },
+      "weight": 1.5,
+      "text": "{name}的屋檐已经旧了，故事却比路还长。"
+    },
+    {
+      "id": "young-settlement",
+      "scope": "settlement",
+      "slot": "overview",
+      "when": {
+        "age": "low",
+        "activity": "high"
+      },
+      "weight": 1,
+      "text": "{name}还在长大，新的屋基一路推到旧路旁边。"
+    },
+    {
+      "id": "region-forest",
+      "scope": "region",
+      "slot": "overview",
+      "when": {
+        "terrain": "forest"
+      },
+      "weight": 1,
+      "text": "{region}的林地让道路自然绕行，也让回声传得更远。"
+    },
+    {
+      "id": "region-water",
+      "scope": "region",
+      "slot": "overview",
+      "when": {
+        "terrain": "water"
+      },
+      "weight": 1,
+      "text": "{region}的水道把陆地切成细长的岛。"
+    },
+    {
+      "id": "route-main",
+      "scope": "route",
+      "slot": "journey",
+      "when": {
+        "routeKind": "reference"
+      },
+      "weight": 1.5,
+      "text": "这条路在笔记里被反复提起，路面的车辙也最深。"
+    },
+    {
+      "id": "route-hierarchy",
+      "scope": "route",
+      "slot": "journey",
+      "when": {
+        "routeKind": "hierarchy"
+      },
+      "weight": 1,
+      "text": "它沿着父子页面的次序延伸，像一条被细心折好的线。"
+    },
+    {
+      "id": "range-crossing",
+      "scope": "landform",
+      "slot": "journey",
+      "when": {
+        "landformKind": "range"
+      },
+      "weight": 1.5,
+      "text": "山口的石头被风磨得发亮，翻过去就是另一片天色。"
+    },
+    {
+      "id": "river-crossing",
+      "scope": "landform",
+      "slot": "journey",
+      "when": {
+        "landformKind": "river"
+      },
+      "weight": 1,
+      "text": "河水在浅滩处分出几道亮线，渡口的人总能找到最稳的一脚。"
+    },
+    {
+      "id": "landmark-library",
+      "scope": "landmark",
+      "slot": "landmark",
+      "when": {
+        "roles": ["library"]
+      },
+      "weight": 1,
+      "text": "书库的灯火从窗缝里漏出来，像一小片没有落下的星光。"
+    },
+    {
+      "id": "landmark-port",
+      "scope": "landmark",
+      "slot": "landmark",
+      "when": {
+        "roles": ["port"]
+      },
+      "weight": 1,
+      "text": "港口的水面把桅杆和云影一起摇碎。"
+    },
+    {
+      "id": "landmark-farm",
+      "scope": "landmark",
+      "slot": "landmark",
+      "when": {
+        "roles": ["farm"]
+      },
+      "weight": 1,
+      "text": "田里的作物被风翻出银绿色的背面。"
+    },
+    {
+      "id": "landmark-tower",
+      "scope": "landmark",
+      "slot": "landmark",
+      "when": {
+        "roles": ["tower"]
+      },
+      "weight": 1,
+      "text": "塔顶的灯每隔一会儿便转一圈，替旅人把黑夜切开。"
+    },
+    {
+      "id": "landmark-water",
+      "scope": "landmark",
+      "slot": "landmark",
+      "when": {
+        "roles": ["water"]
+      },
+      "weight": 1,
+      "text": "水声在石缝里拐了几个弯，才传到路上。"
+    },
+    {
+      "id": "closing-unnamed",
+      "scope": "world",
+      "slot": "closing",
+      "weight": 1,
+      "text": "有些路还没有名字，只在地图上留下一道很浅的折痕。"
+    }
+  ]
+}

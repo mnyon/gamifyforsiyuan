@@ -4,6 +4,8 @@ import { parseWorldSnapshot } from '../../features/world/index.js';
 import type { WorldMapGenerator } from '../../features/world/index.js';
 import type { WorldWorkerClient } from '../../features/world/worker/WorldWorkerClient.js';
 import { mapDebug } from '../MapDebug.js';
+import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
+import { renderMapChronicle } from './chronicle.js';
 import type { MapSnapshot } from './types.js';
 
 export interface MapSnapshotImporterOptions {
@@ -24,6 +26,7 @@ export interface MapSnapshotImporterOptions {
     timings: Timings,
     cached: boolean,
     summary?: string,
+    chronicle?: WorldChronicle,
   ): void;
 }
 
@@ -68,6 +71,7 @@ export class MapSnapshotImporter {
         });
       }
       const { svg, timings } = generated;
+      const chronicle = renderMapChronicle(generated.chronicleFacts);
       const pages = snapshot.command.semantics?.settlements.length ?? 0;
       const references = snapshot.command.semantics?.routes.length ?? 0;
       const summary = `已载入快照 · ${pages} 聚落 · ${references} 路线`;
@@ -79,8 +83,9 @@ export class MapSnapshotImporter {
         references,
         storedAt: Date.now(),
         summary,
+        chronicle,
       });
-      options.show(svg, pages, references, timings, false, summary);
+      options.show(svg, pages, references, timings, false, summary, chronicle);
       mapDebug('snapshot-import', {
         seed: snapshot.command.seed,
         pages,

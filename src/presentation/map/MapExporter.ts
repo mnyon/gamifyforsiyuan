@@ -1,4 +1,5 @@
 import type { Timings } from '../../features/world/application/shared/GenerationTelemetry.js';
+import type { ChronicleFacts } from '../../features/world/application/chronicle/ChronicleFacts.js';
 import { createWorldSnapshot, type GenerateWorldMapCommand } from '../../features/world/index.js';
 import { mapDebug } from '../MapDebug.js';
 
@@ -10,7 +11,7 @@ export interface MapExporterOptions {
   generate(
     command: GenerateWorldMapCommand,
     onProgress: (message: string) => void,
-  ): Promise<{ svg: string; timings: Timings }>;
+  ): Promise<{ svg: string; timings: Timings; chronicleFacts: ChronicleFacts }>;
 }
 
 /** User-facing SVG/PNG/snapshot export and print views. */

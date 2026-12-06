@@ -36,6 +36,8 @@ src/features/world/
     roads/                 Road、道路规划用例与端口
     sites/                 MapSite、标签地标规划用例与端口
     features/              LandmarkSet、要素提取用例
+    landforms/             Landform、山脉 / 河流提取用例与端口
+    chronicle/             ChronicleFacts、配置校验与世界志渲染
     labels/                MapLabel、字体 / 标签端口、退火布局用例
     rendering/             MapDrawing、投影器与绘制结果
     texture/               区域标签倾向 → 地貌纹理
@@ -58,6 +60,7 @@ src/features/world/
     sites/                 标签 → 聚落旁的小型地标符号
     texture/               区域地貌纹理标记
     features/              海岸线 / 河流 / 坡面提取
+    landforms/             高程高地与主要河流 → 地貌实体
     labels/                退火标签布局 + 近似字体度量
     rendering/             绘制投影 + SVG 渲染
     time/                  SystemClock
@@ -78,6 +81,9 @@ src/features/world/
 | `LandMask` / `FlowResult` / `SlopeResult` | `Watershed` | 陆地、流量、坡度结果 |
 | `TerritoryModel` | `Dominion` | 领地归属 |
 | `FeatureSet` | `LandmarkSet` | 海岸、河流、坡面要素 |
+| 地貌 | `Landform` | 由高程与河流提取、由配置命名的山脉 / 河流 |
+| 世界志事实 | `ChronicleFacts` | 从地图投影出的稳定叙事数据 |
+| 世界志 | `WorldChronicle` | 摘要与最多三段正文 |
 | `LabelDraw` | `MapLabel` | 标签绘制项 |
 | `DrawData` | `MapDrawing` | 归一化绘制契约 |
 | `City` / `Town` / `SettlementPlan` | `Settlement` / `SettlementPlan` | 聚落与规划 |
@@ -95,6 +101,8 @@ src/features/world/
 - `GenerateWorldMapUseCase`：只掌握流水线顺序与策略默认值，每个阶段通过 `GenerateWorldMapDependencies` 注入。
 - `NoteAtlas`：上游采集结果，只含笔记本、页面元数据与引用；不含笔记正文。
 - `NoteAtlasMapper`：把 `NoteAtlas` 收敛为最小生成命令，详见 [note-atlas.md](note-atlas.md)。
+- `ChronicleFacts`：地图与文字之间的稳定契约，只有值对象和稳定排序，不包含 DOM 或配置文本。
+- `WorldChronicle`：由 `ChronicleFacts + defaultChronicle.json` 确定性渲染，不从笔记正文猜测。
 
 ## 5. 端口与浏览器适配器
 
@@ -107,6 +115,7 @@ src/features/world/
 | settlements | 选址与命名 | `GreedySettlementPlanner` + `GeneratedSettlementNamer` |
 | territories | 领地计算 | `DijkstraDominionPlanner` |
 | features | 要素提取 | `PolylineLandmarkExtractor` |
+| landforms | 高地 / 河流 → 地貌 | `TerrainLandformPlanner` |
 | labels | 标签放置与字体 | `AnnealingMapLabelPlacer` + `ApproxFontMetricsRepository` |
 | rendering | 投影与 SVG | `DefaultMapDrawingProjector` + `renderMapSvg` |
 | roads | 语义路线 → 道路 | `SemanticRoadPlanner` |
@@ -115,6 +124,8 @@ src/features/world/
 | random / time | `RandomFactory` / `Clock` | `DeterministicRngFactory` / `SystemClock` |
 
 上游的 `FileMapOutputRepository`、`JsonNameRepository`、`JsonFontRepository`、`ResvgPngRenderer` 与 CLI 适配器不在插件中。
+
+世界志不是地图算法端口：它消费生成后的 `ChronicleFacts`，由主线程按源码配置渲染。详细契约见 [chronicle.md](chronicle.md)。
 
 ## 6. 替换一个算法
 

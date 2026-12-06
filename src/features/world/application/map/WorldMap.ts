@@ -10,6 +10,7 @@ import type { MapSite } from '../sites/MapSite.js';
 import type { City, Town } from '../settlements/Settlement.js';
 import type { TerrainTexture } from '../texture/TerrainTexture.js';
 import type { Dominion } from '../territories/Dominion.js';
+import type { Landform } from '../landforms/Landform.js';
 
 export interface ChartSpec {
   extents: Extent2d;
@@ -47,6 +48,7 @@ export class WorldMap {
   roads: Road[] = [];
   sites: MapSite[] = [];
   terrainTextures: TerrainTexture[] = [];
+  landforms: Landform[] = [];
 
   readonly sampleExtents: Extent2d;
 

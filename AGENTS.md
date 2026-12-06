@@ -19,7 +19,9 @@ npm run build        # 生成 dist/package.zip
 npm run build:test   # 生成测试包
 npm run verify:adventure
 npm run verify:activity
+npm run verify:chronicle
 npm run benchmark:world -- --assert
+npm run chronicle:editor   # 本地编辑世界志源码配置，自动写回 src
 ```
 
 提交前至少运行 `npm run check` 和 `npm run build`。浏览器验证使用虚构账户，不要请求真实 Habitica 数据。
@@ -37,6 +39,7 @@ npm run benchmark:world -- --assert
 | `src/features/companion/` | 角色、背包、商店、技能和宝箱。 |
 | `src/features/task/` | 冒险家协会、三选一委托、目标推进和奖励规则。 |
 | `src/features/world/` | 笔记采集、语义投影、地图生成、SVG 渲染和 Worker。 |
+| `docs/world/chronicle.md` | 世界志事实、配置、地貌命名和开发者编辑器。 |
 | `src/adapters/habitica/` | Habitica HTTP 客户端、响应校验和缓存。 |
 | `src/adapters/siyuan/` | 思源 SQL / 文件 API、Todo 和编辑查询。 |
 | `tests/` | 单元、集成和架构测试。 |
@@ -58,6 +61,7 @@ npm run benchmark:world -- --assert
 | 角色面板、背包、商店、技能、宝箱 | `src/features/companion/`、`src/plugin/adventureFlow.ts` |
 | 冒险家协会、每日委托、任务目标 | `src/features/task/`、`src/plugin/guildFlow.ts` |
 | 笔记地图采集、生成、交互 | `src/features/world/`、`src/presentation/MapPanel.ts` |
+| 世界志配置、叙事原子、地貌命名 | `src/features/world/application/chronicle/`、`tools/chronicle-editor/` |
 | 主面板布局和场景 | `src/presentation/GamifyView.ts`、`src/presentation/styles.*.css` |
 | 金币动画和外观 | `src/presentation/CoinEffect.ts`、`src/presentation/coin-skins/` |
 | 构建、部署、验证 | `tools/`、`package.json` |

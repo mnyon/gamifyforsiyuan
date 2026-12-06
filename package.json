@@ -17,6 +17,8 @@
     "typecheck:tests": "tsc -p tsconfig.tests.json --noEmit",
     "verify:adventure": "node --import tsx tools/verify-adventure.ts",
     "verify:activity": "node --import tsx tools/verify-activity.ts",
+    "verify:chronicle": "node --import tsx tools/verify-chronicle.ts",
+    "chronicle:editor": "node --import tsx tools/chronicle-editor-server.ts",
     "benchmark:world": "node --import tsx tools/benchmark-world.ts",
     "deploy": "node --import tsx tools/deploy.ts"
   },

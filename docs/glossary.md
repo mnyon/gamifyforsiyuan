@@ -25,5 +25,9 @@
 | settlement | 地图上的城市或城镇，通常对应一篇笔记。 |
 | route | 笔记引用或父子关系投影出的地图道路。 |
 | landmark | 标签或附件投影出的地图地标。 |
+| landform | 由连续高地或主要河流提取、由配置命名的山脉 / 河流实体。 |
+| ChronicleFacts | 从完成后的地图投影出的稳定叙事事实，不含配置文本或笔记正文。 |
+| WorldChronicle | 由 ChronicleFacts 与 `defaultChronicle.json` 确定性生成的世界志摘要和正文。 |
+| atlas editor | 开发命令 `npm run chronicle:editor` 启动的本地世界志素材编辑器。 |
 | world snapshot | 可导入/导出的地图生成快照，含种子、语义和选项。 |
 | 旅人地图册 | 主面板左下角的世界地图入口。 |

@@ -1,5 +1,6 @@
 import { createWorldMapGenerator } from '../createWorldMapGenerator.js';
 import type { GenerateWorldMapCommand } from '../application/generation/ChartSpec.js';
+import type { ChronicleFacts } from '../application/chronicle/ChronicleFacts.js';
 import type { Timings } from '../application/shared/GenerationTelemetry.js';
 
 interface WorkerRequest {
@@ -9,7 +10,7 @@ interface WorkerRequest {
 
 type WorkerResponse =
   | { id: number; type: 'progress'; message: string }
-  | { id: number; type: 'result'; svg: string; timings: Timings }
+  | { id: number; type: 'result'; svg: string; timings: Timings; chronicleFacts: ChronicleFacts }
   | { id: number; type: 'error'; error: string };
 
 const scope = self as unknown as {
@@ -30,6 +31,7 @@ scope.onmessage = (event) => {
       type: 'result',
       svg: result.svg,
       timings: result.timings,
+      chronicleFacts: result.chronicleFacts,
     });
   } catch (error) {
     scope.postMessage({

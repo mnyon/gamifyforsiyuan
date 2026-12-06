@@ -18,6 +18,8 @@ NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG
 | 笔记到生成参数 | 已接入 | `src/features/world/application/NoteAtlasMapper.ts` |
 | 地图生成管线 | 已接入 | `src/features/world/application/generation/GenerateWorldMap.ts` |
 | 区域、道路、地标渲染 | 已接入 | `src/features/world/application/{territories,roads,sites}/` |
+| 山脉、河流提取 | 已接入 | `src/features/world/application/landforms/` |
+| 世界志配置与渲染 | 已接入 | `src/features/world/application/chronicle/` |
 | 浏览器装配 | 已接入 | `src/features/world/createWorldMapGenerator.ts` |
 | 主面板按钮与面板 | 已接入 | `src/presentation/MapPanel.ts` |
 | Worker 生成 | 已接入 | `src/features/world/worker/` |
@@ -31,7 +33,8 @@ NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG
 1. 先读取轻量指纹，命中缓存时直接显示上次生成的地图；
 2. 未命中时采集当前思源工作空间的笔记本、页面和引用；
 3. 按笔记本数、笔记数、引用数推导种子和聚落数量；
-4. 在 Worker 中生成一张 640×400 的 SVG，并在卡片内展示。
+4. 在 Worker 中生成一张 640×400 的 SVG 与世界志事实；
+5. 在卡片内展示地图，并在下方折叠显示由同一份事实生成的世界志。
 
 低分辨率生成约 1–2 秒（含区域、道路和地标寻路；Worker 不可用时回退主线程）；重复打开通常只需缓存检查。完整交互与生命周期见 [ui-integration.md](ui-integration.md)。
 
@@ -54,6 +57,7 @@ NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG
 | [architecture.md](architecture.md) | Entity 分层、依赖规则、端口与替换点 |
 | [note-atlas.md](note-atlas.md) | NoteWorld 采集器与 `NoteAtlas` 数据模型 |
 | [generation.md](generation.md) | FancyWorld 生成管线、浏览器装配与当前参数 |
+| [chronicle.md](chronicle.md) | 世界志事实、配置、地貌命名与开发者编辑器 |
 | [ui-integration.md](ui-integration.md) | 主面板按钮、`MapPanel` 与样式 |
 | [boundary-probe.md](boundary-probe.md) | 上游参数边界实测结论（时效性说明） |
 | [LICENSE.md](LICENSE.md) | 上游 zlib 声明及第三方说明 |

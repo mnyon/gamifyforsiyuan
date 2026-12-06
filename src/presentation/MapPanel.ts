@@ -13,6 +13,8 @@ import { MapFilterControls } from './map/MapFilterControls.js';
 import { MapFilterRunner } from './map/MapFilterRunner.js';
 import { MapSnapshotImporter } from './map/MapSnapshotImporter.js';
 import { MapViewport } from './map/MapViewport.js';
+import { MapResultView } from './map/MapResultView.js';
+import { renderMapChronicle } from './map/chronicle.js';
 import type { MapDevApi, MapPanelToggle, MapSnapshot } from './map/types.js';
 import {
   MapCache,
@@ -24,6 +26,7 @@ import { mapErrorMessage, type MapErrorPhase } from './MapError.js';
 import { mapDebug } from './MapDebug.js';
 import type { Timings } from '../features/world/application/shared/GenerationTelemetry.js';
 import type { NoteAtlas } from '../features/world/domain/NoteAtlas.js';
+import type { ChronicleFacts } from '../features/world/application/chronicle/ChronicleFacts.js';
 import {
   collectNoteAtlas,
   createSiYuanPost,
@@ -37,13 +40,12 @@ import {
 
 const SNAPSHOT_TTL = 5 * 60_000;
 const PERSISTENT_CACHE_TTL = 30 * 24 * 60 * 60_000;
-
 /** Inline panel in the main card that renders a note-driven FancyWorld map. */
 export class MapPanel {
   private readonly trigger: HTMLButtonElement;
   private readonly panel: HTMLElement;
-  private readonly status: HTMLElement;
   private readonly mapViewport: MapViewport;
+  private readonly result: MapResultView;
   private readonly exporter: MapExporter;
   private readonly filterControls: MapFilterControls;
   private readonly filterRunner: MapFilterRunner;
@@ -69,11 +71,13 @@ export class MapPanel {
     this.cache = new MapCache(PERSISTENT_CACHE_TTL, cacheStore);
     this.trigger = required(root, '.map-toggle');
     this.panel = required(root, '.map-panel');
-    this.status = required(this.panel, '.map-status');
     const filters = required(this.panel, '.map-filters');
     this.mapViewport = new MapViewport(this.panel, {
       openNote: (pageId) => this.view.openNote(pageId),
       say: (message) => this.say(message),
+    });
+    this.result = new MapResultView(this.panel, this.mapViewport, (svg) => {
+      this.lastSvg = svg;
     });
     this.exporter = new MapExporter({
       say: (message) => this.say(message),
@@ -104,8 +108,8 @@ export class MapPanel {
       setLoading: (value) => this.mapViewport.setLoading(value),
       clear: () => this.mapViewport.clear(),
       say: (message) => this.say(message),
-      show: (svg, pages, references, timings, cached, summary) =>
-        this.show(svg, pages, references, timings, cached, summary),
+      show: (svg, pages, references, timings, cached, summary, chronicle) =>
+        this.result.show(svg, pages, references, timings, cached, summary, chronicle),
     });
     this.snapshotImporter = new MapSnapshotImporter({
       isBusy: () => this.busy,
@@ -124,8 +128,8 @@ export class MapPanel {
       setSnapshot: (snapshot) => {
         this.snapshot = snapshot;
       },
-      show: (svg, pages, references, timings, cached, summary) =>
-        this.show(svg, pages, references, timings, cached, summary),
+      show: (svg, pages, references, timings, cached, summary, chronicle) =>
+        this.result.show(svg, pages, references, timings, cached, summary, chronicle),
     });
     required(this.panel, '[data-export-image]').onclick = () => this.exporter.exportImage();
     required(this.panel, '[data-close]').onclick = () => this.close(true);
@@ -175,7 +179,7 @@ export class MapPanel {
   }
 
   private say(message: string): void {
-    this.status.textContent = message;
+    this.result.say(message);
   }
 
   private reveal(): void {
@@ -189,54 +193,21 @@ export class MapPanel {
     return this.mapViewport.exitImmersive();
   }
 
-  // --- Developer filters --------------------------------------------------
-
-  // --- Generation, caching and display ------------------------------------
-
-  private async generateCommand(
-    command: GenerateWorldMapCommand,
-    onProgress: (message: string) => void,
-  ): Promise<{ svg: string; timings: Timings }> {
-    let generated = await this.worker.generate(command, { onProgress });
-    if (!generated) generated = await this.generator.generateAsync(command, { onProgress });
-    return generated;
-  }
-
-  private show(
-    svg: string,
-    pages: number,
-    references: number,
-    timings: Timings,
-    cached: boolean,
-    summary?: string,
-  ): void {
-    this.mapViewport.show(svg);
-    mapDebug('show', {
-      pages,
-      references,
-      cached,
-      hitTargets: this.panel.querySelectorAll('.map-canvas [data-page-id]').length,
-    });
-    this.lastSvg = svg;
-    this.say(
-      summary ??
-        `${cached ? '已从缓存加载' : '已生成'} · ${pages} 篇笔记 · ${references} 条引用 · ${Math.round(timings.draw ?? 0)} ms`,
-    );
-  }
-
+  // --- Developer filters / generation and display -------------------------
   // --- Panel lifecycle ----------------------------------------------------
 
   async open(force = false): Promise<void> {
     if (!force && this.snapshot && Date.now() - this.snapshot.storedAt <= SNAPSHOT_TTL) {
       mapDebug('snapshot-hit', { pages: this.snapshot.pages });
       this.reveal();
-      this.show(
+      this.result.show(
         this.snapshot.svg,
         this.snapshot.pages,
         this.snapshot.references,
         this.snapshot.timings,
         true,
         this.snapshot.summary,
+        this.snapshot.chronicle,
       );
       return;
     }
@@ -244,13 +215,14 @@ export class MapPanel {
       mapDebug('background-wait', { hasSnapshot: Boolean(this.snapshot) });
       this.reveal();
       if (this.snapshot) {
-        this.show(
+        this.result.show(
           this.snapshot.svg,
           this.snapshot.pages,
           this.snapshot.references,
           this.snapshot.timings,
           true,
           this.snapshot.summary,
+          this.snapshot.chronicle,
         );
       } else {
         this.mapViewport.setLoading(true);
@@ -294,19 +266,23 @@ export class MapPanel {
           if (!active()) return;
           if (cached) {
             this.lastCommand = cached.command;
+            const chronicle = renderMapChronicle(cached.chronicleFacts);
             this.snapshot = {
               svg: cached.svg,
               timings: cached.timings,
               pages: fingerprint.pageCount,
               references: fingerprint.referenceCount,
               storedAt: Date.now(),
+              chronicle,
             };
-            this.show(
+            this.result.show(
               cached.svg,
               fingerprint.pageCount,
               fingerprint.referenceCount,
               cached.timings,
               true,
+              undefined,
+              chronicle,
             );
             mapDebug('fingerprint-cache-hit', {
               pages: fingerprint.pageCount,
@@ -339,6 +315,7 @@ export class MapPanel {
       if (!active()) return;
       if (!atlas.pages.length) {
         this.mapViewport.clear();
+        this.result.clearChronicle();
         this.mapViewport.setLoading(false);
         this.currentAtlas = undefined;
         this.filterControls.hide();
@@ -358,19 +335,23 @@ export class MapPanel {
       if (!active()) return;
       if (cached) {
         this.lastCommand = cached.command;
+        const chronicle = renderMapChronicle(cached.chronicleFacts);
         this.snapshot = {
           svg: cached.svg,
           timings: cached.timings,
           pages: atlas.pages.length,
           references: atlas.referenceCount ?? atlas.references.length,
           storedAt: Date.now(),
+          chronicle,
         };
-        this.show(
+        this.result.show(
           cached.svg,
           atlas.pages.length,
           atlas.referenceCount ?? atlas.references.length,
           cached.timings,
           true,
+          undefined,
+          chronicle,
         );
         if (fingerprintKey)
           void this.cache.save(
@@ -379,6 +360,7 @@ export class MapPanel {
             cached.timings,
             Date.now(),
             cached.command,
+            cached.chronicleFacts,
           );
         return;
       }
@@ -403,7 +385,7 @@ export class MapPanel {
       const generationProgress = (message: string) => {
         if (active()) this.say(message);
       };
-      let generated: { svg: string; timings: Timings } | undefined;
+      let generated: { svg: string; timings: Timings; chronicleFacts: ChronicleFacts } | undefined;
       try {
         generated = await this.worker.generate(command, {
           signal: controller.signal,
@@ -422,24 +404,36 @@ export class MapPanel {
       if (!active()) return;
 
       const { svg, timings } = generated;
+      const chronicle = renderMapChronicle(generated.chronicleFacts);
       this.snapshot = {
         svg,
         timings,
         pages: atlas.pages.length,
         references: atlas.referenceCount ?? atlas.references.length,
         storedAt: Date.now(),
+        chronicle,
       };
-      this.show(
+      this.result.show(
         svg,
         atlas.pages.length,
         atlas.referenceCount ?? atlas.references.length,
         timings,
         false,
+        undefined,
+        chronicle,
       );
-      void this.cache.save(fingerprintKey ?? cacheKey, svg, timings, Date.now(), command);
+      void this.cache.save(
+        fingerprintKey ?? cacheKey,
+        svg,
+        timings,
+        Date.now(),
+        command,
+        generated.chronicleFacts,
+      );
     } catch (error) {
       if (!active()) return;
       this.mapViewport.clear();
+      this.result.clearChronicle();
       this.mapViewport.setLoading(false);
       this.lastSvg = undefined;
       this.say(
@@ -455,8 +449,16 @@ export class MapPanel {
     }
   }
 
-  // --- Close and teardown -------------------------------------------------
+  private async generateCommand(
+    command: GenerateWorldMapCommand,
+    onProgress: (message: string) => void,
+  ): Promise<{ svg: string; timings: Timings; chronicleFacts: ChronicleFacts }> {
+    let generated = await this.worker.generate(command, { onProgress });
+    if (!generated) generated = await this.generator.generateAsync(command, { onProgress });
+    return generated;
+  }
 
+  // --- Close and teardown -------------------------------------------------
   close(restoreFocus = false): boolean {
     if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
     this.mapViewport.cancelPendingClick();
@@ -468,6 +470,7 @@ export class MapPanel {
     this.panel.hidden = true;
     this.trigger.setAttribute('aria-expanded', 'false');
     this.mapViewport.clear();
+    this.result.clearChronicle();
     this.onToggle(false);
     if (restoreFocus) this.trigger.focus();
     return true;
@@ -489,6 +492,7 @@ export class MapPanel {
     this.lastCommand = undefined;
     this.snapshot = undefined;
     this.panel.hidden = true;
+    this.result.clearChronicle();
     this.mapViewport.destroy();
     this.trigger.disabled = false;
     this.trigger.onclick = null;

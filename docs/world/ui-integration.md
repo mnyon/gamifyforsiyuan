@@ -41,6 +41,13 @@
   </div>
   <div class="map-tooltip" role="tooltip" hidden></div>
   <div class="map-filters" hidden></div>
+  <details class="map-chronicle" hidden>
+    <summary>
+      <span class="map-chronicle-kicker">世界志</span>
+      <span class="map-chronicle-summary"></span>
+    </summary>
+    <div class="map-chronicle-body"></div>
+  </details>
   <p class="map-status" role="status"></p>
 </section>
 ```
@@ -62,6 +69,7 @@
 | 聚落引用 | `readNoteLinksBetween()` 只为入选聚落读取引用边，通常 ≤30 个页面 |
 | 生成 | 优先 `WorldWorkerClient`（Blob Worker）；Worker、Blob 或 CSP 不可用时回退 `generateAsync()` 主线程管线 |
 | 展示 | `MapViewport.show()` 写入 SVG；`MapPanel` 同步内存与工作空间缓存 |
+| 世界志 | `ChronicleFacts → renderWorldChronicle()`，收起时一行摘要，展开最多三段 |
 | 状态 | `say()` 写入 `.map-status`，同时作为 `role="status"` 播报 |
 | 关闭 | `close(restoreFocus?)`：隐藏面板、清空 DOM、恢复按钮；后台任务继续完成并写缓存 |
 | 卸载 | `destroy()`：中止采集、终止 Worker、清空内存缓存和全局开发接口 |
@@ -75,6 +83,7 @@
 - 悬停显示原生 SVG `<title>` 与自定义浮层；点击通过 `onOpenNote(pageId)` 打开思源笔记。
 - 滚轮以光标位置为中心缩放，拖拽平移，双击聚落/地标居中放大；键盘 `+` / `-` / `0` 也可缩放和复位。
 - “导出图片”默认生成 1280×800 SVG；没有可用生成命令时回退导出当前 SVG。
+- 世界志只在面板内阅读，不写入 SVG 或 PNG 导出。
 - “全屏”进入沉浸式查看，Esc 先退出全屏。
 - 开发者控制台可使用 `window.__gamifyMapDev` 导出 PNG、大图、快照、打印以及切换筛选。
 

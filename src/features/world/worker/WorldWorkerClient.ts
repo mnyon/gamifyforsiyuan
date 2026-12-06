@@ -1,4 +1,5 @@
 import type { GenerateWorldMapCommand } from '../application/generation/ChartSpec.js';
+import type { ChronicleFacts } from '../application/chronicle/ChronicleFacts.js';
 import type { Timings } from '../application/shared/GenerationTelemetry.js';
 
 declare const __WORLD_WORKER_SOURCE__: string | undefined;
@@ -11,6 +12,7 @@ export interface WorkerGenerateOptions {
 export interface WorkerGenerateResult {
   svg: string;
   timings: Timings;
+  chronicleFacts: ChronicleFacts;
 }
 
 interface Pending {
@@ -113,6 +115,7 @@ export class WorldWorkerClient {
     message?: string;
     svg?: string;
     timings?: Timings;
+    chronicleFacts?: ChronicleFacts;
     error?: string;
   }): void {
     const pending = this.pending.get(message.id);
@@ -122,8 +125,17 @@ export class WorldWorkerClient {
       return;
     }
     this.cleanup(message.id);
-    if (message.type === 'result' && message.svg !== undefined && message.timings) {
-      pending.resolve({ svg: message.svg, timings: message.timings });
+    if (
+      message.type === 'result' &&
+      message.svg !== undefined &&
+      message.timings &&
+      message.chronicleFacts
+    ) {
+      pending.resolve({
+        svg: message.svg,
+        timings: message.timings,
+        chronicleFacts: message.chronicleFacts,
+      });
     } else {
       pending.reject(new Error(message.error ?? '地图 Worker 返回了无效结果'));
     }

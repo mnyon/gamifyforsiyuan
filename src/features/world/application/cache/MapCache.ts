@@ -1,5 +1,6 @@
 import type { NoteAtlas } from '../../domain/NoteAtlas.js';
 import type { GenerateWorldMapCommand } from '../generation/ChartSpec.js';
+import { parseChronicleFacts, type ChronicleFacts } from '../chronicle/ChronicleFacts.js';
 import type { Timings } from '../shared/GenerationTelemetry.js';
 import {
   createWorldSnapshot,
@@ -22,6 +23,7 @@ export interface CachedMap {
   svg: string;
   timings: Timings;
   command?: GenerateWorldMapCommand;
+  chronicleFacts?: ChronicleFacts;
 }
 
 export interface CachedMapDocument {
@@ -31,6 +33,7 @@ export interface CachedMapDocument {
   svg: string;
   timings: Timings;
   snapshot?: WorldSnapshot;
+  chronicleFacts?: ChronicleFacts;
 }
 
 export interface MapCacheStore {
@@ -60,7 +63,7 @@ const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  */
 export function mapCacheKey(atlas: NoteAtlas, options: MapCacheKeyOptions): string {
   let hash = FNV_OFFSET;
-  hash = feed(hash, 'map-v7');
+  hash = feed(hash, 'map-v8');
   hash = feed(hash, `${options.width}x${options.height}:${options.seed ?? ''}`);
   hash = feed(hash, `refs:${atlas.referenceCount ?? atlas.references.length}`);
 
@@ -91,7 +94,7 @@ export function mapFingerprintCacheKey(
   options: MapFingerprintKeyOptions,
 ): string {
   let hash = FNV_OFFSET;
-  hash = feed(hash, 'map-v7:fast');
+  hash = feed(hash, 'map-v8:fast');
   hash = feed(hash, `${options.width}x${options.height}`);
   hash = feed(hash, fingerprint);
   return hash.toString(16).padStart(8, '0');
@@ -104,6 +107,7 @@ export class MapCache {
     timings: Timings;
     storedAt: number;
     command?: GenerateWorldMapCommand;
+    chronicleFacts?: ChronicleFacts;
   };
 
   constructor(
@@ -121,6 +125,7 @@ export class MapCache {
       svg: this.entry.svg,
       timings: this.entry.timings,
       command: this.entry.command,
+      ...(this.entry.chronicleFacts ? { chronicleFacts: this.entry.chronicleFacts } : {}),
     };
   }
 
@@ -130,8 +135,9 @@ export class MapCache {
     timings: Timings,
     now = Date.now(),
     command?: GenerateWorldMapCommand,
+    chronicleFacts?: ChronicleFacts,
   ): void {
-    this.entry = { key, svg, timings, storedAt: now, command };
+    this.entry = { key, svg, timings, storedAt: now, command, chronicleFacts };
   }
 
   async load(key: string, now = Date.now()): Promise<CachedMap | undefined> {
@@ -147,11 +153,13 @@ export class MapCache {
       timings: cached.timings,
       storedAt: cached.storedAt,
       command: cached.snapshot?.command,
+      chronicleFacts: cached.chronicleFacts,
     };
     return {
       svg: cached.svg,
       timings: cached.timings,
       command: cached.snapshot?.command,
+      ...(cached.chronicleFacts ? { chronicleFacts: cached.chronicleFacts } : {}),
     };
   }
 
@@ -161,8 +169,9 @@ export class MapCache {
     timings: Timings,
     now = Date.now(),
     command?: GenerateWorldMapCommand,
+    chronicleFacts?: ChronicleFacts,
   ): Promise<void> {
-    this.set(key, svg, timings, now, command);
+    this.set(key, svg, timings, now, command, chronicleFacts);
     if (!this.store) return;
     await this.store
       .write({
@@ -172,6 +181,7 @@ export class MapCache {
         svg,
         timings,
         snapshot: command ? createWorldSnapshot(command) : undefined,
+        chronicleFacts,
       })
       .catch(() => undefined);
   }
@@ -206,6 +216,9 @@ function parseCachedMap(value: unknown): CachedMapDocument | undefined {
     value.snapshot === undefined ? undefined : parseWorldSnapshot(value.snapshot);
   if (value.snapshot !== undefined && !parsedSnapshot) return undefined;
   const snapshot = parsedSnapshot ?? undefined;
+  const chronicleFacts =
+    value.chronicleFacts === undefined ? undefined : parseChronicleFacts(value.chronicleFacts);
+  if (value.chronicleFacts !== undefined && !chronicleFacts) return undefined;
   const timings: Timings = {};
   for (const [stage, ms] of Object.entries(value.timings)) {
     if (typeof ms !== 'number' || !Number.isFinite(ms)) return undefined;
@@ -218,5 +231,6 @@ function parseCachedMap(value: unknown): CachedMapDocument | undefined {
     svg: value.svg,
     timings,
     snapshot,
+    chronicleFacts,
   };
 }

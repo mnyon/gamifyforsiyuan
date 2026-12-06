@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>世界志编辑器 · Gamify for SiYuan</title>
+    <style>
+      /* EDITOR_CSS */
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <strong>世界志编辑器</strong>
+        <span class="subtitle">开发者工具 · 直接写回源码配置</span>
+      </div>
+      <div class="top-actions">
+        <span id="save-status" class="save-status" data-tone="busy">准备载入</span>
+        <button id="save-button" type="button" class="primary">保存</button>
+      </div>
+    </header>
+    <div class="target">
+      <span>目标文件</span>
+      <code id="target-path">正在读取……</code>
+    </div>
+    <main class="workspace">
+      <nav class="tabs" aria-label="编辑区域">
+        <button type="button" data-tab="atoms" class="selected">叙事原子</button>
+        <button type="button" data-tab="templates">段落模板</button>
+        <button type="button" data-tab="names">地貌词库</button>
+        <button type="button" data-tab="json">原始 JSON</button>
+      </nav>
+      <section class="editor">
+        <div id="panel-atoms" class="panel"></div>
+        <div id="panel-templates" class="panel" hidden></div>
+        <div id="panel-names" class="panel" hidden></div>
+        <div id="panel-json" class="panel" hidden></div>
+      </section>
+      <aside class="preview" aria-label="世界志预览">
+        <div class="preview-head">
+          <div>
+            <span class="subtitle">实时预览</span>
+            <h2 id="preview-title">世界志</h2>
+          </div>
+          <label class="seed">
+            <span>seed</span>
+            <input id="preview-seed" type="number" value="1284604210" />
+          </label>
+        </div>
+        <p id="preview-summary" class="preview-summary"></p>
+        <div id="preview-body" class="preview-body"></div>
+      </aside>
+    </main>
+    <script>
+      /* EDITOR_SCRIPT */
+    </script>
+  </body>
+</html>

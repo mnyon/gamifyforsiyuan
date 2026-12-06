@@ -180,6 +180,57 @@
   font-size: 12px;
   color: var(--muted);
 }
+.map-chronicle {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(244, 236, 216, 0.38);
+}
+.map-chronicle summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 9px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.map-chronicle summary::-webkit-details-marker {
+  display: none;
+}
+.map-chronicle summary::before {
+  content: '›';
+  flex: 0 0 auto;
+  color: var(--muted);
+  transition: transform 120ms ease;
+}
+.map-chronicle[open] summary::before {
+  transform: rotate(90deg);
+}
+.map-chronicle-kicker {
+  flex: 0 0 auto;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.map-chronicle-summary {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-chronicle-body {
+  padding: 0 10px 2px;
+  border-top: 1px solid var(--line);
+}
+.map-chronicle-body p {
+  margin: 8px 0;
+  font-family: 'Times New Roman', serif;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text);
+}
 :host(.mobile) .map-toggle,
 :host(.mobile) .map-head-actions button,
 :host(.mobile) .map-zoom button {

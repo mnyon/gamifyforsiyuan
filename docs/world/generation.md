@@ -6,15 +6,15 @@
 
 ```ts
 export interface WorldMapGenerator {
-  generate(command: GenerateWorldMapCommand, log?: LogSink): GenerateWorldMapResult & { svg: string };
+  generate(command: GenerateWorldMapCommand, log?: LogSink): GeneratedWorldMap;
   generateAsync(
     command: GenerateWorldMapCommand,
     options?: { signal?: AbortSignal; onProgress?: LogSink },
-  ): Promise<GenerateWorldMapResult & { svg: string }>;
+  ): Promise<GeneratedWorldMap>;
 }
 ```
 
-`createWorldMapGenerator()` 把 `GenerateWorldMapUseCase`、`SvgMapDrawingRenderer` 与所有浏览器安全适配器装配好；调用方只需提供 `GenerateWorldMapCommand`。返回的 `svg` 由注入 `PARCHMENT_INK` 主题的渲染器生成。主面板优先把同一装配根放进 Blob Worker，Worker 不可用时回退 `generateAsync()`。
+`createWorldMapGenerator()` 把 `GenerateWorldMapUseCase`、`SvgMapDrawingRenderer` 与所有浏览器安全适配器装配好；调用方只需提供 `GenerateWorldMapCommand`。返回的 `svg` 由注入 `PARCHMENT_INK` 主题的渲染器生成，`chronicleFacts` 供世界志渲染使用。主面板优先把同一装配根放进 Blob Worker，Worker 不可用时回退 `generateAsync()`。
 
 这里没有 Node I/O、原生 PNG 模块或 661 KB 的 JSON 数据；地名由 `GeneratedSettlementNamer` 在内存生成，字体度量由 `ApproxFontMetricsRepository` 近似计算。
 
@@ -33,8 +33,10 @@ export interface WorldMapGenerator {
 9. 根据区域标签倾向放置单色地貌纹理。
 10. 把语义引用转成聚落之间的地形感知道路。
 11. 提取海岸线、河流、坡面多边形。
-12. 生成聚落与区域标签候选，用模拟退火减少碰撞，并避让地标符号。
-13. 投影为 `MapDrawing`，再渲染为 SVG。
+12. 从连续高地与主要河流中提取山脉、河流实体。
+13. 生成聚落与区域标签候选，用模拟退火减少碰撞，并避让地标符号。
+14. 投影为 `MapDrawing`，再渲染为 SVG。
+15. 把完成后的地图投影为 `ChronicleFacts`；主线程再用 `defaultChronicle.json` 生成世界志。
 
 `GenerateWorldMapDependencies` 让每一阶段都可替换；用例本身只掌握顺序与策略默认值。
 
@@ -93,6 +95,7 @@ SVG 使用 `MapTheme`，默认主题为羊皮纸底色 `#f4ecd8` 与墨水色 `#
 - `textures`
 - `roads`
 - `features`
+- `landforms`
 - `labels`
 - `draw`
 
@@ -109,6 +112,8 @@ SVG 使用 `MapTheme`，默认主题为羊皮纸底色 `#f4ecd8` 与墨水色 `#
 | 默认 1920×1080 / `r=0.08` | 640×400 / `r=0.16` |
 | 1920 宽度下城市名 35 px | 当前小画布按宽度缩放，字号相对偏大，见 [boundary-probe.md](boundary-probe.md) |
 | `delaunator` 为 npm 依赖 | 同样使用 npm 依赖，并在构建时打包 |
+
+世界志从地图事实反写，不从笔记正文猜测；配置与编辑器见 [chronicle.md](chronicle.md)。
 
 ## 7. 后续落点
 

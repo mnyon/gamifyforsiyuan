@@ -129,5 +129,41 @@ export { SettlementSitePlanner, classifySiteKind } from './adapters/sites/Settle
 export { RegionTraitTexturePlanner } from './adapters/texture/RegionTraitTexturePlanner.js';
 export { createWorldMapGenerator } from './createWorldMapGenerator.js';
 export type { WorldMapGenerator } from './createWorldMapGenerator.js';
+export type { GeneratedWorldMap } from './createWorldMapGenerator.js';
 export { WorldWorkerClient } from './worker/WorldWorkerClient.js';
 export type { WorkerGenerateOptions, WorkerGenerateResult } from './worker/WorldWorkerClient.js';
+
+export {
+  parseChronicleConfig,
+  chronicleConfigHash,
+} from './application/chronicle/ChronicleConfig.js';
+export type {
+  ChronicleAtom,
+  ChronicleBand,
+  ChronicleCondition,
+  ChronicleConfig,
+  ChronicleLandformKind,
+  ChronicleNameBank,
+  ChronicleScope,
+  ChronicleSlot,
+  ChronicleTemplateKey,
+} from './application/chronicle/ChronicleConfig.js';
+export { DEFAULT_CHRONICLE_CONFIG } from './application/chronicle/DefaultChronicleConfig.js';
+export {
+  parseChronicleFacts,
+  type ChronicleFacts,
+  type ChronicleLandformFact,
+  type ChronicleLandmarkFact,
+  type ChronicleRegionFact,
+  type ChronicleRouteFact,
+  type ChronicleSettlementFact,
+  type ChronicleWorldFact,
+} from './application/chronicle/ChronicleFacts.js';
+export { extractChronicleFacts } from './application/chronicle/ExtractChronicleFacts.js';
+export type { ChronicleFactOptions } from './application/chronicle/ExtractChronicleFacts.js';
+export { renderWorldChronicle } from './application/chronicle/RenderWorldChronicle.js';
+export type { WorldChronicle } from './application/chronicle/RenderWorldChronicle.js';
+export type { Landform, LandformKind } from './application/landforms/Landform.js';
+export { PlaceLandformsUseCase } from './application/landforms/PlaceLandforms.js';
+export type { LandformInput, LandformPlanner } from './application/landforms/LandformRepository.js';
+export { TerrainLandformPlanner } from './adapters/landforms/TerrainLandformPlanner.js';
