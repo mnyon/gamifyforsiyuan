@@ -1,0 +1,583 @@
+/* Adventure panel: reviewed standalone prototype components. */
+.shop-entry {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #b4e7ce09;
+  border: 1px solid #b4e7ce22;
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: var(--mint);
+  font-size: 12px;
+}
+.shop-entry b {
+  font-size: 20px;
+  font-weight: 400;
+}
+.shop-entry small {
+  display: block;
+  color: #9caeaa;
+  font-size: 9px;
+}
+.skills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.skill {
+  background: #ffffff03;
+  border: 1px solid #ffffff0c;
+  border-radius: 11px;
+  padding: 8px 2px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 3px;
+}
+.skill i {
+  font-size: 23px;
+  font-style: normal;
+  line-height: 1.4;
+  color: var(--mint);
+  text-shadow: 0 0 18px #b4e7ce40;
+}
+.skill:nth-child(2) i {
+  color: #eac787;
+}
+.skill:nth-child(3) i {
+  color: #b7a7e1;
+}
+.skill:nth-child(4) i {
+  color: #e1b2c9;
+}
+.skill span {
+  font-size: 10px;
+  color: #c5bcd5;
+}
+.skill small {
+  font-size: 9px;
+  color: #8e98cc;
+}
+.products {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin-top: 12px;
+}
+.product {
+  border: 1px solid #ffffff0d;
+  border-radius: 10px;
+  background: #ffffff03;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+}
+.product-art {
+  height: 84px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse, #9c7faf14, transparent 75%);
+  position: relative;
+}
+.product-art img {
+  width: 90px;
+  height: 90px;
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+.product-art .chest {
+  width: 60px;
+  height: 60px;
+}
+.product-info {
+  padding: 8px;
+  border-top: 1px solid #ffffff07;
+}
+.product-info b {
+  display: block;
+  font-size: 10px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+.product-info small {
+  font-size: 10px;
+  color: var(--gold);
+}
+.product-info .gap {
+  display: block;
+  color: #978ca7;
+  font-size: 9px;
+  margin-top: 3px;
+  min-height: 14px;
+}
+.skill img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.chest-overlay {
+  padding: 0;
+  background: #161222f5;
+  align-items: stretch;
+  backdrop-filter: blur(10px);
+}
+.chest-overlay .sheet {
+  border: 0;
+  background: none;
+  padding: 0;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 24px;
+  position: relative;
+  min-height: 640px;
+}
+.opening {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px;
+  isolation: isolate;
+}
+.chest-kicker {
+  color: #c8b78e;
+  font-size: 9px;
+  letter-spacing: 4px;
+  margin-bottom: 14px;
+}
+.opening h3 {
+  font-size: 27px;
+  letter-spacing: 1px;
+  margin: 15px 0 7px;
+}
+.opening p {
+  font-size: 11px;
+  color: #b5a9c3;
+  max-width: 290px;
+}
+.chest-stage {
+  position: relative;
+  width: 100%;
+  height: 265px;
+  display: grid;
+  place-items: center;
+  margin: 20px 0;
+}
+.chest-image {
+  width: 136px;
+  height: 136px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 25px #e7b85550);
+  z-index: 2;
+  animation: floatChest 3s ease-in-out infinite;
+}
+.halo {
+  position: absolute;
+  width: 200px;
+  height: 200px;
+  border: 1px solid #d4b77930;
+  transform: rotate(45deg);
+  box-shadow:
+    0 0 65px #d4b7790d,
+    inset 0 0 65px #d4b7790d;
+}
+.halo:after {
+  content: '';
+  position: absolute;
+  inset: 17px;
+  border: 1px solid #d4b77920;
+}
+.rays {
+  position: absolute;
+  width: 480px;
+  height: 480px;
+  opacity: 0;
+  background: repeating-conic-gradient(
+    from 0deg,
+    #eac78735 0deg,
+    transparent 9deg,
+    transparent 27deg
+  );
+  mask-image: radial-gradient(circle, #000, transparent 68%);
+}
+.chest-aura {
+  position: absolute;
+  width: 290px;
+  height: 290px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #edc87d35, transparent 65%);
+  opacity: 0.6;
+}
+.opening .primary {
+  flex: none;
+  min-width: 210px;
+  padding: 13px 20px;
+  background: #ecd298;
+  color: #44351e;
+  z-index: 3;
+}
+.opening .skip {
+  position: absolute;
+  right: 22px;
+  top: 22px;
+  border: 1px solid #ffffff20;
+  border-radius: 20px;
+  background: #ffffff05;
+  padding: 6px 12px;
+  font-size: 10px;
+  color: #aaa0b9;
+  z-index: 4;
+}
+.opening .audio-toggle {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  background: none;
+  border: 0;
+  font-size: 10px;
+  color: #aaa0b9;
+  z-index: 4;
+}
+.opening .footnote {
+  position: absolute;
+  bottom: 22px;
+  left: 20px;
+  right: 20px;
+  font-size: 9px;
+  color: #736981;
+}
+.charging .chest-image {
+  animation: chargeChest 2.4s ease-in forwards;
+}
+.charging .halo {
+  animation: chargeHalo 2.4s ease-in forwards;
+}
+.charging .chest-aura {
+  animation: chargeAura 2.4s ease-in forwards;
+}
+.charging .rays {
+  opacity: 0.5;
+  animation: spinRays 9s linear infinite;
+}
+.charging #ignite {
+  visibility: hidden;
+}
+.charging .chest-kicker {
+  color: #f1d798;
+}
+.revealed .rays {
+  opacity: 0.75;
+  animation: spinRays 35s linear infinite;
+}
+.revealed .halo {
+  border-color: #eed39a66;
+  transform: rotate(45deg) scale(1.1);
+}
+.revealed .chest-aura {
+  opacity: 1;
+  background: radial-gradient(circle, #edc87d66, transparent 65%);
+}
+.reward-art {
+  width: 180px;
+  height: 180px;
+  image-rendering: pixelated;
+  z-index: 2;
+  animation: rewardEnter 0.75s cubic-bezier(0.17, 0.8, 0.22, 1) both;
+  filter: drop-shadow(0 0 20px #efd5a766);
+}
+.revealed .chest-stage {
+  margin: 0;
+  height: 285px;
+}
+.revealed h3,
+.revealed p,
+.revealed .primary {
+  animation: rewardText 0.6s 0.25s both;
+}
+.burst {
+  position: absolute;
+  inset: 0;
+  background: #fff1cf;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.revealed .burst {
+  animation: flashChest 0.7s ease-out both;
+}
+.mote {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  background: #ffe1a4;
+  box-shadow: 0 0 9px #ffe1a4;
+  animation: scatter 1.8s ease-out both;
+  animation-delay: var(--delay);
+  transform: rotate(var(--angle)) translateY(0);
+}
+.chest-preview-button {
+  background: #d9bf8410 !important;
+  border-color: #d9bf8430 !important;
+  color: #ead19c !important;
+}
+@keyframes floatChest {
+  50% {
+    transform: translateY(-9px);
+  }
+}
+@keyframes chargeChest {
+  0% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-12px) rotate(-3deg);
+  }
+  60% {
+    transform: translateY(-13px) rotate(4deg);
+  }
+  70% {
+    transform: translateY(-15px) rotate(-5deg);
+  }
+  80% {
+    transform: translateY(-13px) rotate(5deg);
+  }
+  90% {
+    transform: translateY(-18px) rotate(-4deg);
+    filter: drop-shadow(0 0 32px #ffc96d);
+  }
+  100% {
+    transform: translateY(-20px) scale(1.13);
+    filter: brightness(2) drop-shadow(0 0 45px #ffeac1);
+  }
+}
+@keyframes chargeHalo {
+  to {
+    transform: rotate(225deg) scale(0.8);
+    box-shadow: 0 0 85px #edc87d50;
+  }
+}
+@keyframes chargeAura {
+  to {
+    opacity: 1;
+    transform: scale(1.6);
+  }
+}
+@keyframes spinRays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes rewardEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.35) translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes rewardText {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes flashChest {
+  0% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.shop-entry {
+  width: 148px;
+  height: 127px;
+  display: block;
+  flex-shrink: 0;
+  padding: 0;
+  position: relative;
+  border-radius: 9px;
+  border: 1px solid #b594626b;
+  background: #312735;
+  box-shadow:
+    0 4px 0 #100f19,
+    0 5px 12px #0004,
+    inset 0 0 0 3px #4b3b39;
+  overflow: hidden;
+  transform: translateY(-2px);
+}
+.shop-entry:hover:not(:disabled) {
+  transform: translateY(-5px);
+  filter: none;
+  box-shadow:
+    0 7px 0 #100f19,
+    0 10px 22px #0005,
+    0 0 18px #d9ac4b12;
+}
+.shop-entry:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 0 #100f19;
+}
+.shop-window {
+  height: 90px;
+  position: relative;
+  display: block;
+  margin: 4px 4px 0;
+  border: 1px solid #1f1625;
+  overflow: hidden;
+  background:
+    linear-gradient(#261a3840, #261a3820),
+    url('/plugins/gamify-for-siyuan/assets/market_background.png') center bottom / auto 122px
+      repeat-x;
+  image-rendering: pixelated;
+  box-shadow: inset 0 3px 12px #0005;
+}
+.shop-window:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 12px #1610215c;
+  pointer-events: none;
+}
+.shop-window img {
+  position: absolute;
+  width: 103px;
+  height: 82px;
+  left: 14px;
+  bottom: 2px;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 3px 0 #0005);
+}
+.window-glow {
+  position: absolute;
+  width: 95px;
+  height: 95px;
+  left: 22px;
+  top: -12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffcf6745, transparent 70%);
+}
+.shop-window .window-spark {
+  position: absolute;
+  right: 6px;
+  top: 10px;
+  color: #ffe3a2;
+  font-size: 16px;
+  opacity: 0.8;
+}
+.shop-entry .shop-plaque {
+  height: 30px;
+  background: linear-gradient(#65503a, #49372c);
+  border-top: 1px solid #b1935470;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  color: #f1d8a7;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 0 #241a12;
+  box-shadow: inset 0 1px 0 #ffffff08;
+}
+.shop-entry .shop-plaque:before {
+  content: '◆';
+  font-size: 7px;
+  color: #bb975d;
+}
+.shop-entry .shop-plaque b {
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+}
+.market-panorama {
+  position: relative;
+  height: 130px;
+  margin: 0 -24px 0;
+  border-top: 1px solid #ffffff12;
+  border-bottom: 3px solid #503927;
+  background:
+    linear-gradient(90deg, #271f3730, #271f37aa),
+    url('/plugins/gamify-for-siyuan/assets/market_background.png') left bottom / auto 168px repeat-x;
+  image-rendering: pixelated;
+  overflow: hidden;
+}
+.market-panorama > img {
+  position: absolute;
+  width: 138px;
+  height: 110px;
+  left: 27px;
+  bottom: 9px;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 3px 0 #0005);
+}
+.market-panorama:after {
+  content: '✧';
+  font-size: 115px;
+  line-height: 1;
+  position: absolute;
+  right: 33px;
+  top: 12px;
+  color: #d8c2a21a;
+  text-shadow: 0 0 24px #f9ca6433;
+}
+.merchant-name {
+  position: absolute;
+  left: 65px;
+  bottom: 3px;
+  color: #f0d5a1;
+  background: #4b3425;
+  border: 1px solid #97734466;
+  font-size: 9px;
+  padding: 1px 10px;
+}
+.equipment-shelf {
+  position: relative;
+  padding: 14px 0 0;
+  isolation: isolate;
+}
+.equipment-shelf:before {
+  content: '✧';
+  position: absolute;
+  z-index: -1;
+  right: -13px;
+  top: -10px;
+  font-size: 125px;
+  line-height: 1;
+  color: #c1a8dc0c;
+  pointer-events: none;
+}
+.equipment-shelf .products {
+  margin-top: 0;
+}
+.product {
+  background: #302a3e9c;
+}
+.product-art {
+  overflow: hidden;
+}
+.product-art img.official-potion {
+  width: 28px;
+  height: 40px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.market-panorama .merchant-name {
+  z-index: 1;
+}

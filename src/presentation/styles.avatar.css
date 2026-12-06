@@ -1,0 +1,363 @@
+/* Idle avatar: breathing bob on the rider wrapper, lagged follow-through on
+   gear, a separate sway/hop clock for the pet, masked glints, counter-phase
+   contact shadow, ambient sky and pointer parallax. Sleeping avatars stay
+   still except the drifting zzz. */
+.avatar-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: bottom center;
+  animation:
+    avatar-idle var(--idle-period, 3.2s) ease-in-out infinite,
+    aura-breathe 6.4s ease-in-out infinite;
+}
+.avatar-fidget {
+  position: absolute;
+  inset: 0;
+  transform-origin: bottom center;
+  animation: fidget 14s ease-in-out infinite;
+}
+.avatar img.pet-layer {
+  transform-origin: 50% 100%;
+  animation: pet-idle 6.2s ease-in-out -1.4s infinite;
+}
+.avatar img.layer-weapon {
+  transform-origin: 70% 62%;
+  animation: weapon-sway var(--idle-period, 3.2s) ease-in-out calc(var(--idle-period, 3.2s) * 0.14)
+    infinite;
+}
+.avatar img.layer-shield {
+  transform-origin: 30% 62%;
+  animation: shield-sway var(--idle-period, 3.2s) ease-in-out calc(var(--idle-period, 3.2s) * 0.2)
+    infinite;
+}
+.avatar img.layer-head {
+  transform-origin: 50% 22%;
+  animation: head-follow var(--idle-period, 3.2s) ease-in-out calc(var(--idle-period, 3.2s) * 0.1)
+    infinite;
+}
+.avatar img.layer-back {
+  transform-origin: 50% 30%;
+  animation: cape-sway var(--idle-period, 3.2s) ease-in-out calc(var(--idle-period, 3.2s) * 0.18)
+    infinite;
+}
+.glint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 90px;
+  height: 90px;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 42%,
+    #ffffff59 47%,
+    #ffffffb3 50%,
+    #ffffff59 53%,
+    transparent 58%
+  );
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  background-repeat: no-repeat;
+  -webkit-mask-image: var(--glint-mask);
+  mask-image: var(--glint-mask);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: glint-sweep 8.5s ease-in-out infinite;
+}
+.glint-shield {
+  animation-delay: -4.2s;
+}
+.avatar.has-mount .glint {
+  left: 24px;
+}
+.avatar.has-mount .glint.kangaroo {
+  top: 24px;
+}
+.pet-bubble {
+  position: absolute;
+  left: 16px;
+  bottom: 116px;
+  z-index: 2;
+  width: 144px;
+  padding: 7px 9px 8px;
+  border: 1px solid #c5acf94d;
+  border-radius: 11px;
+  background: linear-gradient(150deg, #332c46f5, #24202ff5);
+  box-shadow:
+    0 8px 24px #0005,
+    0 0 18px #c5acf91c;
+  color: #f2edf8;
+  font-size: 10.5px;
+  line-height: 1.55;
+  letter-spacing: 0.1px;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 0 #0006;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 5px;
+  scale: 0.97;
+  transition:
+    opacity 0.26s ease,
+    translate 0.26s ease,
+    scale 0.26s ease;
+}
+.pet-bubble.show {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+.pet-bubble:after {
+  content: '';
+  position: absolute;
+  right: 34px;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  border-right: 1px solid #c5acf94d;
+  border-bottom: 1px solid #c5acf94d;
+  background: #272231;
+  transform: rotate(45deg);
+}
+.pet-bubble-text {
+  display: block;
+}
+.pedestal {
+  animation: pedestal-breathe var(--idle-period, 3.2s) ease-in-out infinite;
+}
+.scene:has(.avatar.is-sleeping) .pedestal {
+  animation: none;
+}
+.star {
+  animation: twinkle 4.2s ease-in-out infinite;
+}
+.s2 {
+  animation-delay: -1.4s;
+}
+.s3 {
+  animation-delay: -2.6s;
+}
+.s4 {
+  animation-delay: -3.4s;
+}
+.orbit:after {
+  animation: orbit-spin 90s linear infinite;
+}
+.mote-ambient {
+  position: absolute;
+  bottom: 44px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #d5c1ff;
+  box-shadow: 0 0 6px #c5acf9;
+  opacity: 0;
+  pointer-events: none;
+}
+.m1 {
+  left: 32%;
+  animation: mote-rise 11s linear infinite;
+}
+.m2 {
+  left: 58%;
+  animation: mote-rise 13s linear -4s infinite;
+}
+.m3 {
+  left: 72%;
+  animation: mote-rise 9.5s linear -7s infinite;
+}
+.m4 {
+  left: 44%;
+  animation: mote-rise 14s linear -2s infinite;
+}
+.hill {
+  translate: calc(var(--par-x, 0) * 3px) calc(var(--par-y, 0) * 1.5px);
+}
+.orbit {
+  translate: calc(var(--par-x, 0) * 1.5px) calc(var(--par-y, 0) * 1px);
+}
+.moon {
+  translate: calc(var(--par-x, 0) * 1px) calc(var(--par-y, 0) * 0.6px);
+}
+.avatar {
+  translate: calc(var(--par-x, 0) * -2px) calc(var(--par-y, 0) * -1px);
+}
+.avatar.is-sleeping img.layer-zzz {
+  animation: zzz-drift 3.8s ease-in-out infinite;
+}
+.avatar.is-sleeping .avatar-body,
+.avatar.is-sleeping img,
+.avatar.is-sleeping .glint {
+  animation: none;
+}
+@keyframes avatar-idle {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(calc(1 - var(--idle-amp, 1.5) / 300));
+  }
+  50% {
+    transform: translateY(calc(var(--idle-amp, 1.5) * -1px))
+      scaleY(calc(1 + var(--idle-amp, 1.5) / 150));
+  }
+}
+@keyframes aura-breathe {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 2px #c5acf91f);
+  }
+  50% {
+    filter: drop-shadow(0 0 8px #c5acf966);
+  }
+}
+@keyframes fidget {
+  0%,
+  84%,
+  96%,
+  100% {
+    transform: none;
+  }
+  87% {
+    transform: rotate(-1.8deg) translateY(-1px);
+  }
+  90% {
+    transform: rotate(1.1deg);
+  }
+  93% {
+    transform: rotate(-0.4deg);
+  }
+}
+@keyframes pet-idle {
+  0%,
+  42%,
+  100% {
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  10% {
+    transform: translate(0, -1px) rotate(-1deg);
+  }
+  20% {
+    transform: translate(0, 0) rotate(1deg);
+  }
+  30% {
+    transform: translate(0, -1px) rotate(0);
+  }
+  48% {
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  52% {
+    transform: translate(0, -4px) rotate(-2.5deg) scale(0.98, 1.02);
+  }
+  58% {
+    transform: translate(2px, -1px) rotate(2deg) scale(1.02, 0.98);
+  }
+  64% {
+    transform: translate(0, 0) rotate(-0.6deg);
+  }
+  70%,
+  100% {
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+}
+@keyframes weapon-sway {
+  0%,
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+  50% {
+    transform: rotate(calc(var(--idle-amp, 1.5) * 0.8deg))
+      translateY(calc(var(--idle-amp, 1.5) * -0.4px));
+  }
+}
+@keyframes shield-sway {
+  0%,
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+  50% {
+    transform: rotate(calc(var(--idle-amp, 1.5) * -0.5deg))
+      translateY(calc(var(--idle-amp, 1.5) * -0.3px));
+  }
+}
+@keyframes head-follow {
+  0%,
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+  50% {
+    transform: rotate(calc(var(--idle-amp, 1.5) * 0.3deg))
+      translateY(calc(var(--idle-amp, 1.5) * -0.25px));
+  }
+}
+@keyframes cape-sway {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(calc(var(--idle-amp, 1.5) * 0.6deg));
+  }
+}
+@keyframes glint-sweep {
+  0%,
+  58% {
+    background-position: 130% 0;
+  }
+  72%,
+  100% {
+    background-position: -30% 0;
+  }
+}
+@keyframes pedestal-breathe {
+  0%,
+  100% {
+    transform: translateX(-50%) scaleX(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translateX(-50%) scaleX(0.88);
+    opacity: 0.7;
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+@keyframes orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mote-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12% {
+    opacity: 0.5;
+  }
+  55% {
+    opacity: 0.35;
+    transform: translate(6px, -46px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-3px, -84px);
+  }
+}
+@keyframes zzz-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}

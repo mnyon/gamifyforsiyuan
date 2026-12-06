@@ -1,0 +1,354 @@
+/*
+ * Main card shell.
+ *
+ * Host variables, card frame, header, character scene, identity and vitals.
+ */
+:host {
+  --ink: #eeeaf7;
+  --muted: #a6a0b7;
+  --panel: #201e2c;
+  --line: #ffffff12;
+  --mint: #a8e8c9;
+  --purple: #c5acf9;
+  font:
+    13px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+  color: var(--ink);
+  color-scheme: dark;
+  position: relative;
+  z-index: 1100;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+button,
+a,
+input {
+  outline-offset: 4px;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--mint);
+}
+.card {
+  position: fixed;
+  right: 46px;
+  bottom: 40px;
+  width: 342px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 84px);
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid #ffffff1b;
+  border-radius: 20px;
+  box-shadow:
+    0 24px 80px #0005,
+    0 4px 18px #0003;
+  animation: arrive 0.24s ease-out;
+  isolation: isolate;
+}
+.card:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 10% 0, #9b7de112, transparent 65%);
+  pointer-events: none;
+}
+header {
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 17px;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+.brand svg {
+  height: 22px;
+  width: 22px;
+  color: var(--mint);
+}
+.brand b {
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.4px;
+  color: var(--muted);
+  margin-left: 3px;
+}
+.tools {
+  display: flex;
+  gap: 4px;
+}
+.icon {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 19px;
+  line-height: 1;
+}
+.icon:hover {
+  background: #ffffff0b;
+  color: var(--ink);
+}
+.scene {
+  height: 202px;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 70%, #7050a12b, transparent 65%),
+    linear-gradient(#26243b, #2d2941 70%, #292738);
+  margin: 0 12px;
+  border-radius: 0 0 90px 90px;
+}
+.scene:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 95%, #201e2c00 20%, #201e2c44);
+  pointer-events: none;
+}
+.orbit {
+  position: absolute;
+  width: 164px;
+  height: 164px;
+  border: 1px solid #c8b7ef12;
+  border-radius: 50%;
+  left: 50%;
+  top: 17px;
+  transform: translateX(-50%);
+}
+.orbit:after {
+  content: '';
+  position: absolute;
+  inset: 13px;
+  border: 1px dashed #c8b7ef10;
+  border-radius: 50%;
+}
+.moon {
+  position: absolute;
+  top: 28px;
+  right: 52px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: -6px 3px 0 0 #e1d0a8;
+  transform: rotate(-20deg);
+  opacity: 0.65;
+}
+.star {
+  position: absolute;
+  font-style: normal;
+  color: #dbccff;
+  opacity: 0.6;
+}
+.s1 {
+  top: 36px;
+  left: 60px;
+  font-size: 13px;
+}
+.s2 {
+  top: 75px;
+  right: 48px;
+  font-size: 18px;
+}
+.s3 {
+  top: 19px;
+  left: 150px;
+  font-size: 28px;
+}
+.s4 {
+  top: 109px;
+  left: 35px;
+  font-size: 8px;
+}
+.hill {
+  position: absolute;
+  width: 250px;
+  height: 130px;
+  bottom: -48px;
+  border-radius: 50%;
+  transform: rotate(-15deg);
+  background: #39364c;
+}
+.hill.back {
+  right: -95px;
+  bottom: -40px;
+  background: #403653;
+}
+.hill.front {
+  left: -80px;
+  background: #303748;
+  transform: rotate(20deg);
+}
+.pedestal {
+  position: absolute;
+  width: 108px;
+  height: 18px;
+  bottom: 35px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #6d64874a;
+  border-radius: 50%;
+  box-shadow: 0 0 28px #c3a0fa18;
+}
+.avatar {
+  position: absolute;
+  width: 90px;
+  height: 90px;
+  left: 50%;
+  bottom: 46px;
+  transform: translateX(-50%) scale(1.35);
+  transform-origin: bottom center;
+  z-index: 1;
+}
+.avatar img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+  width: auto;
+  height: auto;
+  max-width: none;
+}
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 45px;
+  color: var(--purple);
+  text-shadow: 0 0 28px #c5acf955;
+}
+.scene-caption {
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #c5b8d4a8;
+  z-index: 2;
+}
+.identity {
+  text-align: center;
+  padding: 17px 20px 12px;
+}
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.player-caption {
+  font-size: 8px;
+  color: #b5a4ce;
+  letter-spacing: 2.5px;
+}
+h2 {
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 600;
+  margin: 5px 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.player-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+.vitals {
+  padding: 0 26px 17px;
+}
+.bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.heart {
+  color: #ea9aab;
+  font-style: normal;
+  margin-right: 4px;
+}
+.track {
+  height: 6px;
+  background: #ffffff0b;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.track span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hp span {
+  background: linear-gradient(90deg, #b66f91, #ecabb4);
+  box-shadow: 0 0 10px #ecabb430;
+}
+.coins {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.coins > span:first-child {
+  color: #d9bf86;
+}
+.coins b {
+  font-weight: 500;
+}
+.notice {
+  padding: 0 26px 10px;
+  color: #d9bf86;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+.notice:empty {
+  display: none;
+}
+footer {
+  padding: 12px;
+  text-align: center;
+  border-top: 1px solid var(--line);
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--muted);
+}
+.footer-star {
+  color: var(--purple);
+  padding-right: 5px;
+}

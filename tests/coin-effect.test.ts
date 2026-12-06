@@ -75,7 +75,18 @@ test('the coin stylesheet is bundled with the plugin CSS and reads the shared cl
   const css = fs.readFileSync('src/presentation/styles.coin.css', 'utf8');
   for (const selector of [COIN_SELECTORS.loot, COIN_SELECTORS.coin]) {
     assert.ok(css.includes(selector), selector);
-    assert.ok(fs.readFileSync('src/presentation/styles.css', 'utf8').includes(selector) === false);
+    const base = [
+      'styles.shell.css',
+      'styles.controls.css',
+      'styles.scene.css',
+      'styles.avatar.css',
+      'styles.adventure.css',
+      'styles.adventure.details.css',
+      'styles.layout.css',
+    ]
+      .map((file) => fs.readFileSync('src/presentation/' + file, 'utf8'))
+      .join('\n');
+    assert.ok(base.includes(selector) === false);
   }
   for (const name of [COIN_SELECTORS.toast, 'coin-collect', 'coin-spin', 'loot-rise'])
     assert.ok(css.includes(name), name);

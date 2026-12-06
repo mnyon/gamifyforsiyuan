@@ -124,7 +124,7 @@
   }
 }
 
-/* Motion is globally disabled under this preference (see styles.css). The
+/* Motion is globally disabled under this preference (see styles.controls.css). The
    loot number still appears, just without the rise, at a smaller size. */
 @media (prefers-reduced-motion: reduce) {
   .particles .loot-number,
