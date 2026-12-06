@@ -28,6 +28,7 @@ import { GamifyView } from '../presentation/GamifyView.js';
 import { PLUGIN_CSS } from './styles.js';
 import { isMobileFrontend, supportsWebLocks, applyMobileTaskQuirk } from './platform.js';
 import { HABITICA_ICON } from '../presentation/icon.js';
+import { CoinSkinPreferences } from '../presentation/coin-skins/CoinSkinPreferences.js';
 import {
   TodoProgress,
   taskDone,
@@ -161,6 +162,7 @@ export default class GamifyForSiYuan extends Plugin {
       onAdventureAction: (kind, key) => this.adventureAction(kind, key),
       onOpenNote: (pageId) => this.openNote(pageId),
       mapCache: new SiYuanMapCacheStore(this.name),
+      coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),
       onExportDiagnostics: this.diagnostics ? () => this.exportDiagnostics() : undefined,
     });
@@ -269,6 +271,11 @@ export default class GamifyForSiYuan extends Plugin {
     this.diagnostics?.record({ event: 'writer.started' });
     if (!this.testMode) {
       await this.audit.load();
+      try {
+        await this.view.restoreCoinSkin();
+      } catch {
+        console.warn('[gamify] 无法读取共享金币外观，已使用本机设置');
+      }
       try {
         await this.restoreSharedConnection();
       } catch (error) {

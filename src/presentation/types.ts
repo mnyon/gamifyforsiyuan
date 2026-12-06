@@ -6,6 +6,7 @@ import type {
   AdventureSnapshot,
 } from '../features/companion/presentation/AdventureView.js';
 import type { MapCacheStore } from '../features/world/application/cache/MapCache.js';
+import type { CoinSkinPreferences } from './coin-skins/CoinSkinPreferences.js';
 export interface Point {
   x: number;
   y: number;
@@ -52,6 +53,7 @@ export interface ViewOptions {
   onGuildCommand?: AdventureOptions['onGuildCommand'];
   onOpenNote?: (pageId: string) => boolean | void;
   mapCache?: MapCacheStore;
+  coinSkinPreferences: CoinSkinPreferences;
 }
 export interface ViewSnapshot {
   state: ProgressState;

@@ -79,6 +79,7 @@ export class GamifyView {
     onGuildCommand,
     onOpenNote,
     mapCache,
+    coinSkinPreferences,
   }: ViewOptions) {
     this.onOpenNote = onOpenNote;
     this.host = document.createElement('div');
@@ -123,6 +124,7 @@ export class GamifyView {
     required(form, '.primary').before(sharing);
     this.coinSkinSettings = new CoinSkinSettings(
       this.root,
+      coinSkinPreferences,
       (skin) => {
         this.effects.coinSkin = skin;
       },
@@ -197,6 +199,9 @@ export class GamifyView {
   }
   formStatus(message: string) {
     required(this.root, '.form-status').textContent = message;
+  }
+  restoreCoinSkin() {
+    return this.coinSkinSettings.restore();
   }
   credentials(value: Credentials) {
     const form = required(this.root, 'form');

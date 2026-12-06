@@ -86,6 +86,7 @@ try {
         let actions = 0;
         const view = new lib.GamifyView({
           css: lib.PLUGIN_CSS,
+          coinSkinPreferences: new lib.CoinSkinPreferences('gamify-for-siyuan', 'preview'),
           onConnect: async () => {},
           onSound: () => {},
           onAdventureLoad: async () => {},

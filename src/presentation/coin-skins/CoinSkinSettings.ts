@@ -1,20 +1,24 @@
 import { CoinEffect, COIN_SELECTORS } from '../CoinEffect.js';
 import { required } from '../elements.js';
-import { coinSkins, normalizeCoinSkin, resolveCoinSkin, type ResolvedCoinSkin } from './skins.js';
-
-const STORAGE_KEY = 'gamify-for-siyuan:coinSkin';
-
-function readPreference() {
-  try {
-    return normalizeCoinSkin(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
-  } catch {
-    return normalizeCoinSkin();
-  }
-}
+import {
+  CoinSkinPreferences,
+  selectCoinSkin,
+  type CoinSkinSnapshot,
+} from './CoinSkinPreferences.js';
+import {
+  coinSkins,
+  normalizeCoinSkin,
+  resolveCoinSkin,
+  type CoinSkinPreference,
+  type ResolvedCoinSkin,
+} from './skins.js';
 
 export class CoinSkinSettings {
-  private saved = readPreference();
-  private draft = this.saved;
+  private saved: CoinSkinPreference;
+  private draft: CoinSkinPreference;
+  private localSnapshot: CoinSkinSnapshot | null;
+  private edited = false;
+  private saving = false;
   private readonly trigger: HTMLElement;
   private readonly panel: HTMLElement;
   private readonly field: HTMLElement;
@@ -27,9 +31,13 @@ export class CoinSkinSettings {
 
   constructor(
     root: ShadowRoot,
-    onApply: (skin: ResolvedCoinSkin) => void,
+    private readonly preferences: CoinSkinPreferences,
+    private readonly onApply: (skin: ResolvedCoinSkin) => void,
     private readonly onToggle: (open: boolean) => void,
   ) {
+    this.localSnapshot = preferences.readLocal();
+    this.saved = this.localSnapshot?.preference ?? normalizeCoinSkin();
+    this.draft = this.saved;
     onApply(resolveCoinSkin(this.saved));
     this.trigger = required(root, '.coin-skin-toggle');
     this.panel = required(root, '.coin-skin-settings');
@@ -77,6 +85,7 @@ export class CoinSkinSettings {
       button.dataset.skin = skin.id;
       button.onclick = () => {
         if (this.draft.id === skin.id) return;
+        this.edited = true;
         this.draft = skin.id === this.saved.id ? this.saved : normalizeCoinSkin({ id: skin.id });
         this.renderControls();
         this.renderSample();
@@ -102,22 +111,25 @@ export class CoinSkinSettings {
       this.close();
       this.trigger.focus();
     };
-    required(this.panel, '[data-apply]').onclick = () => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.draft));
-      } catch {
-        this.status.textContent = '无法保存金币外观，请重试。';
-        return;
-      }
-      this.saved = this.draft;
-      onApply(resolveCoinSkin(this.saved));
-      this.close();
-      this.trigger.focus();
-    };
+    const apply = this.panel.querySelector<HTMLButtonElement>('[data-apply]');
+    if (!apply) throw Error('缺少界面元素：[data-apply]');
+    apply.onclick = () => void this.apply(apply);
   }
 
   get isOpen() {
     return !this.panel.hidden;
+  }
+
+  async restore() {
+    const local = this.localSnapshot;
+    const shared = await this.preferences.readShared();
+    if (this.edited || this.saving) return;
+    const selection = selectCoinSkin(local, shared);
+    if (!selection) return;
+    this.adopt(selection.snapshot);
+    this.preferences.cache(selection.snapshot);
+    if (selection.syncShared)
+      await this.preferences.writeShared(selection.snapshot).catch(() => {});
   }
 
   close(restoreFocus = false) {
@@ -163,6 +175,7 @@ export class CoinSkinSettings {
         }
         button.setAttribute('aria-pressed', String(this.draft.options[control.id] === choice.id));
         button.onclick = () => {
+          this.edited = true;
           this.draft = {
             id: this.draft.id,
             options: { ...this.draft.options, [control.id]: choice.id },
@@ -174,6 +187,44 @@ export class CoinSkinSettings {
         row.append(button);
       }
       controls.append(row);
+    }
+  }
+
+  private adopt(value: CoinSkinSnapshot) {
+    this.saved = value.preference;
+    if (!this.isOpen) this.draft = this.saved;
+    this.onApply(resolveCoinSkin(this.saved));
+    if (this.isOpen) {
+      this.renderControls();
+      this.renderSample();
+    }
+  }
+
+  private async apply(button: HTMLButtonElement) {
+    if (this.saving) return;
+    this.edited = true;
+    this.saving = true;
+    button.disabled = true;
+    this.status.textContent = '正在保存……';
+    try {
+      const result = await this.preferences.save(this.draft);
+      this.saved = result.snapshot.preference;
+      this.localSnapshot = result.local ? result.snapshot : this.localSnapshot;
+      this.draft = this.saved;
+      this.onApply(resolveCoinSkin(this.saved));
+      if (result.local && result.shared) {
+        this.close();
+        this.trigger.focus();
+        return;
+      }
+      this.status.textContent = result.shared
+        ? '已同步保存，但本机缓存写入失败。'
+        : '已保存在当前设备，但未能写入工作空间同步文件。';
+    } catch {
+      this.status.textContent = '无法保存金币外观，请重试。';
+    } finally {
+      this.saving = false;
+      button.disabled = false;
     }
   }
 

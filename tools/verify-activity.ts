@@ -58,6 +58,7 @@ try {
           css: lib.PLUGIN_CSS,
           async onConnect() {},
           onSound() {},
+          coinSkinPreferences: new lib.CoinSkinPreferences('gamify-for-siyuan', 'preview'),
         });
         view.update({ state });
         view.open();

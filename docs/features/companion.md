@@ -5,6 +5,7 @@
 - 主面板：`src/presentation/GamifyView.ts`
 - 冒险面板壳层：`src/features/companion/presentation/AdventureView.ts`
 - 子面板：`SkillPanel.ts`、`ShopPanel.ts`、`BagPanel.ts`、`ChestOverlay.ts`
+- 金币外观：`src/presentation/coin-skins/CoinSkinSettings.ts`、`CoinSkinPreferences.ts`
 - 插件协调：`src/plugin/adventureFlow.ts`
 
 ## 2. 数据流
@@ -21,6 +22,7 @@
 - `adventureBusy`：防止购买、施法、装备和核对并发。
 - `adventureUncertain`：动作结果未知时的暂停状态。
 - `LocalActionJournal`：按工作空间和账号记录未完成动作，用于跨刷新恢复暂停。
+- 金币外观：工作空间 `appearance.json` 为跨设备来源，本机 `localStorage` 为启动缓存；两者按 `updatedAt` 选择较新的一项。
 
 ## 4. 约束
 
@@ -28,6 +30,7 @@
 - 结果不确定时不要自动重试；先到 Habitica 核对，再解除暂停。
 - 账户或客户端实例已变化时，旧动作不得写回当前视图。
 - 商店成功购买后立即失效缓存；刷新失败不能把已成功购买改报为失败。
+- 金币外观写共享文件失败时保留本机较新选择，不能把它改回默认金币。
 
 ## 5. 测试
 
