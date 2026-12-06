@@ -1,5 +1,6 @@
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { ProgressState } from '../features/progress/domain/types.js';
+import type { ActivityLedgerSnapshot } from '../features/progress/domain/ActivityLedger.js';
 import type { CompanionUser } from '../features/companion/domain/types.js';
 import type {
   AdventureOptions,
@@ -60,5 +61,6 @@ export interface ViewSnapshot {
   user?: CompanionUser | null;
   message?: string;
   testMode?: boolean;
+  activity?: ActivityLedgerSnapshot;
   adventure?: AdventureSnapshot;
 }

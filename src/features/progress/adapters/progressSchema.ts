@@ -150,6 +150,7 @@ export function parseProgress(value: unknown): TaskRewardProgress {
         integer(day.inserted) && integer(day.deleted) && number(day.maintenance),
         'activity.counts',
       );
+      requireValue(day.todos === undefined || integer(day.todos), 'activity.todos');
       requireValue(
         integer(day.editingRewards) && typeof day.maintenanceReward === 'boolean',
         'activity.rewards',

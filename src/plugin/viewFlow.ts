@@ -10,8 +10,10 @@ import type {
 } from '../features/companion/presentation/AdventureView.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import { calendarDay, type TodoProgress } from '../features/progress/domain/TodoProgress.js';
+import type { ActivityLedgerSnapshot } from '../features/progress/domain/ActivityLedger.js';
 import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
+import type { ActivityLedgerFlow } from './activityLedgerFlow.js';
 
 export interface ViewHost {
   name: string;
@@ -19,6 +21,8 @@ export interface ViewHost {
   testMode: boolean;
   view: GamifyView;
   engine: TodoProgress;
+  activityLedger?: ActivityLedgerSnapshot;
+  activityLedgerFlow: ActivityLedgerFlow;
   client: HabiticaClient | null;
   user: CompanionUser | null;
   content: CompanionContent | null;
@@ -53,6 +57,7 @@ export class ViewFlow {
     host.view.open(entry);
     if (!host.testMode && !host.credentials.token) host.view.settings(true);
     this.render();
+    void host.activityLedgerFlow.refresh();
     if (!host.testMode && host.client)
       host.loadAdventure('home').catch((error) => host.report(error));
   }
@@ -65,6 +70,7 @@ export class ViewFlow {
       user: host.testMode ? null : host.user,
       testMode: host.testMode,
       message: host.message,
+      activity: host.activityLedger,
       adventure: {
         content: host.content,
         shops: host.shops,

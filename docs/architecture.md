@@ -7,7 +7,7 @@
 ```text
 src/
   features/progress/
-    domain/           # TodoProgress、ActivityProgress、奖励收据与 v1 类型
+    domain/           # TodoProgress、ActivityProgress、ActivityLedger、奖励收据与 v1 类型
     application/      # 奖励结算、人工核对、仓储契约与有序写入
     adapters/         # Habitica 奖励网关、思源进度仓储、格式校验
     presentation/     # EditTracker：可信输入、中文输入法、编辑差分
@@ -28,9 +28,10 @@ src/
   adapters/
     habitica/         # HTTP 客户端、缓存、限流、所用响应字段校验
     siyuan/           # JSON 文件传输、TODO/更新时间查询、外部时间统计读取
-  presentation/       # GamifyView 壳层、CaretLight 编辑光、RewardEffects 奖励反馈、SceneFeedback 场景反馈、avatar 图层构建、DOM 访问与图标；基础/反馈/冒险/布局 CSS 由 css.ts 装配
+  presentation/       # GamifyView 壳层、CaretLight 编辑光、RewardEffects 奖励反馈、SceneFeedback 场景反馈、flow 活动丝绸带、avatar 图层构建、DOM 访问与图标；基础/活动/反馈/冒险/布局 CSS 由 css.ts 装配
   plugin/
     main.ts           # 思源组合根、生命周期、主写窗口、操作互斥
+    activityLedgerFlow.ts # 每设备活动分片、跨设备合并与本地回退
     adventureFlow.ts  # 角色、商店、技能、背包和宝箱流程
     connectionFlow.ts # 共享/本机凭据与 Habitica 会话
     guildFlow.ts      # 冒险家协会观察与命令
@@ -70,6 +71,8 @@ progress.json 保持 version 1、原有字段与奖励规则。奖励收据允�
 金币外观写入 `data/storage/petal/gamify-for-siyuan/appearance.json`，并保存带时间戳的本机缓存；启动时选择较新的副本，写入失败时保留较新的本机选择。
 
 ProgressWriter 在调用时复制状态，按顺序保存。保存失败或其他设备进度变更会停止排队写入；已发出的请求无法撤回。这不是跨设备事务或并发合并机制。
+
+活动丝绸使用独立的 `data/storage/petal/gamify-for-siyuan/activity/<设备标识>.json` 分片。每台设备只写自己的日汇总，读取时按设备去重、按天合并；分片包含编辑量、维护量、Todo 完成数和涉及块数。目录不可读或分片损坏时退回本机活动数据，不影响奖励进度。
 
 购买与施法在提交前读取新账户快照，重新检查余额、等级、生命、法力、持有状态及目录资格。操作标记沿用 `工作空间:action:账号` 与 `{kind,key,at}`；任何无法解析的非空标记仍暂停，不自动清除或重发。成功但清除标记失败仍保持暂停。人工解除暂停只读账户并清除标记，不重复执行。
 

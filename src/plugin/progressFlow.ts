@@ -16,6 +16,7 @@ import type { FeedbackContext } from '../presentation/types.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
 import type { Diagnostics } from './Diagnostics.js';
 import type { GuildFlow } from './guildFlow.js';
+import type { ActivityLedgerFlow } from './activityLedgerFlow.js';
 
 export interface ProgressHost {
   disposed: boolean;
@@ -40,6 +41,7 @@ export interface ProgressHost {
   view: GamifyView;
   storeKey: string;
   guildFlow: GuildFlow;
+  activityLedgerFlow: ActivityLedgerFlow;
   persist(): Promise<void>;
   scan(): Promise<void>;
   render(): void;
@@ -118,6 +120,10 @@ export class ProgressFlow {
       const state = host.engine.state as TaskRewardProgress;
       const rewardOffset = state.rewards.length;
       const result = host.engine.observe(rows, host.lastScan);
+      if (result.confirmed.length) {
+        host.activity.recordTodos(result.confirmed.length, host.lastScan);
+        host.activityLedgerFlow.noteLocalActivity();
+      }
       const currentRun = state.taskRun;
       let invalidCreated = 0;
       let tooNew = 0;
@@ -257,6 +263,8 @@ export class ProgressFlow {
       });
     }
     host.view.unlockSound();
+    if (edits.some((edit) => (edit.inserted || 0) + (edit.deleted || 0) > 0))
+      host.activityLedgerFlow.noteLocalActivity();
     clearTimeout(host.activitySaveTimer);
     host.activitySaveTimer = setTimeout(async () => {
       try {

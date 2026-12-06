@@ -25,11 +25,20 @@ export interface ActivityDay {
   inserted: number;
   deleted: number;
   maintenance: number;
+  todos?: number;
   blocks: Record<string, ActivityBlock>;
   editingRewards: number;
   maintenanceReward: boolean;
   editingTarget: number;
   maintenanceTarget: number;
+}
+/** Device-neutral daily totals used by the shared activity ledger. */
+export interface ActivityDayCounts {
+  inserted: number;
+  deleted: number;
+  maintenance: number;
+  todos: number;
+  blocks: number;
 }
 export interface ActivityState {
   version: 1;

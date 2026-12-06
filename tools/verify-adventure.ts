@@ -140,6 +140,52 @@ try {
         (i) => i.complete,
       ),
     );
+    assert.equal(await shadow.locator('.hp').count(), 0);
+    assert.equal(await shadow.locator('.flow-canvas').count(), 1);
+    assert.equal(await shadow.locator('.flow-state').textContent(), '静水');
+    assert.equal(
+      await page.evaluate(() => {
+        const previous = demo.view.flow.profileId;
+        demo.view.flow.setProfile('jade-current');
+        const switched = demo.view.flow.profileId;
+        demo.view.flow.setProfile(previous);
+        return switched;
+      }),
+      'jade-current',
+    );
+    assert.equal(
+      await page.evaluate(() => {
+        const today = new Date().toLocaleDateString('sv-SE');
+        demo.view.update({
+          state: demo.state,
+          user: demo.user,
+          activity: {
+            days: {
+              [today]: {
+                inserted: 1600,
+                deleted: 0,
+                maintenance: 0,
+                todos: 2,
+                blocks: 12,
+              },
+            },
+            devices: 2,
+            updatedAt: Date.now(),
+            source: 'shared',
+          },
+          adventure: { content: demo.content, shops: demo.shops },
+        });
+        return demo.view.root.querySelector('.flow-state')?.textContent;
+      }),
+      '丰盈',
+    );
+    await page.evaluate(() =>
+      demo.view.update({
+        state: demo.state,
+        user: demo.user,
+        adventure: { content: demo.content, shops: demo.shops },
+      }),
+    );
     assert.equal(await shadow.locator('.skill:disabled').count(), 2);
     for (const klass of ['rogue', 'warrior', 'wizard', 'healer'] as const) {
       const skills = await page.evaluate((klass) => {

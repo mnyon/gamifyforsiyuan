@@ -12,16 +12,14 @@ export class JsonFileStore {
   readonly path: string;
   constructor(
     name: string,
-    readonly filename:
-      | 'progress.json'
-      | 'connection.json'
-      | 'reward-audit.json'
-      | 'world-map-cache.json'
-      | 'appearance.json',
+    readonly filename: string,
     public fetcher: FileFetcher = (input, init) => fetch(input, init),
+    folder = '',
   ) {
     if (!/^[a-z0-9-]+$/i.test(name)) throw new Error('插件存储名称不正确');
-    this.path = '/data/storage/petal/' + name + '/' + filename;
+    if (!/^[a-z0-9][a-z0-9._-]*$/i.test(filename)) throw new Error('插件存储文件名不正确');
+    if (folder && !/^[a-z0-9-]+$/i.test(folder)) throw new Error('插件存储目录不正确');
+    this.path = '/data/storage/petal/' + name + '/' + (folder ? folder + '/' : '') + filename;
   }
   async read(): Promise<unknown | null> {
     const response = await this.fetcher('/api/file/getFile', {

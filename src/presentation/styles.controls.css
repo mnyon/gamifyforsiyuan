@@ -156,9 +156,6 @@
   background: #fff;
   border-color: #35244720;
 }
-:host([data-theme='light']) .hp span {
-  background: linear-gradient(90deg, #c97894, #eaa3ac);
-}
 :host([data-theme='light']) .reward span {
   background: linear-gradient(90deg, #78b59b, #99d3b7);
 }

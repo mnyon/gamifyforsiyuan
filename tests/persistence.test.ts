@@ -45,6 +45,12 @@ test('legacy v1 state without activity or receipt fields is retained exactly', (
   assert.equal(state.activity, undefined);
 });
 
+test('legacy activity days without Todo counts remain readable', () => {
+  const state = populated();
+  Reflect.deleteProperty(state.activity!.days['2026-11-20'], 'todos');
+  assert.doesNotThrow(() => parseProgress(state));
+});
+
 test('malformed financial and activity fields are rejected instead of defaulted', () => {
   const cases: Array<
     (s: import('../src/features/progress/domain/types.js').ProgressState) => unknown
@@ -65,6 +71,7 @@ test('malformed financial and activity fields are rejected instead of defaulted'
     (s) => (s.activity!.days['2026-11-20'].editingTarget = 0),
     (s) => (s.activity!.current = '2026-11-21'),
     (s) => Reflect.set(s.activity!.days['2026-11-20'], 'blocks', null),
+    (s) => (s.activity!.days['2026-11-20'].todos = -1),
   ];
   for (const mutate of cases) {
     const state = populated();

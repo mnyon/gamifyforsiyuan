@@ -3,6 +3,7 @@
 ## 1. 入口
 
 - 领域规则：`src/features/progress/domain/TodoProgress.ts`、`ActivityProgress.ts`
+- 活动丝绸信号：`src/features/progress/domain/ActivityFlow.ts`
 - 编辑监听：`src/features/progress/presentation/EditTracker.ts`
 - 持久化：`src/features/progress/application/persistence.ts`
 - 奖励用例：`settleRewards.ts`、`reconcileRewards.ts`
@@ -23,6 +24,7 @@
 - 奖励状态：`queued` → `sending` → `sent` / `uncertain`。
 - `storageFailed`：持久化失败后暂停自动奖励，避免继续制造不可核对的变化。
 - 单写窗口：Web Locks 可用时只有一个窗口持有写权限。
+- 主面板用活动丝绸带表达当天相对历史基线的强度与长期活跃沉积，不再显示生命值条。信号只读现有进度，按小时刷新，不改变奖励规则。
 
 ## 4. 约束
 
@@ -35,6 +37,11 @@
 ## 5. 测试
 
 - `tests/activity.test.ts`
+- `tests/activity-flow.test.ts`
+- `tests/activity-ledger.test.ts`
+- `tests/activity-ledger-adapter.test.ts`
+- `tests/activity-ledger-flow.test.ts`
+- `tests/flow-profile.test.ts`
 - `tests/engine.test.ts`
 - `tests/rewards.test.ts`
 - `tests/persistence.test.ts`
@@ -43,3 +50,18 @@
 - `tests/reward-flow.test.ts`
 - `tests/plugin-lifecycle.test.ts`
 - `tests/plugin-test-mode.test.ts`
+
+## 6. 活动丝绸视觉
+
+- 信号：`src/features/progress/domain/ActivityFlow.ts` 优先读取合并后的 `ActivityLedgerSnapshot`，回退到本机 `progress.activity`，计算当天相对基线的强度、块覆盖带来的丰富度、Todo 完成带来的暖色高光和 90 天内的活跃沉积。
+- 渲染：`src/presentation/flow/SilkWaves.ts` 负责生命周期与小时刷新；`FlowRenderer.ts` 只负责 Canvas 绘制。
+- 配置：`src/presentation/flow/profiles.ts` 提供 `silk-tide`、`jade-current`、`evening-amber` 三套明暗色板。开发验证可通过 `view.flow.setProfile('jade-current')` 切换，不需要修改渲染代码。
+- 约束：不显示数字，不使用即时编辑反馈；卡片隐藏、页面后台或系统减少动态效果时暂停/静止。第一版只使用现有编辑统计，Todo 等新指标后续接入。
+
+## 7. 多设备活动账本
+
+- 纯合并规则：`src/features/progress/domain/ActivityLedger.ts`，按设备归属后按日求和；重复设备副本取最大值，避免重复计数。
+- 协议适配：`src/features/progress/adapters/SiYuanActivityLedger.ts` 使用 `/api/file/readDir` 读取 `activity/*.json`，每台设备只写自己的分片。
+- 运行时协调：`src/plugin/activityLedgerFlow.ts` 在启动、打开面板和整点刷新，按小时落盘；无法读取目录、目录不存在或分片损坏时保留本机活动快照。
+- 分片只保存日期、编辑量、维护量、Todo 完成数和涉及块数，不保存笔记正文、块 ID 或凭据。Todo 在现有 60 秒确认后计入，活动同步失败不会暂停奖励。
+- 第一版从现有 `progress.activity.days` 初始化本机分片；`progress.json` 仍然只负责奖励和财务状态。

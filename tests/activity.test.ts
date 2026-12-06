@@ -106,6 +106,16 @@ test('no missed-day rewards or debt; existing TODO progress is preserved', () =>
   assert.equal(state.credits.length, 1);
   assert.equal(state.activity!.days['2026-12-19'].inserted, 0);
 });
+test('confirmed Todo completions accumulate as a separate daily metric', () => {
+  const state = newProgress(),
+    engine = new ActivityProgress(state);
+  engine.day(now);
+  assert.equal(engine.recordTodos(2, now), 2);
+  assert.equal(engine.recordTodos(1, now), 1);
+  assert.equal(engine.recordTodos(0, now), 0);
+  assert.equal(engine.recordTodos(-1, now), 0);
+  assert.equal(state.activity!.days['2026-11-19'].todos, 3);
+});
 test('unicode, whitespace, replacements and invalid edits', () => {
   assert.equal(characterCount('你😀 a\n\u200b'), 3);
   assert.deepEqual(textEdit('你好世界', '你好朋友'), { inserted: 2, deleted: 2 });

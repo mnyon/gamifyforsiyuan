@@ -17,6 +17,7 @@ import type {
   AdventureSnapshot,
 } from '../features/companion/presentation/AdventureView.js';
 import type { BlockEdit, TaskRow } from '../features/progress/domain/types.js';
+import type { ActivityLedgerSnapshot } from '../features/progress/domain/ActivityLedger.js';
 import type { FeedbackContext, ViewOptions } from '../presentation/types.js';
 import { required, errorMessage } from '../presentation/elements.js';
 import { updatedRows } from '../adapters/siyuan/queryRows.js';
@@ -49,6 +50,7 @@ import { ConnectionFlow } from './connectionFlow.js';
 import { GuildFlow } from './guildFlow.js';
 import { ProgressFlow } from './progressFlow.js';
 import { RewardFlow } from './rewardFlow.js';
+import { ActivityLedgerFlow } from './activityLedgerFlow.js';
 import { createEngine, readTestState as readPersistedTestState } from './testFlow.js';
 import { ViewFlow } from './viewFlow.js';
 
@@ -78,6 +80,7 @@ export default class GamifyForSiYuan extends Plugin {
   adventureUncertain: ActionStatus = '';
   engine!: TodoProgress;
   activity!: ActivityProgress;
+  activityLedger?: ActivityLedgerSnapshot;
   progressStorage?: ProgressStorage;
   progressWriter?: ProgressWriter;
   audit?: RewardAuditLog;
@@ -92,6 +95,7 @@ export default class GamifyForSiYuan extends Plugin {
   readonly guildFlow = new GuildFlow(this);
   private readonly progressFlow = new ProgressFlow(this);
   private readonly rewardFlow = new RewardFlow(this);
+  readonly activityLedgerFlow = new ActivityLedgerFlow(this);
   private readonly viewFlow = new ViewFlow(this);
   habit?: Awaited<ReturnType<HabiticaClient['ensureHabit']>>;
   lockAbort?: AbortController;
@@ -292,6 +296,7 @@ export default class GamifyForSiYuan extends Plugin {
     this.engine = this.makeEngine(state);
     this.activity = new ActivityProgress(this.engine.state);
     this.activity.day();
+    await this.activityLedgerFlow.initialize();
     this.editing = new EditTracker({
       lookup: (ids) =>
         this.requestSiYuan('/api/query/sql', {
@@ -507,6 +512,7 @@ export default class GamifyForSiYuan extends Plugin {
     if (this.activitySaveTimer && !this.storageFailed) this.persist().catch(() => {});
     clearTimeout(this.activitySaveTimer);
     this.editing?.stop();
+    this.activityLedgerFlow.stop();
     this.disposed = true;
     clearInterval(this.timer);
     this.rewardFlow.stopQueueTimer();

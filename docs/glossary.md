@@ -8,6 +8,8 @@
 | alias | 专用 Habitica 习惯的稳定别名，按思源安装范围生成。 |
 | Todo | 思源任务列表项；本插件读取未完成/完成转换。 |
 | Activity | 编辑活动，包括新增、删除、维护和每日额度。 |
+| activity flow | 由编辑活动、确认完成的 Todo、历史基线和长期活跃天数推导的只读展示信号；驱动主面板的丝带强度、丰富度与暖色高光，不参与奖励结算。 |
+| activity ledger | 每台设备一份日汇总分片，读取时合并为跨设备活跃历史；只用于展示，不承载奖励状态。 |
 | Maintenance | 对旧块的再次编辑奖励，计入编辑活动。 |
 | reward receipt | 奖励持久化收据，用于防止重复打分和跨日核对。 |
 | reward queue | 待发送奖励及其 `queued` / `sending` / `sent` / `uncertain` 状态。 |

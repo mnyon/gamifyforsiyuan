@@ -296,11 +296,6 @@ h2 {
   color: var(--muted);
   margin-bottom: 6px;
 }
-.heart {
-  color: #ea9aab;
-  font-style: normal;
-  margin-right: 4px;
-}
 .track {
   height: 6px;
   background: #ffffff0b;
@@ -313,10 +308,6 @@ h2 {
   width: 0;
   border-radius: inherit;
   transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.hp span {
-  background: linear-gradient(90deg, #b66f91, #ecabb4);
-  box-shadow: 0 0 10px #ecabb430;
 }
 .coins {
   display: flex;

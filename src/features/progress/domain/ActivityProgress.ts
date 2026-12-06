@@ -116,6 +116,7 @@ export class ActivityProgress {
       inserted: 0,
       deleted: 0,
       maintenance: 0,
+      todos: 0,
       blocks: {},
       editingRewards: 0,
       maintenanceReward: false,
@@ -178,5 +179,12 @@ export class ActivityProgress {
       day.maintenanceReward = true;
     }
     return { maintenance, rewards, weight: block.weight };
+  }
+  recordTodos(count: number, now = Date.now()) {
+    if (!Number.isSafeInteger(count) || count <= 0) return 0;
+    const day = this.day(now);
+    if (!day) return 0;
+    day.todos = (day.todos ?? 0) + count;
+    return count;
   }
 }
