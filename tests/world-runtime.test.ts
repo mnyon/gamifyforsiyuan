@@ -98,7 +98,22 @@ test('cache key tracks note content and options', () => {
   const key = mapCacheKey(base, { width: 640, height: 400 });
   assert.equal(key, mapCacheKey(atlas(), { width: 640, height: 400 }));
   assert.notEqual(key, mapCacheKey(base, { width: 480, height: 300 }));
+  assert.notEqual(key, mapCacheKey(base, { width: 640, height: 400, mode: 'semantic' }));
+  assert.notEqual(
+    key,
+    mapCacheKey(base, { width: 640, height: 400, layoutDigest: 'semantic:abc' }),
+  );
   assert.notEqual(key, mapCacheKey({ ...base, referenceCount: 1 }, { width: 640, height: 400 }));
+  assert.notEqual(
+    key,
+    mapCacheKey(
+      {
+        ...base,
+        regionReferences: [{ sourceNotebookId: id(1), targetNotebookId: id(2), count: 1 }],
+      },
+      { width: 640, height: 400 },
+    ),
+  );
   assert.notEqual(
     key,
     mapCacheKey(
@@ -130,6 +145,16 @@ test('fast cache key tracks the atlas fingerprint and canvas options', () => {
   assert.equal(key, mapFingerprintCacheKey('abc123', { width: 640, height: 400 }));
   assert.notEqual(key, mapFingerprintCacheKey('abc124', { width: 640, height: 400 }));
   assert.notEqual(key, mapFingerprintCacheKey('abc123', { width: 1280, height: 800 }));
+  assert.notEqual(key, mapFingerprintCacheKey('abc123', { width: 640, height: 400, seed: 7 }));
+  assert.notEqual(
+    key,
+    mapFingerprintCacheKey('abc123', {
+      width: 640,
+      height: 400,
+      mode: 'semantic',
+      layoutDigest: 'semantic:abc',
+    }),
+  );
 });
 
 test('in-memory map cache honours keys and ttl', () => {

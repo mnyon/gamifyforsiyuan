@@ -10,10 +10,13 @@ export interface NoteAtlas {
   pages: NotePage[];
   references: NoteLink[];
   referenceCount?: number;
+  regionReferences?: NoteRegionReference[];
 }
 ```
 
 `NotePage` 带 `id`、`notebookId`、`title`、`characters`，以及可选的 `path`、`created`、`updated`、`parentPageId`、`bodyBlocks`、`blockCounts`、`tags`、`assets`、`incomingReferences`。`NoteLink` 记录 `sourceId`、`targetId`、`count`，以及可选的 `directCount`。
+
+`NoteRegionReference` 记录 `sourceNotebookId`、`targetNotebookId` 和跨笔记本去重页面对数，只用于笔记本亲和度聚类，不包含正文；它与 `referenceCount` 一样按页面对计数，不按链接出现次数计数。
 
 ## 2. 采集链路
 
@@ -35,9 +38,10 @@ export interface NoteAtlas {
 | --- | --- |
 | 汇总每页入链 | `NotePage.incomingReferences` |
 | 汇总去重引用对数 | `NoteAtlas.referenceCount` |
+| 汇总跨笔记本引用 | `NoteAtlas.regionReferences` |
 | 投影出聚落后 | 只为入选页面读取边（通常 ≤30 页） |
 
-`collectNoteAtlas(post, { references: 'full' })` 仍保留完整引用模式。summary 与 full 使用同一个 `referenceCount` 作为种子输入，避免同一份笔记产生不同种子。
+`collectNoteAtlas(post, { references: 'full' })` 仍保留完整引用模式。summary 与 full 使用同一个 `referenceCount`，保证兼容回退种子一致；主面板运行时会优先使用持久化世界种子。`regionReferences` 让语义优先布局在 summary 模式下也能判断哪些笔记本应聚合为大陆。
 
 `createSiYuanPost()` 使用同源相对路径 `fetch`，只发送 JSON，不走 Token：`redirect: 'error'`，15 秒超时，`code !== 0` 视为 API 错误。
 
@@ -60,8 +64,10 @@ export interface NoteAtlas {
 
 `src/features/world/application/NoteAtlasMapper.ts` 提供两个纯函数：
 
-- `atlasSeed(atlas)`：把所有 `page.id` 用 `|` 连接，再附上 `#` 与引用数，做 FNV-1a 折叠为 32 位无符号整数。相同采集结果得到相同种子。
+- `atlasSeed(atlas)`：把所有 `page.id` 用 `|` 连接，再附上 `#` 与引用数，做 FNV-1a 折叠为 32 位无符号整数。它只作为首次生成、旧缓存或没有种子存储时的兼容回退。
 - `toWorldMapCommand(atlas, options)`：产出 `GenerateWorldMapCommand`。
+
+主面板会优先使用 `data/storage/petal/<plugin>/world-seed.json` 中持久化的世界种子。种子只在第一次生成时创建，之后新增/删除笔记、改变引用或等待缓存过期都不会换世界；这些变化更新 `semantics`、道路、标签和世界志，但保留地形骨架。`worldSeedDocument()` / `parseWorldSeed()` 负责文件格式的写入与校验，`SiYuanWorldSeedStore` 是思源文件适配器。
 
 当前推导规则：
 
@@ -69,7 +75,7 @@ export interface NoteAtlas {
 | --- | --- | --- |
 | 不同 `notebookId` 数量 | `cityCount = round(n × 1.5)` | 1–6 |
 | `pages.length` | `townCount = round(n / 40)` | 2–24 |
-| `atlasSeed(atlas)` | `seed` | 32 位无符号整数 |
+| 持久化世界种子（回退 `atlasSeed(atlas)`） | `seed` | 32 位无符号整数 |
 | 固定 | `resolution = 0.16`，`width = 640`，`height = 400`，`erosionIterations = 2` | 低分辨率预览 |
 
 `labels = true`，`areaLabels = true`：保留聚落标签，并显示按笔记本名去重的区域标签。
@@ -85,10 +91,10 @@ export interface NoteAtlas {
 | 路线 `kind` | 引用或父子关系 | 引用道路 vs 层级道路 |
 | 资源 `path` / `count` | 附件 | 资源地标 |
 
-端到端验证示例：4 个笔记本、120 篇笔记、18 条引用 → `seed=499705571`、`6 城 / 3 镇`、约 17,000 面、15 个标签、约 1–2 秒（含区域、道路与地标）。
+端到端验证示例：4 个笔记本、120 篇笔记、18 条引用，使用显式 `atlasSeed` 作为种子的测试命令 → `seed=499705571`、`6 城 / 3 镇`、约 17,000 面、15 个标签、约 1–2 秒（含区域、道路与地标）。
 
 ## 6. 数据边界
 
 - 采集器只读；插件不会修改思源笔记，也不会把正文发往 Habitica 或任何外部服务。
 - `tags`、`assets`、`parentPageId`、`created`、`updated` 已进入语义投影：标签和附件变成地标，父页面变成层级道路，时间变成年龄/活跃度。`blockCounts` 仍只参与聚落权重计算。
-- `NoteAtlas` 当前只存在于内存；关闭面板后由 `MapPanel` 释放相关 DOM，采集结果本身不落盘。
+- `NoteAtlas` 当前只存在于内存；关闭面板后由 `MapPanel` 释放相关 DOM，采集结果本身不落盘。世界种子是独立的少量主数据，不包含笔记正文。

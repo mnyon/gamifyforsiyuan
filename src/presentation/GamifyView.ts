@@ -81,6 +81,8 @@ export class GamifyView {
     onGuildCommand,
     onOpenNote,
     mapCache,
+    worldSeed,
+    worldLayout,
     coinSkinPreferences,
   }: ViewOptions) {
     this.onOpenNote = onOpenNote;
@@ -154,6 +156,8 @@ export class GamifyView {
         this.renderCardSection(this.coinSkinSettings.isOpen, open);
       },
       mapCache,
+      worldSeed,
+      worldLayout,
     );
     required(form, ':scope > .privacy').textContent =
       '凭据仅用于 Habitica，不上传笔记内容。未开启同步时仅保存在当前设备。';

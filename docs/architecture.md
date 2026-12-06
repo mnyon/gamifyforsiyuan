@@ -70,6 +70,10 @@ progress.json 保持 version 1、原有字段与奖励规则。奖励收据允�
 
 金币外观写入 `data/storage/petal/gamify-for-siyuan/appearance.json`，并保存带时间戳的本机缓存；启动时选择较新的副本，写入失败时保留较新的本机选择。
 
+旅人地图册的世界种子写入 `data/storage/petal/gamify-for-siyuan/world-seed.json`。种子首次生成时创建，之后笔记和引用变化只更新地图语义与世界志，不重新随机地形；删除该文件会主动建立新的世界骨架。
+
+语义优先布局的锚点和人工大陆分组分别写入 `world-layout.json` 与 `world-topology.json`。布局锚点按稳定 ID 复用，用于让编辑笔记后的地图保持局部演变；这些文件不包含笔记正文。
+
 ProgressWriter 在调用时复制状态，按顺序保存。保存失败或其他设备进度变更会停止排队写入；已发出的请求无法撤回。这不是跨设备事务或并发合并机制。
 
 活动丝绸使用独立的 `data/storage/petal/gamify-for-siyuan/activity/<设备标识>.json` 分片。每台设备只写自己的日汇总，读取时按设备去重、按天合并；分片包含编辑量、维护量、Todo 完成数和涉及块数。目录不可读或分片损坏时退回本机活动数据，不影响奖励进度。

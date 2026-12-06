@@ -30,7 +30,15 @@ npm run build:test
 
 正式安装包为 `dist/package.zip`，测试包为 `dist/package-test.zip`。构建会先清理对应生成目录，避免旧文件混入。
 
-安装 Chrome 后可执行 `npm run verify:adventure`、`npm run verify:activity` 和 `npm run verify:chronicle`。这些检查使用虚构数据，运行前先执行 `npm run build`。
+安装 Chrome 后可执行 `npm run verify:adventure`、`npm run verify:activity`、`npm run verify:chronicle` 和 `npm run verify:semantic`。这些检查使用虚构数据；`verify:semantic` 还会生成语义布局预览 HTML 和截图。
+
+语义优先布局的开发预览：
+
+```sh
+npm run preview:semantic
+```
+
+输出 `dist/dev/semantic-layout.html` 和 `dist/dev/semantic-layout.svg`，用同一份虚构 NoteAtlas 对照当前 Seed-first 地图、大陆 / 区域 / 聚落锚点，以及应用约束地形和聚落锚点后的语义优先地图。它只用于开发验证，不进入安装包。
 
 ### 世界志素材编辑器
 
@@ -140,6 +148,9 @@ window.__gamifyMapDev.toggleFullscreen();
 window.__gamifyMapDev.filters();
 window.__gamifyMapDev.showFilters(true);
 window.__gamifyMapDev.setFilters(['notebook-id'], ['tag']);
+window.__gamifyMapDev.setMapMode('seed'); // 开发者回退到 Seed-first
+window.__gamifyMapDev.setMapMode('semantic'); // 恢复语义优先
+window.__gamifyMapDev.mapMode(); // 查看当前模式
 ```
 
 这些命令用于开发测试，不占用普通用户的操作区。

@@ -26,10 +26,19 @@ export interface NoteLink {
   directCount?: number;
 }
 
+export interface NoteRegionReference {
+  sourceNotebookId: string;
+  targetNotebookId: string;
+  /** Distinct cross-notebook page pairs, not raw link occurrences. */
+  count: number;
+}
+
 export interface NoteAtlas {
   notebooks: { id: string; name: string }[];
   pages: NotePage[];
   references: NoteLink[];
   /** Total distinct page pairs, available when references are not materialised. */
   referenceCount?: number;
+  /** Cross-notebook reference totals, available in summary mode. */
+  regionReferences?: NoteRegionReference[];
 }

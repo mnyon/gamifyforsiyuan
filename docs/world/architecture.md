@@ -9,8 +9,10 @@ src/features/world/application/  业务规则：Entity、端口、用例、笔�
   ↑
 src/features/world/adapters/    端口实现：思源采集、算法适配器、浏览器渲染
   ↑
-src/presentation/MapPanel.ts    展示层：采集/生成编排、状态、开发接口
-src/presentation/map/           展示子模块：视口交互、导出、筛选
+src/presentation/MapPanel.ts    展示层：面板生命周期
+src/presentation/map/MapOpenFlow.ts  采集、缓存与生成编排
+src/presentation/map/MapDevApiController.ts  开发者控制台接口
+src/presentation/map/           展示子模块：视口、导出、筛选
 ```
 
 - `domain` 与 `application` 不访问 `window`、`document`、`fetch`、`localStorage` 或 Node 内置模块；`world/domain` 的唯一外部纯计算依赖是 `delaunator`。
@@ -29,9 +31,9 @@ src/features/world/
   application/
     generation/            GenerateWorldMapCommand / Result、GenerateWorldMapUseCase
     map/                   WorldMap、ChartSpec、图初始化用例
-    terrain/               ElevationRecipe、高程场用例
+    terrain/               ElevationRecipe、语义地形约束、高程场用例
     hydrology/             Watershed、填洼 / 流向 / 坡度 / 侵蚀用例
-    settlements/           City / Town / SettlementPlan、选址用例
+    settlements/           City / Town / SettlementPlan、选址与语义锚点吸附
     territories/           Dominion、领地计算用例
     roads/                 Road、道路规划用例与端口
     sites/                 MapSite、标签地标规划用例与端口
@@ -45,19 +47,22 @@ src/features/world/
     snapshot/              seed + semantics + options 快照
     shared/                RNG / Clock 端口、计时与日志
     semantics/             笔记语义模型、标签分类、世界尺度与 NoteAtlas 投影
+      graph/               大陆、区域、聚落语义图、亲和度聚类与人工 topology
+      layout/              语义布局契约与确定性布局用例
     NoteAtlasMapper.ts     思源笔记 → 生成命令
     ReferenceIndex.ts      引用索引
     WorldPorts.ts          端口汇总导出
   adapters/
-    siyuan/                NoteAtlasCollector（思源采集）、SiYuanMapCacheStore
+    siyuan/                NoteAtlasCollector、SiYuanMapCacheStore、SiYuanWorldSeedStore、SiYuanWorldTopologyStore、SiYuanWorldLayoutStore
     random/                DeterministicRngFactory
     map/                   WorldGraphAdapter（Poisson + Voronoi）
-    terrain/               高程原语与随机高程场
+    terrain/               高程原语、随机高程场与语义约束包装
     hydrology/             默认水文算法
     settlements/           贪心选址 + 内存命名器
     territories/           Dijkstra 领地与边界
     roads/                 语义引用 → 地形感知道路
     sites/                 标签 → 聚落旁的小型地标符号
+    layout/                确定性大陆 / 区域 / 聚落锚点布局
     texture/               区域地貌纹理标记
     features/              海岸线 / 河流 / 坡面提取
     landforms/             高程高地与主要河流 → 地貌实体
@@ -90,6 +95,8 @@ src/features/world/
 | `CollectorSnapshot` | `NoteAtlas` | 思源采集快照 |
 | `CollectedPage` | `NotePage` | 单篇笔记 |
 | `PageReference` | `NoteLink` | 笔记间引用 |
+| `SemanticGraph` | `SemanticWorldGraph` | 大陆、区域、聚落和语义边 |
+| `SemanticPlacement` | `SemanticLayout` | 归一化的大陆 / 区域 / 聚落锚点 |
 | `indexPageReferences` | `buildReferenceIndex` | 引用索引构建 |
 | `collectSiYuan` | `collectNoteAtlas` | 思源采集入口 |
 | `toWorldInput` | `toWorldMapCommand` | 笔记到生成命令的映射 |
@@ -121,6 +128,7 @@ src/features/world/
 | roads | 语义路线 → 道路 | `SemanticRoadPlanner` |
 | sites | 标签 / 附件 → 地标 | `SettlementSitePlanner` |
 | texture | 区域标签 → 地貌纹理 | `RegionTraitTexturePlanner` |
+| layout | 语义图 → 大陆 / 区域 / 聚落锚点 | `DeterministicSemanticLayoutPlanner` |
 | random / time | `RandomFactory` / `Clock` | `DeterministicRngFactory` / `SystemClock` |
 
 上游的 `FileMapOutputRepository`、`JsonNameRepository`、`JsonFontRepository`、`ResvgPngRenderer` 与 CLI 适配器不在插件中。

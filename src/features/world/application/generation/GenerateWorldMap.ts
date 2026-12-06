@@ -75,7 +75,7 @@ export class GenerateWorldMapUseCase {
     mark('voronoi');
 
     log(`Generating terrain (${map.faceCount} faces)...`);
-    this.deps.terrain.execute(map, random);
+    this.deps.terrain.execute(map, random, command.terrainConstraints);
     mark('terrain');
 
     const erosionAmount = command.erosionAmount ?? random.double(0.2, 0.35);
@@ -88,7 +88,14 @@ export class GenerateWorldMapUseCase {
     const cityCount = command.cityCount ?? random.intInclusive(3, 6);
     const townCount = command.townCount ?? random.intInclusive(8, 24);
     log(`Placing ${cityCount} cities and ${townCount} towns...`);
-    this.deps.settlements.execute(map, cityCount, townCount, random, command.semantics);
+    this.deps.settlements.execute(
+      map,
+      cityCount,
+      townCount,
+      random,
+      command.semantics,
+      command.layout,
+    );
     mark('settlements');
 
     log('Placing note landmarks...');

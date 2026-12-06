@@ -45,6 +45,8 @@ import { downloadDiagnostics } from './diagnosticsExport.js';
 import { reportPluginError } from './errorReporting.js';
 import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
 import { SiYuanMapCacheStore } from '../features/world/adapters/siyuan/SiYuanMapCacheStore.js';
+import { SiYuanWorldSeedStore } from '../features/world/adapters/siyuan/SiYuanWorldSeedStore.js';
+import { SiYuanWorldLayoutStore } from '../features/world/adapters/siyuan/SiYuanWorldLayoutStore.js';
 import { AdventureFlow } from './adventureFlow.js';
 import { ConnectionFlow } from './connectionFlow.js';
 import { GuildFlow } from './guildFlow.js';
@@ -166,6 +168,8 @@ export default class GamifyForSiYuan extends Plugin {
       onAdventureAction: (kind, key) => this.adventureAction(kind, key),
       onOpenNote: (pageId) => this.openNote(pageId),
       mapCache: new SiYuanMapCacheStore(this.name),
+      worldSeed: new SiYuanWorldSeedStore(this.name),
+      worldLayout: new SiYuanWorldLayoutStore(this.name),
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),
       onExportDiagnostics: this.diagnostics ? () => this.exportDiagnostics() : undefined,

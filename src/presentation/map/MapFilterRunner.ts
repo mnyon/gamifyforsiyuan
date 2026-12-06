@@ -24,6 +24,7 @@ export interface MapFilterRunnerOptions {
   generator: WorldMapGenerator;
   isDestroyed(): boolean;
   getAtlas(): NoteAtlas | undefined;
+  getSeed(): number | undefined;
   getFilters(): { notebooks: ReadonlySet<string>; tags: ReadonlySet<string> };
   setCommand(value: GenerateWorldMapCommand): void;
   setSnapshot(value: MapSnapshot): void;
@@ -90,7 +91,8 @@ export class MapFilterRunner {
     };
     let phase: MapErrorPhase = 'collect';
     try {
-      const initial = toWorldMapCommand(filtered, { width: 640, height: 400 });
+      const seed = options.getSeed();
+      const initial = toWorldMapCommand(filtered, { width: 640, height: 400, seed });
       const selected = initial.semantics?.settlements.map((settlement) => settlement.pageId) ?? [];
       let references = filtered.references;
       if (!atlas.references.length) {
@@ -119,7 +121,7 @@ export class MapFilterRunner {
         references,
         referenceCount: references.length,
       };
-      const command = toWorldMapCommand(filteredAtlas, { width: 640, height: 400 });
+      const command = toWorldMapCommand(filteredAtlas, { width: 640, height: 400, seed });
       options.setCommand(command);
       const cacheKey = mapCacheKey(filteredAtlas, {
         width: 640,

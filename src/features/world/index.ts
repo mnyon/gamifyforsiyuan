@@ -111,6 +111,57 @@ export type {
 } from './application/texture/TerrainTextureRepository.js';
 export { atlasSeed, toWorldMapCommand } from './application/NoteAtlasMapper.js';
 export type { MapPreviewOptions } from './application/NoteAtlasMapper.js';
+export { buildSemanticWorldGraph } from './application/semantics/graph/BuildSemanticWorldGraph.js';
+export type { BuildSemanticWorldGraphOptions } from './application/semantics/graph/BuildSemanticWorldGraph.js';
+export {
+  semanticGraphDigest,
+  hashText,
+} from './application/semantics/graph/SemanticGraphDigest.js';
+export {
+  parseSemanticTopology,
+  type SemanticContinentOverride,
+  type SemanticTopologyConfig,
+  type SemanticTopologyStore,
+} from './application/semantics/graph/SemanticTopology.js';
+export { SiYuanWorldTopologyStore } from './adapters/siyuan/SiYuanWorldTopologyStore.js';
+export type {
+  ContinentSource,
+  SemanticContinent,
+  SemanticRegionEdge,
+  SemanticRegionNode,
+  SemanticSettlementEdge,
+  SemanticSettlementNode,
+  SemanticWorldGraph,
+} from './application/semantics/graph/SemanticWorldGraph.js';
+export { ComputeSemanticLayoutUseCase } from './application/semantics/layout/ComputeSemanticLayout.js';
+export { UpdateSemanticLayoutUseCase } from './application/semantics/layout/UpdateSemanticLayout.js';
+export type { SemanticWorldLayoutUpdate } from './application/semantics/layout/UpdateSemanticLayout.js';
+export { parseSemanticLayout } from './application/semantics/layout/SemanticLayout.js';
+export type {
+  SemanticContinentAnchor,
+  SemanticLayout,
+  SemanticRegionAnchor,
+  SemanticSettlementAnchor,
+} from './application/semantics/layout/SemanticLayout.js';
+export type {
+  SemanticLayoutPlanner,
+  SemanticLayoutStore,
+} from './application/semantics/layout/SemanticLayoutRepository.js';
+export { DeterministicSemanticLayoutPlanner } from './adapters/layout/DeterministicSemanticLayoutPlanner.js';
+export { SiYuanWorldLayoutStore } from './adapters/siyuan/SiYuanWorldLayoutStore.js';
+export { buildSemanticTerrainConstraints } from './application/terrain/BuildSemanticTerrainConstraints.js';
+export type {
+  SemanticRegionTerrainConstraint,
+  SemanticSettlementTerrainConstraint,
+  SemanticTerrainConstraints,
+} from './application/terrain/SemanticTerrainConstraints.js';
+export { SemanticElevationField } from './adapters/terrain/SemanticElevationField.js';
+export {
+  parseWorldSeed,
+  worldSeedDocument,
+  WORLD_SEED_VERSION,
+} from './application/world/WorldSeed.js';
+export type { WorldSeedDocument, WorldSeedStore } from './application/world/WorldSeed.js';
 export type { SiYuanPost } from './adapters/siyuan/NoteAtlasCollector.js';
 export {
   collectNoteAtlas,
@@ -118,12 +169,16 @@ export {
   readIncomingCounts,
   readNoteAtlasFingerprint,
   readNoteLinksBetween,
+  readRegionReferenceCounts,
+  readReferenceSummary,
   readReferencePairCount,
 } from './adapters/siyuan/NoteAtlasCollector.js';
 export type {
   CollectNoteAtlasOptions,
   NoteAtlasFingerprint,
+  NoteReferenceSummary,
 } from './adapters/siyuan/NoteAtlasCollector.js';
+export type { NoteRegionReference } from './domain/NoteAtlas.js';
 export { SemanticRoadPlanner } from './adapters/roads/SemanticRoadPlanner.js';
 export { SettlementSitePlanner, classifySiteKind } from './adapters/sites/SettlementSitePlanner.js';
 export { RegionTraitTexturePlanner } from './adapters/texture/RegionTraitTexturePlanner.js';

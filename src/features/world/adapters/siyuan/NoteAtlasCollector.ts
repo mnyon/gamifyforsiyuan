@@ -5,7 +5,7 @@
  * the host POST API. It never mutates notes and is the only world module that
  * knows SiYuan SQL/API shapes.
  */
-import type { NoteAtlas, NoteLink } from '../../domain/NoteAtlas.js';
+import type { NoteAtlas, NoteLink, NoteRegionReference } from '../../domain/NoteAtlas.js';
 
 export interface SiYuanPost {
   (path: string, body: object): Promise<unknown>;
@@ -227,6 +227,53 @@ export async function readReferencePairCount(
   return count(rows[0].total);
 }
 
+export interface NoteReferenceSummary {
+  referenceCount: number;
+  regionReferences: NoteRegionReference[];
+}
+
+/** Read distinct page-pair totals and their notebook-level distribution in one scan. */
+export async function readReferenceSummary(
+  post: SiYuanPost,
+  notebookIds: readonly string[],
+): Promise<NoteReferenceSummary> {
+  if (!notebookIds.length) return { referenceCount: 0, regionReferences: [] };
+  const scope = [...new Set(notebookIds)].map(quote).join(',');
+  const rows = await sql(
+    post,
+    `SELECT pairs.source_box AS source,pairs.target_box AS target,COUNT(*) AS total
+     FROM (
+       SELECT s.box AS source_box,d.box AS target_box
+       FROM refs r JOIN blocks s ON s.id=r.root_id JOIN blocks t ON t.id=r.def_block_id
+       JOIN blocks d ON d.id=t.root_id
+       WHERE s.type='d' AND d.type='d' AND s.box IN (${scope}) AND d.box IN (${scope}) AND r.root_id<>t.root_id
+       GROUP BY r.root_id,t.root_id
+     ) pairs
+     GROUP BY pairs.source_box,pairs.target_box
+     ORDER BY pairs.source_box,pairs.target_box`,
+  );
+  let referenceCount = 0;
+  const regionReferences: NoteRegionReference[] = [];
+  for (const row of rows) {
+    const sourceNotebookId = id(row.source);
+    const targetNotebookId = id(row.target);
+    const total = count(row.total);
+    referenceCount += total;
+    if (sourceNotebookId !== targetNotebookId) {
+      regionReferences.push({ sourceNotebookId, targetNotebookId, count: total });
+    }
+  }
+  return { referenceCount, regionReferences };
+}
+
+/** Count cross-notebook page references without materialising page edges. */
+export async function readRegionReferenceCounts(
+  post: SiYuanPost,
+  notebookIds: readonly string[],
+): Promise<NoteRegionReference[]> {
+  return (await readReferenceSummary(post, notebookIds)).regionReferences;
+}
+
 /**
  * Read only the data needed to identify an unchanged atlas. This is the cache
  * fast path: it avoids page metadata, tag, asset and incoming-count batches.
@@ -246,7 +293,8 @@ export async function readNoteAtlasFingerprint(
   }
 
   const scope = notebooks.map((book) => quote(book.id)).join(',');
-  const [stats, referenceCount] = await Promise.all([
+  const notebookIds = notebooks.map((book) => book.id);
+  const [stats, referenceSummary] = await Promise.all([
     sql(
       post,
       `SELECT COUNT(*) AS pages,
@@ -263,10 +311,7 @@ export async function readNoteAtlasFingerprint(
         )) AS ids
        FROM blocks WHERE type='d' AND box IN (${scope})`,
     ),
-    readReferencePairCount(
-      post,
-      notebooks.map((book) => book.id),
-    ),
+    readReferenceSummary(post, notebookIds),
   ]);
   if (stats.length !== 1) throw new Error('Invalid SiYuan atlas fingerprint');
 
@@ -280,6 +325,7 @@ export async function readNoteAtlasFingerprint(
   const pathChars = count(row.path_chars);
   const tagEntries = count(row.tag_entries);
   const assetEntries = count(row.asset_entries);
+  const { referenceCount, regionReferences } = referenceSummary;
 
   let hash = 0x811c9dc5;
   const feed = (value: string) => {
@@ -294,6 +340,9 @@ export async function readNoteAtlasFingerprint(
     `p:${pageCount}:${updatedTotal}:${updatedMin}:${updatedMax}:${titleChars}:${pathChars}:${tagEntries}:${assetEntries}:${referenceCount}`,
   );
   feed(`ids:${ids}`);
+  for (const reference of regionReferences) {
+    feed(`rr:${reference.sourceNotebookId}:${reference.targetNotebookId}:${reference.count}`);
+  }
   return {
     pageCount,
     referenceCount,
@@ -463,13 +512,14 @@ export async function collectNoteAtlas(
     assertActive(options);
     options.onProgress?.('正在汇总引用关系…');
     const notebookIds = notebooks.map((book) => book.id);
-    const [incoming, referenceCount] = await Promise.all([
+    const [incoming, referenceSummary] = await Promise.all([
       readIncomingCounts(post, notebookIds),
-      readReferencePairCount(post, notebookIds),
+      readReferenceSummary(post, notebookIds),
     ]);
+    const { referenceCount, regionReferences } = referenceSummary;
     for (const page of pages) page.incomingReferences = incoming.get(page.id) ?? 0;
     options.onProgress?.(`引用汇总完成：${referenceCount} 条页面引用`);
-    return { notebooks, pages, references: [], referenceCount };
+    return { notebooks, pages, references: [], referenceCount, regionReferences };
   }
 
   assertActive(options);

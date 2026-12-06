@@ -12,11 +12,16 @@ export interface MapCacheKeyOptions {
   width: number;
   height: number;
   seed?: number;
+  mode?: 'seed' | 'semantic';
+  layoutDigest?: string;
 }
 
 export interface MapFingerprintKeyOptions {
   width: number;
   height: number;
+  seed?: number;
+  mode?: 'seed' | 'semantic';
+  layoutDigest?: string;
 }
 
 export interface CachedMap {
@@ -63,9 +68,20 @@ const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  */
 export function mapCacheKey(atlas: NoteAtlas, options: MapCacheKeyOptions): string {
   let hash = FNV_OFFSET;
-  hash = feed(hash, 'map-v8');
+  hash = feed(hash, 'map-v11');
   hash = feed(hash, `${options.width}x${options.height}:${options.seed ?? ''}`);
+  hash = feed(hash, `mode:${options.mode ?? 'seed'}:${options.layoutDigest ?? ''}`);
   hash = feed(hash, `refs:${atlas.referenceCount ?? atlas.references.length}`);
+  for (const reference of [...(atlas.regionReferences ?? [])].sort(
+    (a, b) =>
+      compare(a.sourceNotebookId, b.sourceNotebookId) ||
+      compare(a.targetNotebookId, b.targetNotebookId),
+  )) {
+    hash = feed(
+      hash,
+      `rr:${reference.sourceNotebookId}:${reference.targetNotebookId}:${reference.count}`,
+    );
+  }
 
   for (const notebook of [...atlas.notebooks].sort((a, b) => compare(a.id, b.id))) {
     hash = feed(hash, `n:${notebook.id}:${notebook.name}`);
@@ -94,8 +110,10 @@ export function mapFingerprintCacheKey(
   options: MapFingerprintKeyOptions,
 ): string {
   let hash = FNV_OFFSET;
-  hash = feed(hash, 'map-v8:fast');
+  hash = feed(hash, 'map-v11:fast');
   hash = feed(hash, `${options.width}x${options.height}`);
+  hash = feed(hash, `seed:${options.seed ?? ''}`);
+  hash = feed(hash, `mode:${options.mode ?? 'seed'}:${options.layoutDigest ?? ''}`);
   hash = feed(hash, fingerprint);
   return hash.toString(16).padStart(8, '0');
 }

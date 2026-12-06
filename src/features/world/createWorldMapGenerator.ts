@@ -25,6 +25,7 @@ import type { LogSink } from './application/shared/GenerationTelemetry.js';
 import { DeterministicRngFactory } from './adapters/random/DeterministicRngFactory.js';
 import { WorldGraphAdapter } from './adapters/map/WorldGraphAdapter.js';
 import { RandomElevationField } from './adapters/terrain/RandomElevationField.js';
+import { SemanticElevationField } from './adapters/terrain/SemanticElevationField.js';
 import {
   DefaultDepressionFiller,
   DefaultErosionModel,
@@ -70,7 +71,9 @@ export function createWorldMapGenerator(): WorldMapGenerator {
   const renderer = new SvgMapDrawingRenderer(PARCHMENT_INK);
   const generate = new GenerateWorldMapUseCase({
     initializeMap: new InitializeWorldMapUseCase(new WorldGraphAdapter()),
-    terrain: new GenerateElevationFieldUseCase(new RandomElevationField()),
+    terrain: new GenerateElevationFieldUseCase(
+      new SemanticElevationField(new RandomElevationField()),
+    ),
     erode: new ErodeElevationFieldUseCase(new DefaultErosionModel()),
     hydrology: new ComputeWatershedUseCase(
       new DefaultLandClassifier(),

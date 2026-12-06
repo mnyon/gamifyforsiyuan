@@ -1,5 +1,10 @@
 # 生成管线与浏览器装配
 
+> 本文描述当前运行时。目标是转为“语义优先、Seed 辅助”的架构，见
+> [semantic-first.md](semantic-first.md)；在此之前，宏观地形仍由 Seed 主导。
+
+`GenerateWorldMapCommand` 的 `layout` 和 `terrainConstraints` 已由正式主面板传入。主面板默认生成语义优先地图，并把布局锚点写入 `world-layout.json`；开发者可用控制台 `setMapMode('seed')` 回退到 Seed-first。
+
 ## 1. 入口
 
 浏览器装配根：`src/features/world/createWorldMapGenerator.ts`
@@ -46,7 +51,7 @@ export interface WorldMapGenerator {
 
 | 字段 | 值 | 说明 |
 | --- | --- | --- |
-| `seed` | `atlasSeed(atlas)` | 由笔记 id 与引用数决定 |
+| `seed` | `world-seed.json` 中的持久化世界种子 | 首次创建；无存储时回退 `atlasSeed(atlas)` |
 | `resolution` | `0.16` | 约 17k 面；低于上游 0.12 预览档的细节量 |
 | `width` / `height` | `640` / `400` | 卡片内 16:10 预览 |
 | `erosionIterations` | `2` | 温和侵蚀 |
@@ -62,6 +67,8 @@ export interface WorldMapGenerator {
 | `semantics` | `projectNoteAtlas(atlas)` | `version=1` 的区域、聚落、层级、时间、路线、地标与资源 |
 
 `erosionAmount` 未显式给出时由随机源在 `0.2–0.35` 之间取值；当前命令里没有覆盖它，因此同种子结果可复现。
+
+世界种子与笔记内容分开持久化。新增或删除页面、引用变化、缓存过期都不会重掷地形；它们只改变 `semantics` 以及依赖语义的聚落命名、道路、地标、纹理和世界志。这样，日常编辑表现为局部演变，而不是整张地图重排。只有首次生成（没有 `world-seed.json`）或开发者主动移除该文件时，才会建立新的世界骨架。
 
 `semantics` 由 `application/semantics/` 生成：笔记本成为区域，页面按引用、字符数、块数、子页面数和活跃度排序后成为城市或城镇，标题直接作为聚落名，权重影响聚落标记和标签字号。在城市数量上限内，优先为每个有页面的笔记本保留一个城市种子；城市先按笔记本区域竞争，再在区域内划分城市领地。区域标签倾向会经 `RegionTraitTexturePlanner` 转成山地、森林、水域或农田纹理。聚落之间的引用会经 `SemanticRoadPlanner` 寻路成道路；直接引用绘制为实线，间接引用和小权重路线绘制为虚线，父子关系绘制为点状层级道路。入选聚落的标签会经 `SettlementSitePlanner` 分类并绘制成小型地标，附件会绘制成资源地标，每个聚落最多 4 个、全局最多 80 个。当前聚落位置仍由地形评分决定。
 

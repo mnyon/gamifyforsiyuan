@@ -30,11 +30,14 @@ NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG
 
 主面板角色场景左下角的「旅人地图册」即地图入口。点击后：
 
-1. 先读取轻量指纹，命中缓存时直接显示上次生成的地图；
+1. 先读取持久化世界种子和轻量指纹，命中缓存时直接显示上次生成的地图；
 2. 未命中时采集当前思源工作空间的笔记本、页面和引用；
-3. 按笔记本数、笔记数、引用数推导种子和聚落数量；
+3. 使用工作空间持久化的世界种子和当前笔记推导聚落数量；
 4. 在 Worker 中生成一张 640×400 的 SVG 与世界志事实；
 5. 在卡片内展示地图，并在下方折叠显示由同一份事实生成的世界志。
+
+正式路径默认使用语义优先布局与约束地形。开发者可在控制台用
+`window.__gamifyMapDev.setMapMode('seed')` 临时回退到 Seed-first，再刷新地图。
 
 低分辨率生成约 1–2 秒（含区域、道路和地标寻路；Worker 不可用时回退主线程）；重复打开通常只需缓存检查。完整交互与生命周期见 [ui-integration.md](ui-integration.md)。
 
@@ -42,6 +45,8 @@ NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG
 
 - 采集只读页面元数据与引用，不修改笔记，不把正文发送到外部。
 - 不持久化 `NoteAtlas`；生成地图的 SVG 与 `seed + semantics + options` 会写入工作空间缓存，关闭面板后释放 DOM，但缓存仍可复用。
+- 世界种子单独保存在 `data/storage/petal/<plugin>/world-seed.json`，不会因为新增笔记、修改引用或缓存过期而改变；笔记变化只推动语义层演变。
+- 语义布局锚点保存在 `world-layout.json`，正式接入后可让已有大陆、区域和聚落位置在编辑笔记后保持连续。
 - 地名优先使用页面标题，字体度量在内存中生成，不加载 GeoNames `countrycities.json` 或 `fontdata.json`。
 
 ## 文档索引
@@ -57,6 +62,7 @@ NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG
 | [architecture.md](architecture.md) | Entity 分层、依赖规则、端口与替换点 |
 | [note-atlas.md](note-atlas.md) | NoteWorld 采集器与 `NoteAtlas` 数据模型 |
 | [generation.md](generation.md) | FancyWorld 生成管线、浏览器装配与当前参数 |
+| [semantic-first.md](semantic-first.md) | 语义优先的目标架构：大陆/区域布局、地形约束与 Seed 的新角色 |
 | [chronicle.md](chronicle.md) | 世界志事实、配置、地貌命名与开发者编辑器 |
 | [ui-integration.md](ui-integration.md) | 主面板按钮、`MapPanel` 与样式 |
 | [boundary-probe.md](boundary-probe.md) | 上游参数边界实测结论（时效性说明） |

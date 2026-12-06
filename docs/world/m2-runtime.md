@@ -41,7 +41,7 @@
 | 接口 | 用途 |
 | --- | --- |
 | `readIncomingCounts` | 每页入链总数，用于排序 |
-| `readReferencePairCount` | 总引用对数，用于稳定种子 |
+| `readReferenceSummary` | 一次扫描返回总引用对数和跨笔记本页面对分布 |
 | `readNoteLinksBetween` | 只为选定页面读取边 |
 
 `NoteAtlas.referenceCount` 与 `NotePage.incomingReferences` 让投影在“只有汇总、没有全量边”时仍然确定。
@@ -113,10 +113,10 @@ interface WorldMapGenerator {
 }
 ```
 
-缓存 key 建议：
+缓存 key：
 
 - 页面 id 集合 + 页面更新时间 + 引用总数 + 生成选项。
-- 或使用 `atlasSeed + semanticsVersion + options` 作为快速 key。
+- 快速 key 使用笔记指纹 + 持久化世界种子 + 地图模式 / 布局 digest + 画布参数。
 
 策略：
 
@@ -126,6 +126,7 @@ interface WorldMapGenerator {
 - 会话快照：5 分钟内关闭再打开直接复用，不重新检查指纹。
 - `MapCache` 内存与文件条目保留 30 天，指纹 key 变化会立即失效；5 分钟后重新打开仍可能命中同一份未变化的内容。
 - 文件缓存：TTL 30 天，已接入 `/data/storage/petal/<plugin>/world-map-cache.json`；指纹 key 变化会自动失效，因此重复打开不必重新扫完整库。
+- 世界种子：`/data/storage/petal/<plugin>/world-seed.json`，不随地图缓存 TTL 或笔记结构变化；页面和引用的变化只更新语义层。
 - 文件只保存一个 `key + storedAt + svg + timings + snapshot` 的缓存文档，不是主数据。
 - 读取时校验版本、key、TTL、SVG 大小和安全标记；损坏或可疑内容直接忽略。
 - 写入失败不影响地图展示。
@@ -162,8 +163,8 @@ npm run benchmark:world -- --assert
 
 | 阶段 | 耗时 |
 | --- | ---: |
-| 指纹查询 | 0.3–0.4 s |
-| summary 采集 | 0.9 s |
+| 指纹查询 | 0.5 s |
+| summary 采集 | 1.2 s |
 | 语义投影 | 26 ms |
 | 30 个聚落边查询 | 5 ms |
 | 地图生成 | 1.4 s |

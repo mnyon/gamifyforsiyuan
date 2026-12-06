@@ -7,6 +7,8 @@ import type {
   AdventureSnapshot,
 } from '../features/companion/presentation/AdventureView.js';
 import type { MapCacheStore } from '../features/world/application/cache/MapCache.js';
+import type { WorldSeedStore } from '../features/world/application/world/WorldSeed.js';
+import type { SemanticLayoutStore } from '../features/world/application/semantics/layout/SemanticLayoutRepository.js';
 import type { CoinSkinPreferences } from './coin-skins/CoinSkinPreferences.js';
 export interface Point {
   x: number;
@@ -54,6 +56,8 @@ export interface ViewOptions {
   onGuildCommand?: AdventureOptions['onGuildCommand'];
   onOpenNote?: (pageId: string) => boolean | void;
   mapCache?: MapCacheStore;
+  worldSeed?: WorldSeedStore;
+  worldLayout?: SemanticLayoutStore;
   coinSkinPreferences: CoinSkinPreferences;
 }
 export interface ViewSnapshot {

@@ -1,6 +1,8 @@
 import type { WorldMap } from '../map/WorldMap.js';
 import type { WorldSemantics } from '../semantics/WorldSemantics.js';
+import type { SemanticLayout } from '../semantics/layout/SemanticLayout.js';
 import type { RandomSource } from '../shared/GenerationPorts.js';
+import { applySemanticSettlementAnchors } from './SemanticSettlementPlacement.js';
 import type { SettlementNamer, SettlementPlanner } from './SettlementRepository.js';
 
 export class PlaceSettlementsUseCase {
@@ -15,29 +17,40 @@ export class PlaceSettlementsUseCase {
     townCount: number,
     random: RandomSource,
     semantics?: WorldSemantics,
+    layout?: SemanticLayout,
   ): void {
     if (cityCount < 0 || townCount < 0) {
       throw new Error('Settlement counts must be >= 0');
     }
     const hydrology = map.requireHydrology();
-    const placed = this.settlements.place({
-      graph: map.requireGraph(),
-      height: map.requireHeight(),
-      flux: hydrology.flux,
-      land: hydrology.land,
-      cityCount,
-      townCount,
-      random,
-    });
+    const semanticCities =
+      semantics?.settlements.filter((settlement) => settlement.tier === 'city') ?? [];
+    const semanticTowns =
+      semantics?.settlements.filter((settlement) => settlement.tier === 'town') ?? [];
+    const placed = applySemanticSettlementAnchors(
+      this.settlements.place({
+        graph: map.requireGraph(),
+        height: map.requireHeight(),
+        flux: hydrology.flux,
+        land: hydrology.land,
+        cityCount,
+        townCount,
+        random,
+      }),
+      layout,
+      map.requireGraph(),
+      hydrology.land,
+      map.extents,
+      {
+        cities: semanticCities.map((settlement) => settlement.pageId),
+        towns: semanticTowns.map((settlement) => settlement.pageId),
+      },
+    );
 
     const names = this.names.makeLabels(placed.cities.length, placed.towns.length, random);
     const regionNames = new Map(
       (semantics?.regions ?? []).map((region) => [region.id, region.name]),
     );
-    const semanticCities =
-      semantics?.settlements.filter((settlement) => settlement.tier === 'city') ?? [];
-    const semanticTowns =
-      semantics?.settlements.filter((settlement) => settlement.tier === 'town') ?? [];
 
     map.cities = placed.cities.map((city, i) => ({
       ...city,

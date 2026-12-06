@@ -58,13 +58,14 @@
 
 ## 3. MapPanel 生命周期
 
-`src/presentation/MapPanel.ts` 负责采集、缓存和生成编排；交互、导出和筛选分别位于
+`src/presentation/MapPanel.ts` 负责面板生命周期；采集、缓存和生成编排位于
+`src/presentation/map/MapOpenFlow.ts`；交互、导出和筛选分别位于
 `src/presentation/map/MapViewport.ts`、`MapExporter.ts` 和 `MapFilterControls.ts`，
 筛选重算与快照导入位于 `MapFilterRunner.ts`、`MapSnapshotImporter.ts`。
 
 | 行为 | 实现 |
 | --- | --- |
-| 打开 | `open()`：5 分钟内直接显示会话快照；否则读取指纹、尝试工作空间缓存 |
+| 打开 | `open()`：5 分钟内直接显示会话快照；否则读取持久化世界种子和轻量指纹、尝试工作空间缓存 |
 | 采集 | 缓存未命中时 `collectNoteAtlas(post, { references: 'summary' })`，只汇总入链和引用总数 |
 | 聚落引用 | `readNoteLinksBetween()` 只为入选聚落读取引用边，通常 ≤30 个页面 |
 | 生成 | 优先 `WorldWorkerClient`（Blob Worker）；Worker、Blob 或 CSP 不可用时回退 `generateAsync()` 主线程管线 |
@@ -86,6 +87,7 @@
 - 世界志只在面板内阅读，不写入 SVG 或 PNG 导出。
 - “全屏”进入沉浸式查看，Esc 先退出全屏。
 - 开发者控制台可使用 `window.__gamifyMapDev` 导出 PNG、大图、快照、打印以及切换筛选。
+- 开发者可用 `window.__gamifyMapDev.setMapMode('seed' | 'semantic')` 切换正式地图路径；切换在下次刷新时生效。
 
 ## 5. 状态文案
 
@@ -112,5 +114,6 @@
 - 640×400 下字号按宽度缩放，标签相对偏大；见 [boundary-probe.md](boundary-probe.md)。
 - Worker 不可用时仍会回退主线程同步生成，1–2 秒内界面可能短暂停顿。
 - 工作空间缓存当前只保存一份地图文档，开发筛选结果与主地图会互相覆盖缓存。
+- 世界种子保存在 `world-seed.json`；删除它会让下一次生成本地重建新的世界骨架。
 - 当前固定 16:10 预览；16:9 与更细的标签缩放仍是后续调整项。
 - 当前没有 3D；NoteWorld 的 Three.js 体素世界没有进入插件。

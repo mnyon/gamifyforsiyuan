@@ -204,6 +204,31 @@ test('command carries the semantic projection and keeps the atlas seed', () => {
   assert.equal(command.semantics?.settlements.length, scale.cityCount + scale.townCount);
 });
 
+test('a persistent seed keeps the terrain stable while note semantics evolve', () => {
+  const base = sample();
+  const changed: NoteAtlas = {
+    ...base,
+    pages: [
+      ...base.pages,
+      {
+        id: id(99),
+        notebookId: id(1),
+        title: 'New Harbor',
+        characters: 1400,
+        tags: ['port'],
+      },
+    ],
+    referenceCount: 12,
+  };
+  const seed = 0x12345678;
+  const before = toWorldMapCommand(base, { width: 480, height: 300, seed });
+  const after = toWorldMapCommand(changed, { width: 480, height: 300, seed });
+
+  assert.equal(before.seed, seed);
+  assert.equal(after.seed, seed);
+  assert.notDeepEqual(before.semantics, after.semantics);
+});
+
 test('summary references drive ranking and seed without full edges', () => {
   const base = sample();
   const summary: NoteAtlas = {

@@ -18,6 +18,8 @@ export interface MapDevApi {
   showFilters(show?: boolean): void;
   filters(): unknown;
   setFilters(notebooks?: string[], tags?: string[]): void;
+  setMapMode(mode: 'seed' | 'semantic'): void;
+  mapMode(): 'seed' | 'semantic';
 }
 
 export interface MapSnapshot {

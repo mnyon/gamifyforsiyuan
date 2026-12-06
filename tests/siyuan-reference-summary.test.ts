@@ -76,6 +76,10 @@ test('summary collection keeps page ranks and counts without materialising edges
     assert.equal(atlas.pages.length, 4);
     assert.equal(atlas.references.length, 0);
     assert.equal(atlas.referenceCount, 6);
+    assert.deepEqual(atlas.regionReferences, [
+      { sourceNotebookId: id(101), targetNotebookId: id(102), count: 1 },
+      { sourceNotebookId: id(102), targetNotebookId: id(101), count: 2 },
+    ]);
     assert.equal(atlas.pages.find((page) => page.id === id(1))?.incomingReferences, 3);
     assert.equal(atlas.pages.find((page) => page.id === id(2))?.incomingReferences, 9);
     assert.equal(atlas.pages.find((page) => page.id === id(3))?.incomingReferences, 5);

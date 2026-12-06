@@ -21,6 +21,7 @@
 | M3 | 已完成 | 视觉语言与地貌 |
 | M4 | 已完成 | 交互与产品化 |
 | M5 | 已完成 | 平台化（可选完整 golden image） |
+| M6 | 进行中 | 语义优先布局（Semantics-first, Seed-assisted） |
 
 ## 2. M0 · 基础与护栏（已完成）
 
@@ -159,7 +160,16 @@
 ```text
 M1 语义收口（已完成） ──┬──> M2 运行时门槛 ──> M4 交互产品化 ──> M5 平台化
                         └──> M3 视觉语言（可与 M2 并行，用合成数据推进）
+M6 语义优先布局：从 M1 的语义契约继续深入，位于 M5 之后。
 ```
+
+M6 的目标是把宏观地理从 Seed 交给笔记结构：笔记本形成区域，引用形成邻接，
+页面形成聚落，标签影响地形，Seed 只保留细节扰动。设计见
+[semantic-first.md](semantic-first.md)。当前运行时仍是 seed-first。
+
+语义优先正式路径已接入：`SemanticWorldGraph`、自动/人工大陆分组、`SemanticLayout`、
+`world-layout.json` / `world-topology.json`、区域地形偏置和聚落锚点吸附均由 MapPanel 使用。
+Seed-first 只保留为开发者控制台回退，下一步继续做视觉调优和缓存/性能收口。
 
 判断标准：
 
