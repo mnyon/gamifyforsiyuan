@@ -22,34 +22,34 @@ import { required, errorMessage } from '../presentation/elements.js';
 import { updatedRows } from '../adapters/siyuan/queryRows.js';
 import { Plugin, toggleRightDock } from 'siyuan';
 import * as siyuanApi from 'siyuan';
-import { ProgressWriter } from '../features/progress/application/persistence.ts';
-import { LocalCredentialsRepository } from '../features/connection/adapters/LocalCredentialsRepository.ts';
-import { GamifyView } from '../presentation/GamifyView.ts';
-import { PLUGIN_CSS } from './styles.ts';
-import { isMobileFrontend, supportsWebLocks, applyMobileTaskQuirk } from './platform.ts';
-import { HABITICA_ICON } from '../presentation/icon.ts';
+import { ProgressWriter } from '../features/progress/application/persistence.js';
+import { LocalCredentialsRepository } from '../features/connection/adapters/LocalCredentialsRepository.js';
+import { GamifyView } from '../presentation/GamifyView.js';
+import { PLUGIN_CSS } from './styles.js';
+import { isMobileFrontend, supportsWebLocks, applyMobileTaskQuirk } from './platform.js';
+import { HABITICA_ICON } from '../presentation/icon.js';
 import {
   TodoProgress,
   taskDone,
   progressPreview,
-} from '../features/progress/domain/TodoProgress.ts';
-import { ActivityProgress } from '../features/progress/domain/ActivityProgress.ts';
-import { EditTracker } from '../features/progress/presentation/EditTracker.ts';
+} from '../features/progress/domain/TodoProgress.js';
+import { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
+import { EditTracker } from '../features/progress/presentation/EditTracker.js';
 import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
-import { HabiticaClient } from '../adapters/habitica/HabiticaClient.ts';
-import { RewardAuditLog } from '../features/progress/adapters/RewardAuditLog.ts';
+import { HabiticaClient } from '../adapters/habitica/HabiticaClient.js';
+import { RewardAuditLog } from '../features/progress/adapters/RewardAuditLog.js';
 import { Diagnostics } from './Diagnostics.js';
 import { downloadDiagnostics } from './diagnosticsExport.js';
 import { reportPluginError } from './errorReporting.js';
-import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.ts';
-import { SiYuanMapCacheStore } from '../features/world/adapters/siyuan/SiYuanMapCacheStore.ts';
-import { AdventureFlow } from './adventureFlow.ts';
-import { ConnectionFlow } from './connectionFlow.ts';
-import { GuildFlow } from './guildFlow.ts';
-import { ProgressFlow } from './progressFlow.ts';
-import { RewardFlow } from './rewardFlow.ts';
-import { createEngine, readTestState as readPersistedTestState } from './testFlow.ts';
-import { ViewFlow } from './viewFlow.ts';
+import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
+import { SiYuanMapCacheStore } from '../features/world/adapters/siyuan/SiYuanMapCacheStore.js';
+import { AdventureFlow } from './adventureFlow.js';
+import { ConnectionFlow } from './connectionFlow.js';
+import { GuildFlow } from './guildFlow.js';
+import { ProgressFlow } from './progressFlow.js';
+import { RewardFlow } from './rewardFlow.js';
+import { createEngine, readTestState as readPersistedTestState } from './testFlow.js';
+import { ViewFlow } from './viewFlow.js';
 
 export default class GamifyForSiYuan extends Plugin {
   disposed = false;
