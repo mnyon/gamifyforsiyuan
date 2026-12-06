@@ -7,7 +7,8 @@
   "scripts": {
     "build": "node --import tsx tools/build.ts",
     "build:test": "node --import tsx tools/build.ts --test-mode",
-    "test": "node --import tsx --test \"tests/*.test.ts\"",
+    "pretest": "node --import tsx tools/build.ts --test-mode --skip-package && node --import tsx tools/build.ts --skip-package",
+    "test": "node --import tsx --test --test-concurrency=1 \"tests/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run typecheck:tools && npm run typecheck:tests && npm test && npm run format:check",
     "format": "prettier --write \"src/**/*.ts\" \"src/**/*.json\" \"src/**/*.css\" \"tools/**/*.ts\" \"tests/**/*.ts\"",

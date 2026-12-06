@@ -26,6 +26,8 @@ npm run build
 npm run build:test
 ```
 
+`npm test` 会先构建正式包和测试包，再串行执行测试；构建测试会清理 `dist`，因此不能与其他测试并行。插件级测试共享 `tests/plugin-harness.ts`，并按主题分在 `build`、`plugin-test-mode`、`plugin-lifecycle`、`connection-flow`、`reward-flow` 和 `adventure-flow` 中。
+
 正式安装包为 `dist/package.zip`，测试包为 `dist/package-test.zip`。构建会先清理对应生成目录，避免旧文件混入。
 
 安装 Chrome 后可执行 `npm run verify:adventure` 和 `npm run verify:activity`。这些检查使用虚构数据，运行前先执行 `npm run build`。
