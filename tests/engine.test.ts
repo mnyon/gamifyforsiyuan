@@ -6,7 +6,7 @@ import {
   targetFor,
   taskDone,
   progressPreview,
-} from '../src/features/progress/domain/TodoProgress.ts';
+} from '../src/features/progress/domain/TodoProgress.js';
 
 const row = (id: string, done: boolean) => ({ id, markdown: `* [${done ? 'X' : ' '}] task` });
 const start = new Date(2026, 10, 18, 12).getTime();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moonPhase, moonPhasePath, skyState } from '../src/presentation/sky.ts';
+import { moonPhase, moonPhasePath, skyState } from '../src/presentation/sky.js';
 
 const newMoon = new Date(Date.UTC(2000, 0, 6, 18, 14));
 const synodicMonthDays = 29.530588853;

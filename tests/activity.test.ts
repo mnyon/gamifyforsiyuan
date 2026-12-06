@@ -6,8 +6,8 @@ import {
   textEdit,
   parseBlockUpdated,
   editingApproach,
-} from '../src/features/progress/domain/ActivityProgress.ts';
-import { newProgress } from '../src/features/progress/domain/TodoProgress.ts';
+} from '../src/features/progress/domain/ActivityProgress.js';
+import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
 
 const now = new Date(2026, 10, 19, 12).getTime();
 const id = '20261101000000-aaaaaaa';

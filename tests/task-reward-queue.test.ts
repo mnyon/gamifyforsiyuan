@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseProgress } from '../src/features/progress/adapters/progressSchema.ts';
-import { ProgressWriter } from '../src/features/progress/application/persistence.ts';
-import { reconcileRewards } from '../src/features/progress/application/reconcileRewards.ts';
-import { settleRewards } from '../src/features/progress/application/settleRewards.ts';
-import { newProgress } from '../src/features/progress/domain/TodoProgress.ts';
-import type { Reward, RewardKind } from '../src/features/progress/domain/types.ts';
-import { saveTaskUpdate, stageTaskRewards } from '../src/features/task/adapters/TaskRewardQueue.ts';
-import type { TaskRewardProgress } from '../src/features/task/adapters/TaskRewardQueue.ts';
-import type { TaskCompletion } from '../src/features/task/domain/rewards.ts';
-import { applyTaskObservation, type TaskRun } from '../src/features/task/domain/objectives.ts';
+import { parseProgress } from '../src/features/progress/adapters/progressSchema.js';
+import { ProgressWriter } from '../src/features/progress/application/persistence.js';
+import { reconcileRewards } from '../src/features/progress/application/reconcileRewards.js';
+import { settleRewards } from '../src/features/progress/application/settleRewards.js';
+import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
+import type { Reward, RewardKind } from '../src/features/progress/domain/types.js';
+import { saveTaskUpdate, stageTaskRewards } from '../src/features/task/adapters/TaskRewardQueue.js';
+import type { TaskRewardProgress } from '../src/features/task/adapters/TaskRewardQueue.js';
+import type { TaskCompletion } from '../src/features/task/domain/rewards.js';
+import { applyTaskObservation, type TaskRun } from '../src/features/task/domain/objectives.js';
 
 const accountId = 'player';
 const completion: TaskCompletion = {

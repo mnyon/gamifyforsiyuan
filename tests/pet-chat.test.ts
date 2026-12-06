@@ -7,7 +7,7 @@ import {
   PhraseBag,
   petChatPhrases,
   validatePetChatContent,
-} from '../src/presentation/PetChat.ts';
+} from '../src/presentation/PetChat.js';
 
 test('pet chat content is concise, normalized and unique', () => {
   assert.doesNotThrow(() => validatePetChatContent(content));

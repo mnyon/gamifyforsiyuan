@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { progressStub, plugin } from './plugin-harness.js';
 import type { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.js';
 import type { ProgressState } from '../src/features/progress/domain/types.js';
-import { newProgress } from '../src/features/progress/domain/TodoProgress.ts';
+import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
 import { invalidFixture } from './support.js';
 
 test('test mode never calls Habitica, even with a previously connected client', async () => {

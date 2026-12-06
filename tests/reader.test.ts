@@ -1,7 +1,7 @@
 import { stubFetch, invalidFixture } from './support.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_DIRECTORY, TimeSpentReader } from '../src/adapters/siyuan/TimeSpentReader.ts';
+import { DEFAULT_DIRECTORY, TimeSpentReader } from '../src/adapters/siyuan/TimeSpentReader.js';
 
 test('reads a daily file through the SiYuan file API', async () => {
   let request!: { url: string; options: import('./support.js').RequestOptions };

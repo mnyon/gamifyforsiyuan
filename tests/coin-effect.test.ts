@@ -8,7 +8,7 @@ import {
   coinDestination,
   coinLanes,
   coinLifetimeMs,
-} from '../src/presentation/CoinEffect.ts';
+} from '../src/presentation/CoinEffect.js';
 
 test('coin lanes are a fixed, deterministic fan of at most sixteen coins', () => {
   const lanes = coinLanes();

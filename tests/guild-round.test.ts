@@ -8,21 +8,21 @@ import {
   guildCard,
   guildOffer,
   validateGuildRound,
-} from '../src/features/task/application/guildRound.ts';
-import { prepareGuildCommand } from '../src/features/task/application/guildCommands.ts';
+} from '../src/features/task/application/guildRound.js';
+import { prepareGuildCommand } from '../src/features/task/application/guildCommands.js';
 import {
   observeGuildTodos,
   widenGuildTodoRun,
-} from '../src/features/task/application/observeGuildTodos.ts';
-import { applyTaskObservation } from '../src/features/task/domain/objectives.ts';
-import { parseProgress } from '../src/features/progress/adapters/progressSchema.ts';
+} from '../src/features/task/application/observeGuildTodos.js';
+import { applyTaskObservation } from '../src/features/task/domain/objectives.js';
+import { parseProgress } from '../src/features/progress/adapters/progressSchema.js';
 import {
   calendarDay,
   newProgress,
   TodoProgress,
-} from '../src/features/progress/domain/TodoProgress.ts';
-import { stageTaskUpdate } from '../src/features/task/adapters/TaskRewardQueue.ts';
-import type { PageCandidate, TodoItem } from '../src/features/task/domain/types.ts';
+} from '../src/features/progress/domain/TodoProgress.js';
+import { stageTaskUpdate } from '../src/features/task/adapters/TaskRewardQueue.js';
+import type { PageCandidate, TodoItem } from '../src/features/task/domain/types.js';
 
 const oldTodo: TodoItem = {
   id: 'todo',

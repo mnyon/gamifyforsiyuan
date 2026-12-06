@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { refreshTaskText, startTask } from '../src/features/task/application/runTask.ts';
-import { applyTaskObservation } from '../src/features/task/domain/objectives.ts';
-import type { Objective, TaskRun } from '../src/features/task/domain/objectives.ts';
-import type { BlockRef, PageRef, TaskScope, TodoItem } from '../src/features/task/domain/types.ts';
+import { refreshTaskText, startTask } from '../src/features/task/application/runTask.js';
+import { applyTaskObservation } from '../src/features/task/domain/objectives.js';
+import type { Objective, TaskRun } from '../src/features/task/domain/objectives.js';
+import type { BlockRef, PageRef, TaskScope, TodoItem } from '../src/features/task/domain/types.js';
 
 const block: BlockRef = {
   id: 'todo',

@@ -1,9 +1,9 @@
 import { stubFetch, invalidFixture } from './support.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SiYuanProgressRepository as ProgressStorage } from '../src/features/progress/adapters/SiYuanProgressRepository.ts';
-import { SiYuanConnectionRepository as ConnectionStorage } from '../src/features/connection/adapters/SiYuanConnectionRepository.ts';
-import { newProgress } from '../src/features/progress/domain/TodoProgress.ts';
+import { SiYuanProgressRepository as ProgressStorage } from '../src/features/progress/adapters/SiYuanProgressRepository.js';
+import { SiYuanConnectionRepository as ConnectionStorage } from '../src/features/connection/adapters/SiYuanConnectionRepository.js';
+import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
 
 test('writes JSON using Blob and checks the kernel result, without SDK File construction', async () => {
   let captured!: { url: string; options: import('./support.js').RequestOptions };

@@ -6,8 +6,8 @@ import {
   readNoteAtlasFingerprint,
   readNoteLinksBetween,
   type SiYuanPost,
-} from '../src/features/world/adapters/siyuan/NoteAtlasCollector.ts';
-import { atlasSeed } from '../src/features/world/application/NoteAtlasMapper.ts';
+} from '../src/features/world/adapters/siyuan/NoteAtlasCollector.js';
+import { atlasSeed } from '../src/features/world/application/NoteAtlasMapper.js';
 
 const id = (n: number) => '20260101000000-' + n.toString(36).padStart(7, '0');
 

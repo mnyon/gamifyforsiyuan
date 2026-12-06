@@ -124,6 +124,17 @@ function walk(directory: string): string[] {
   return files;
 }
 
+test('module imports use .js extensions', () => {
+  for (const root of ['src', 'tests', 'tools']) {
+    for (const file of walk(root)) {
+      const source = fs.readFileSync(file, 'utf8');
+      for (const match of source.matchAll(/(?:from\s+|import\s*\()\s*['"]([^'"]+)['"]/g)) {
+        assert.ok(!match[1].endsWith('.ts'), file + ' -> ' + match[1]);
+      }
+    }
+  }
+});
+
 test('world domain and application depend only inward', () => {
   const base = 'src/features/world';
   // Pure computational libraries may be used by the domain; host, I/O and UI

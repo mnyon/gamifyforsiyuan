@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.ts';
-import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.ts';
-import { WorldWorkerClient } from '../src/features/world/worker/WorldWorkerClient.ts';
-import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.ts';
+import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.js';
+import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.js';
+import { WorldWorkerClient } from '../src/features/world/worker/WorldWorkerClient.js';
+import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.js';
 import {
   MapCache,
   mapCacheKey,
   mapFingerprintCacheKey,
-} from '../src/features/world/application/cache/MapCache.ts';
-import { mapErrorMessage } from '../src/presentation/MapError.ts';
-import { filterAtlas } from '../src/presentation/MapFilter.ts';
+} from '../src/features/world/application/cache/MapCache.js';
+import { mapErrorMessage } from '../src/presentation/MapError.js';
+import { filterAtlas } from '../src/presentation/MapFilter.js';
 import {
   createWorldSnapshot,
   parseWorldSnapshot,
-} from '../src/features/world/application/snapshot/WorldSnapshot.ts';
+} from '../src/features/world/application/snapshot/WorldSnapshot.js';
 
 const id = (n: number) => '20260101000000-' + n.toString(36).padStart(7, '0');
 

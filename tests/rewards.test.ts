@@ -4,10 +4,10 @@ import type {
 } from '../src/features/progress/application/ports.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newProgress } from '../src/features/progress/domain/TodoProgress.ts';
-import { settleRewards } from '../src/features/progress/application/settleRewards.ts';
-import { reconcileRewards } from '../src/features/progress/application/reconcileRewards.ts';
-import { HabiticaRewardGateway } from '../src/features/progress/adapters/HabiticaRewardGateway.ts';
+import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
+import { settleRewards } from '../src/features/progress/application/settleRewards.js';
+import { reconcileRewards } from '../src/features/progress/application/reconcileRewards.js';
+import { HabiticaRewardGateway } from '../src/features/progress/adapters/HabiticaRewardGateway.js';
 
 const now = new Date(2026, 10, 20, 12).getTime();
 function fixture() {

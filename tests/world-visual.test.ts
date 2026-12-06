@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.ts';
-import { PARCHMENT_INK } from '../src/features/world/application/rendering/MapTheme.ts';
-import { renderMapSvg } from '../src/features/world/adapters/rendering/SvgMapDrawingRenderer.ts';
-import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.ts';
-import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.ts';
+import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.js';
+import { PARCHMENT_INK } from '../src/features/world/application/rendering/MapTheme.js';
+import { renderMapSvg } from '../src/features/world/adapters/rendering/SvgMapDrawingRenderer.js';
+import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.js';
+import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.js';
 
 const id = (n: number) => '20260101000000-' + n.toString(36).padStart(7, '0');
 

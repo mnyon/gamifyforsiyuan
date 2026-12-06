@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newProgress } from '../src/features/progress/domain/TodoProgress.ts';
+import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
 import { invalidFixture } from './support.js';
 import { plugin, progressStub } from './plugin-harness.js';
 

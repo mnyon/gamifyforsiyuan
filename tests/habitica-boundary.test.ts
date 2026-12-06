@@ -1,8 +1,8 @@
 import { stubFetch, invalidFixture } from './support.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.ts';
-import { adventureUser, adventureContent, adventureShops } from './fixtures/adventure-fixture.ts';
+import { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.js';
+import { adventureUser, adventureContent, adventureShops } from './fixtures/adventure-fixture.js';
 const ok = (data: unknown) => ({ ok: true, json: async () => ({ success: true, data }) });
 test('complete fictional account, content and shop responses retain their fields through the real client', async () => {
   const account = adventureUser(),

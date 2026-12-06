@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SiYuanKernelClient } from '../src/adapters/siyuan/SiYuanKernelClient.ts';
-import { SiYuanTaskAdapter } from '../src/adapters/siyuan/SiYuanTaskAdapter.ts';
+import { SiYuanKernelClient } from '../src/adapters/siyuan/SiYuanKernelClient.js';
+import { SiYuanTaskAdapter } from '../src/adapters/siyuan/SiYuanTaskAdapter.js';
 
 function response(data: unknown, code = 0, msg = ''): Response {
   return new Response(JSON.stringify({ code, msg, data }), { status: 200 });

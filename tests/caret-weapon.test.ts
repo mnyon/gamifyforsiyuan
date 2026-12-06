@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { caretWeapon, caretWeaponSvg, type CaretWeapon } from '../src/presentation/caretWeapon.ts';
+import { caretWeapon, caretWeaponSvg, type CaretWeapon } from '../src/presentation/caretWeapon.js';
 
 test('caret weapons follow the official Habitica class keys', () => {
   assert.equal(caretWeapon('warrior'), 'sword');

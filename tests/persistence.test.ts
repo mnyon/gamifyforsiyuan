@@ -1,12 +1,12 @@
 import { stubFetch, invalidFixture } from './support.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newProgress, TodoProgress } from '../src/features/progress/domain/TodoProgress.ts';
-import { ActivityProgress } from '../src/features/progress/domain/ActivityProgress.ts';
-import { parseProgress } from '../src/features/progress/adapters/progressSchema.ts';
-import { ProgressWriter } from '../src/features/progress/application/persistence.ts';
-import { SiYuanProgressRepository as ProgressStorage } from '../src/features/progress/adapters/SiYuanProgressRepository.ts';
-import { SiYuanConnectionRepository as ConnectionStorage } from '../src/features/connection/adapters/SiYuanConnectionRepository.ts';
+import { newProgress, TodoProgress } from '../src/features/progress/domain/TodoProgress.js';
+import { ActivityProgress } from '../src/features/progress/domain/ActivityProgress.js';
+import { parseProgress } from '../src/features/progress/adapters/progressSchema.js';
+import { ProgressWriter } from '../src/features/progress/application/persistence.js';
+import { SiYuanProgressRepository as ProgressStorage } from '../src/features/progress/adapters/SiYuanProgressRepository.js';
+import { SiYuanConnectionRepository as ConnectionStorage } from '../src/features/connection/adapters/SiYuanConnectionRepository.js';
 
 const now = new Date(2026, 10, 20, 12).getTime();
 function populated() {

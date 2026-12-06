@@ -9,8 +9,8 @@ import {
   purchaseBlockReason,
   equipBlockReason,
   armoireReward,
-} from '../src/features/companion/application/projections.ts';
-import { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.ts';
+} from '../src/features/companion/application/projections.js';
+import { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.js';
 type TestUser = {
   stats: {
     lvl: number;

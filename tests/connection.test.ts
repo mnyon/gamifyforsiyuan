@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import {
   restoreConnection,
   saveConnection,
-} from '../src/features/connection/application/manageConnection.ts';
-import { LocalCredentialsRepository } from '../src/features/connection/adapters/LocalCredentialsRepository.ts';
+} from '../src/features/connection/application/manageConnection.js';
+import { LocalCredentialsRepository } from '../src/features/connection/adapters/LocalCredentialsRepository.js';
 const credentials = {
   userId: '11111111-1111-4111-8111-111111111111',
   token: '22222222-2222-4222-8222-222222222222',

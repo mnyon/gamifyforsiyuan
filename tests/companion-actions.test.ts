@@ -5,11 +5,11 @@ import type {
 import type { CompanionUser, ActionStatus } from '../src/features/companion/domain/types.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { executeAction } from '../src/features/companion/application/executeAction.ts';
-import { acknowledgeAction } from '../src/features/companion/application/acknowledgeAction.ts';
-import { companionAction } from '../src/features/companion/domain/types.ts';
-import { LocalActionJournal } from '../src/features/companion/adapters/LocalActionJournal.ts';
-import { HabiticaCompanionGateway } from '../src/features/companion/adapters/HabiticaCompanionGateway.ts';
+import { executeAction } from '../src/features/companion/application/executeAction.js';
+import { acknowledgeAction } from '../src/features/companion/application/acknowledgeAction.js';
+import { companionAction } from '../src/features/companion/domain/types.js';
+import { LocalActionJournal } from '../src/features/companion/adapters/LocalActionJournal.js';
+import { HabiticaCompanionGateway } from '../src/features/companion/adapters/HabiticaCompanionGateway.js';
 
 function fixture() {
   const events: string[] = [],

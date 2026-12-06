@@ -4,10 +4,10 @@ import {
   collectNoteAtlas,
   readNoteAtlasFingerprint,
   readNoteLinksBetween,
-} from '../src/features/world/adapters/siyuan/NoteAtlasCollector.ts';
-import { projectNoteAtlas } from '../src/features/world/application/semantics/ProjectNoteAtlas.ts';
-import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.ts';
-import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.ts';
+} from '../src/features/world/adapters/siyuan/NoteAtlasCollector.js';
+import { projectNoteAtlas } from '../src/features/world/application/semantics/ProjectNoteAtlas.js';
+import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.js';
+import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.js';
 
 const pageArg = process.argv.find((arg) => arg.startsWith('--pages='))?.split('=')[1];
 const pageCount = Math.max(100, Math.min(20_000, Number(pageArg) || 5_000));

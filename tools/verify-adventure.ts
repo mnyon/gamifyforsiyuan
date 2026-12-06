@@ -9,7 +9,7 @@ import {
   adventureContent,
   adventureUser,
   adventureShops,
-} from '../tests/fixtures/adventure-fixture.ts';
+} from '../tests/fixtures/adventure-fixture.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(
   process.env.GAMIFY_RENDER_NODE_MODULES

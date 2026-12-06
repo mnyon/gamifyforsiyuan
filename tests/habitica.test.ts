@@ -1,8 +1,8 @@
 import { stubFetch, invalidFixture } from './support.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.ts';
-import { avatarLayers } from '../src/features/companion/application/projections.ts';
+import { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.js';
+import { avatarLayers } from '../src/features/companion/application/projections.js';
 
 test('credentials only go to Habitica headers and habit creation uses trivial positive habit', async () => {
   const requests: Array<{ url: string; options: import('./support.js').RequestOptions }> = [];

@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toWorldMapCommand, atlasSeed } from '../src/features/world/application/NoteAtlasMapper.ts';
-import { projectNoteAtlas } from '../src/features/world/application/semantics/ProjectNoteAtlas.ts';
-import { worldScale } from '../src/features/world/application/semantics/WorldScale.ts';
+import { toWorldMapCommand, atlasSeed } from '../src/features/world/application/NoteAtlasMapper.js';
+import { projectNoteAtlas } from '../src/features/world/application/semantics/ProjectNoteAtlas.js';
+import { worldScale } from '../src/features/world/application/semantics/WorldScale.js';
 import {
   DEFAULT_SEMANTIC_PROFILE,
   type SemanticProfile,
-} from '../src/features/world/application/semantics/SemanticRules.ts';
-import { classifySiteKind } from '../src/features/world/adapters/sites/SettlementSitePlanner.ts';
-import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.ts';
-import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.ts';
+} from '../src/features/world/application/semantics/SemanticRules.js';
+import { classifySiteKind } from '../src/features/world/adapters/sites/SettlementSitePlanner.js';
+import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.js';
+import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.js';
 
 const id = (n: number) => '20260101000000-' + n.toString(36).padStart(7, '0');
 

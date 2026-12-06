@@ -5,7 +5,7 @@ import type TestPlugin from './fixtures/plugin-simulation/TestPlugin.js';
 import type { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.js';
 import type { GamifyView } from '../src/presentation/GamifyView.js';
 import type { SiYuanProgressRepository } from '../src/features/progress/adapters/SiYuanProgressRepository.js';
-import { newProgress } from '../src/features/progress/domain/TodoProgress.ts';
+import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
 
 export const clientStub = (value: Partial<HabiticaClient>): HabiticaClient => invalidFixture(value);
 
