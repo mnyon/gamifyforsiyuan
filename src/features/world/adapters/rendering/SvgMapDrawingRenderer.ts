@@ -1,3 +1,7 @@
+/**
+ * Deterministic SVG renderer for the parchment-and-ink map drawing model.
+ * Consumes `MapDrawing` only; note semantics are resolved before this layer.
+ */
 import type { WorldPoint } from '../../domain/SpatialPrimitives.js';
 import type { MapDrawing } from '../../application/rendering/MapDrawing.js';
 import type { SvgMapRenderer } from '../../application/rendering/MapDrawingRepository.js';

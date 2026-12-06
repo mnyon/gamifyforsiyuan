@@ -9,22 +9,23 @@ src/features/world/application/  业务规则：Entity、端口、用例、笔�
   ↑
 src/features/world/adapters/    端口实现：思源采集、算法适配器、浏览器渲染
   ↑
-src/presentation/MapPanel.ts    展示层：按钮、面板、SVG 注入、生命周期
+src/presentation/MapPanel.ts    展示层：采集/生成编排、状态、开发接口
+src/presentation/map/           展示子模块：视口交互、导出、筛选
 ```
 
-- `domain` 与 `application` 不访问 `window`、`document`、`fetch`、`localStorage` 或 Node 内置模块。
+- `domain` 与 `application` 不访问 `window`、`document`、`fetch`、`localStorage` 或 Node 内置模块；`world/domain` 的唯一外部纯计算依赖是 `delaunator`。
 - `adapters` 实现应用端口；思源采集与 DOM 相关代码只在这里出现。
 - `src/features/world/index.ts` 是浏览器安全导出面，排除 CLI、Node I/O 和原生 PNG。
-- 插件的架构测试会检查正式构建输入：不能出现 `node_modules`，正式入口不能引用 `dev/`、`tools/` 或 `tests/`；`world/domain` 与 `world/application` 的依赖方向也会单独校验。
+- 插件的架构测试会检查正式构建输入：除 `delaunator` 及其 `robust-predicates` 依赖外，不能出现其他 `node_modules` 包；正式入口不能引用 `tools/`、`tests/` 或其他开发期目录；`world/domain` 与 `world/application` 的依赖方向也会单独校验。
 
-`delaunator` 与 `robust-predicates` 已预打包为 `domain/DelaunatorBundle.ts`，因此构建输入全部位于 `src/` 内。
+`delaunator` 与 `robust-predicates` 通过 npm 依赖引入，并在构建时打包进插件；安装包运行时不需要 `node_modules`。
 
 ## 2. 目录
 
 ```text
 src/features/world/
   domain/                  Extent2d、DeterministicRng、WorldGraph、ElevationField、
-                           PoissonSampler、NoteAtlas、DelaunatorBundle
+                           PoissonSampler、NoteAtlas
   application/
     generation/            GenerateWorldMapCommand / Result、GenerateWorldMapUseCase
     map/                   WorldMap、ChartSpec、图初始化用例
@@ -129,5 +130,5 @@ src/features/world/
 
 - `npm run typecheck`：三套 tsconfig 全部 strict。
 - `npm run check`：单元测试、架构测试、格式检查。
-- 架构测试禁止正式入口导入 `dev/`、`tools/`、`tests/`，也禁止打包输入出现 `node_modules`。
+- 架构测试禁止正式入口导入 `tools/`、`tests/` 或其他开发期目录；打包输入只允许 `src/features/world/` 与 `delaunator` / `robust-predicates`。
 - 浏览器装配的端到端验证用样例 `NoteAtlas` 驱动 `NoteAtlasMapper → createWorldMapGenerator`，检查 SVG 输出、面数、标签数和耗时。

@@ -1,3 +1,9 @@
+/**
+ * Main plugin shell and Shadow DOM view.
+ *
+ * Builds the character card, settings, scene entries and feature slots, then
+ * exposes narrow update methods consumed by the plugin composition root.
+ */
 import { required, input, errorMessage } from './elements.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { ProgressState } from '../features/progress/domain/types.js';

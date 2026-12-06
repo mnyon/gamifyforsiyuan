@@ -1,3 +1,10 @@
+/**
+ * SiYuan -> NoteAtlas adapter.
+ *
+ * Reads notebook/page metadata, tags, assets and reference summaries through
+ * the host POST API. It never mutates notes and is the only world module that
+ * knows SiYuan SQL/API shapes.
+ */
 import type { NoteAtlas, NoteLink } from '../../domain/NoteAtlas.js';
 
 export interface SiYuanPost {

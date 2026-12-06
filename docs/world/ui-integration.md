@@ -51,7 +51,9 @@
 
 ## 3. MapPanel 生命周期
 
-`src/presentation/MapPanel.ts`：
+`src/presentation/MapPanel.ts` 负责采集、缓存和生成编排；交互、导出和筛选分别位于
+`src/presentation/map/MapViewport.ts`、`MapExporter.ts` 和 `MapFilterControls.ts`，
+筛选重算与快照导入位于 `MapFilterRunner.ts`、`MapSnapshotImporter.ts`。
 
 | 行为 | 实现 |
 | --- | --- |
@@ -59,7 +61,7 @@
 | 采集 | 缓存未命中时 `collectNoteAtlas(post, { references: 'summary' })`，只汇总入链和引用总数 |
 | 聚落引用 | `readNoteLinksBetween()` 只为入选聚落读取引用边，通常 ≤30 个页面 |
 | 生成 | 优先 `WorldWorkerClient`（Blob Worker）；Worker、Blob 或 CSP 不可用时回退 `generateAsync()` 主线程管线 |
-| 展示 | `viewport.replaceChildren(holder)`，holder 内为 SVG；同时写入内存与工作空间缓存 |
+| 展示 | `MapViewport.show()` 写入 SVG；`MapPanel` 同步内存与工作空间缓存 |
 | 状态 | `say()` 写入 `.map-status`，同时作为 `role="status"` 播报 |
 | 关闭 | `close(restoreFocus?)`：隐藏面板、清空 DOM、恢复按钮；后台任务继续完成并写缓存 |
 | 卸载 | `destroy()`：中止采集、终止 Worker、清空内存缓存和全局开发接口 |

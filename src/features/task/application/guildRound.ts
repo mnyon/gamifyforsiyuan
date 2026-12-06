@@ -1,3 +1,7 @@
+/**
+ * Guild round rules: candidate cards, daily draw/reroll, preferences and
+ * reward previews. This module is deterministic and has no DOM or host APIs.
+ */
 import type { TaskRun } from '../domain/objectives.js';
 import type { RewardSpec, TaskCompletion } from '../domain/rewards.js';
 import { validateRewardSpecs } from '../domain/rewards.js';

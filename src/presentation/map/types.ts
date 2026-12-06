@@ -1,0 +1,29 @@
+import type { Timings } from '../../features/world/application/shared/GenerationTelemetry.js';
+
+export interface MapPanelToggle {
+  (open: boolean): void;
+}
+
+export interface MapDevApi {
+  refresh(): void;
+  resetView(): void;
+  exportSvg(): void;
+  exportPng(): void;
+  exportLarge(): void;
+  exportSnapshot(): void;
+  importSnapshot(value: unknown): void;
+  print(): void;
+  toggleFullscreen(): void;
+  showFilters(show?: boolean): void;
+  filters(): unknown;
+  setFilters(notebooks?: string[], tags?: string[]): void;
+}
+
+export interface MapSnapshot {
+  svg: string;
+  timings: Timings;
+  pages: number;
+  references: number;
+  storedAt: number;
+  summary?: string;
+}

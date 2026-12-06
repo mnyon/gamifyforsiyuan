@@ -1,0 +1,271 @@
+import { queryRows, taskRows } from '../adapters/siyuan/queryRows.js';
+import { ProgressWriter } from '../features/progress/application/persistence.js';
+import { editingApproach } from '../features/progress/domain/ActivityProgress.js';
+import type { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
+import {
+  calendarDay,
+  taskDone,
+  type TodoProgress,
+} from '../features/progress/domain/TodoProgress.js';
+import type { BlockEdit, TaskRow } from '../features/progress/domain/types.js';
+import type { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
+import { observeGuildTodos } from '../features/task/application/observeGuildTodos.js';
+import type { TaskObservation } from '../features/task/domain/objectives.js';
+import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
+import type { FeedbackContext } from '../presentation/types.js';
+import type { GamifyView } from '../presentation/GamifyView.js';
+import type { Diagnostics } from './Diagnostics.js';
+import type { GuildFlow } from './guildFlow.js';
+
+export interface ProgressHost {
+  disposed: boolean;
+  storageFailed: boolean;
+  switchingMode: boolean;
+  testMode: boolean;
+  active: boolean;
+  scanning: boolean;
+  localDirty: boolean;
+  engine: TodoProgress;
+  activity: ActivityProgress;
+  lastScan: number;
+  localTasks: Map<string, { done: boolean; at: number }>;
+  observedClicks: Map<string, FeedbackContext & { at: number; feedbacked?: boolean }>;
+  testRows: TaskRow[];
+  scanTimer?: ReturnType<typeof setTimeout>;
+  activitySaveTimer?: ReturnType<typeof setTimeout>;
+  lastMaintenanceEffect: number;
+  progressStorage?: ProgressStorage;
+  progressWriter?: ProgressWriter;
+  diagnostics?: Diagnostics;
+  view: GamifyView;
+  storeKey: string;
+  guildFlow: GuildFlow;
+  persist(): Promise<void>;
+  scan(): Promise<void>;
+  render(): void;
+  report(error: unknown): void;
+  flushRewards(): Promise<void>;
+}
+
+/** Todo scanning, local click reconciliation and durable progress writes. */
+export class ProgressFlow {
+  constructor(private readonly host: ProgressHost) {}
+
+  async requestSiYuan(path: string, body: object) {
+    return queryRows(path, body);
+  }
+
+  scheduleScan(delay: number): void {
+    clearTimeout(this.host.scanTimer);
+    this.host.scanTimer = setTimeout(() => this.host.scan(), delay);
+  }
+
+  async scan(): Promise<void> {
+    const host = this.host;
+    if (host.scanning || host.switchingMode || host.disposed || !host.active || host.storageFailed)
+      return;
+    host.scanning = true;
+    try {
+      // Keyset pagination avoids SiYuan's default SQL result cap.
+      let last = '';
+      const rows: TaskRow[] = [];
+      for (;;) {
+        const page = taskRows(
+          await this.requestSiYuan('/api/query/sql', {
+            stmt: `SELECT id, created, substr(markdown, 1, instr(markdown || char(10), char(10))-1) AS markdown FROM blocks WHERE type = 'i' AND subtype = 't' AND id > '${last}' ORDER BY id LIMIT 1000`,
+          }),
+        );
+        if (!Array.isArray(page)) throw new Error('TODO 查询结果不正确');
+        rows.push(...page);
+        if (!page.length) break;
+        last = page.at(-1)!.id;
+        if (!/^\d{14}-[a-z0-9]{7}$/.test(last)) throw new Error('TODO 标识不正确');
+      }
+      if (host.disposed) return;
+      const guildObservation = await host.guildFlow.sampleGuildPage();
+      if (host.disposed || host.storageFailed || !host.active) return;
+      if (host.testMode) rows.push(...(host.testRows || []));
+      // The editor is current; SQL indexing may still contain the previous toggle.
+      const localChanges = new Map(host.localTasks);
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      for (const [id, local] of host.localTasks || []) {
+        const row = byId.get(id);
+        if (row && taskDone(row.markdown) === local.done) {
+          host.localTasks.delete(id);
+          continue;
+        }
+        if (Date.now() - local.at > 30000) {
+          host.localTasks.delete(id);
+          continue;
+        }
+        if (row) row.markdown = local.done ? '* [X]' : '* [ ]';
+        else rows.push({ id, markdown: local.done ? '* [X]' : '* [ ]' });
+      }
+      for (const block of document.querySelectorAll<HTMLElement>(
+        '.protyle-wysiwyg [data-type="NodeListItem"][data-subtype="t"][data-task]',
+      )) {
+        const row = byId.get(block.dataset.nodeId || '');
+        if (row)
+          row.markdown =
+            String(block.getAttribute('data-task')).toUpperCase() === 'X' ? '* [X]' : '* [ ]';
+      }
+      const previousAt = host.lastScan;
+      const previous = host.engine.previous;
+      host.lastScan = Date.now();
+      const before = JSON.stringify(host.engine.state);
+      if (host.testMode)
+        host.engine.state.snapshot = { day: calendarDay(), backlog: 300, target: 3 };
+      const state = host.engine.state as TaskRewardProgress;
+      const rewardOffset = state.rewards.length;
+      const result = host.engine.observe(rows, host.lastScan);
+      const currentRun = state.taskRun;
+      let invalidCreated = 0;
+      let tooNew = 0;
+      const observedRun =
+        currentRun?.objective.kind === 'complete-todos' && currentRun.objective.by === 'workspace'
+          ? observeGuildTodos(currentRun, {
+              todos: rows.map((row) => ({
+                id: row.id,
+                done: taskDone(row.markdown),
+                created: row.created,
+              })),
+              local: localChanges,
+              previous,
+              previousAt,
+              at: host.lastScan,
+              confirmationMs: host.engine.confirmationMs,
+              onRejected: (reason) => {
+                if (reason === 'invalid-created') invalidCreated++;
+                else tooNew++;
+              },
+            })
+          : undefined;
+      const observations: TaskObservation[] = result.confirmed
+        .filter(({ since }) => since >= (state.taskRun?.startedAt ?? Infinity))
+        .map(({ id }) => ({
+          kind: 'todo-change',
+          at: host.lastScan,
+          blockId: id,
+          before: 'open',
+          after: 'done',
+        }));
+      if (guildObservation && guildObservation.runId === state.taskRun?.id)
+        observations.push({
+          kind: 'page-text',
+          at: host.lastScan,
+          counts: new Map([[guildObservation.pageId, guildObservation.count]]),
+        });
+      if (
+        observedRun?.objective.kind === 'complete-todos' &&
+        (observedRun !== currentRun ||
+          localChanges.size ||
+          result.confirmed.length ||
+          invalidCreated ||
+          tooNew)
+      ) {
+        host.diagnostics?.record({
+          event: 'todo.scan',
+          rows: rows.length,
+          localChanges: localChanges.size,
+          ordinaryConfirmed: result.confirmed.length,
+          invalidCreated,
+          tooNew,
+          guildPending: observedRun.pendingTodos?.length ?? 0,
+          guildMatched: observedRun.objective.matchedIds.length,
+          guildRequired: observedRun.objective.count,
+          guildCutoff: observedRun.objective.createdBefore,
+        });
+      }
+      host.guildFlow.recordGuildEvidence(
+        observedRun ? [] : observations,
+        rewardOffset,
+        observedRun,
+      );
+      if (before !== JSON.stringify(host.engine.state) || host.localDirty) await host.persist();
+      host.localDirty = false;
+      for (const id of result.completed) {
+        const context = host.observedClicks.get(id);
+        if (!context?.feedbacked)
+          host.view.completeTodo(
+            context && Date.now() - context.at < 15000 ? context : { blockId: id },
+          );
+        host.observedClicks.delete(id);
+      }
+      for (const [id, context] of host.observedClicks)
+        if (Date.now() - context.at > 15000) host.observedClicks.delete(id);
+      host.render();
+      await host.flushRewards();
+    } catch (error) {
+      host.diagnostics?.record({ event: 'todo.scanFailed' });
+      host.report(error);
+    } finally {
+      host.scanning = false;
+    }
+  }
+
+  async persist(): Promise<void> {
+    const host = this.host;
+    if (host.testMode) {
+      localStorage.setItem(host.storeKey + ':testProgress', JSON.stringify(host.engine.state));
+      return;
+    }
+    host.progressWriter ||= new ProgressWriter({
+      write: (snapshot) =>
+        host.progressStorage
+          ? host.progressStorage.write(snapshot)
+          : Promise.reject(new Error('进度尚未初始化')),
+    });
+    if (host.storageFailed) host.progressWriter.stop();
+    try {
+      await host.progressWriter.save(host.engine.state);
+    } catch (error) {
+      host.storageFailed = true;
+      throw error;
+    }
+  }
+
+  recordEdits(edits: BlockEdit[], now: number): void {
+    const host = this.host;
+    if (host.disposed || host.storageFailed || !host.active) return;
+    for (const edit of edits) {
+      const rewardOffset = host.engine.state.rewards.length;
+      const result = host.activity.record(edit, now);
+      const run = (host.engine.state as TaskRewardProgress).taskRun;
+      const observations: TaskObservation[] =
+        run && !run.completion && now >= run.startedAt
+          ? [
+              {
+                kind: 'text-edit',
+                at: Math.max(now, run.observedAt),
+                id: crypto.randomUUID(),
+                blockId: edit.id,
+                inserted: edit.inserted ?? 0,
+                deleted: edit.deleted ?? 0,
+              },
+            ]
+          : [];
+      host.guildFlow.recordGuildEvidence(observations, rewardOffset);
+      if (result.maintenance > 0 && now - (host.lastMaintenanceEffect || 0) > 1500) {
+        host.lastMaintenanceEffect = now;
+        host.view.maintainBlock({ blockId: edit.id, weight: result.weight });
+      }
+    }
+    if (edits.some((edit) => (edit.inserted || 0) + (edit.deleted || 0) > 0)) {
+      host.view.editingFeedback({
+        blockId: edits.at(-1)!.id,
+        progress: editingApproach(host.engine.state, now),
+      });
+    }
+    host.view.unlockSound();
+    clearTimeout(host.activitySaveTimer);
+    host.activitySaveTimer = setTimeout(async () => {
+      try {
+        await host.persist();
+        await host.flushRewards();
+        host.render();
+      } catch (error) {
+        host.report(error);
+      }
+    }, 350);
+  }
+}

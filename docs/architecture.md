@@ -28,9 +28,17 @@ src/
   adapters/
     habitica/         # HTTP 客户端、缓存、限流、所用响应字段校验
     siyuan/           # JSON 文件传输、TODO/更新时间查询、外部时间统计读取
-  presentation/       # GamifyView 壳层、CaretLight 编辑光、RewardEffects 奖励反馈、SceneFeedback 场景反馈、avatar 图层构建、DOM 访问与图标；styles.css + mobile.css 由 css.ts 装配
+  presentation/       # GamifyView 壳层、CaretLight 编辑光、RewardEffects 奖励反馈、SceneFeedback 场景反馈、avatar 图层构建、DOM 访问与图标；基础/反馈/冒险/布局 CSS 由 css.ts 装配
   plugin/
     main.ts           # 思源组合根、生命周期、主写窗口、操作互斥
+    adventureFlow.ts  # 角色、商店、技能、背包和宝箱流程
+    connectionFlow.ts # 共享/本机凭据与 Habitica 会话
+    guildFlow.ts      # 冒险家协会观察与命令
+    progressFlow.ts   # Todo 扫描、编辑记录、持久化与本地点击校正
+    rewardFlow.ts     # 奖励结算、核对、队列计时与重连退避
+    viewFlow.ts       # 主视图渲染、打开和手动刷新
+    testFlow.ts       # 测试进度读取与测试引擎构造
+    diagnosticsExport.ts / errorReporting.ts
     platform.ts       # 平台知识唯一登记处：前端检测、能力探测、WebView 怪癖
     siyuan.d.ts       # 仅声明实际使用的宿主接口
     styles.ts         # 样式资源入口（再导出 presentation/css.ts 的装配结果）
@@ -45,7 +53,7 @@ dist/                 # 生成的安装包、离线预览与调试文件（不�
 - Application 依赖自身 ports 和 Domain；通过参数接收仓储、时钟、远端接口及通知。
 - Adapters 实现应用契约；Application 不导入 Adapters。
 - Presentation 负责 DOM、三维场景和界面生命周期，调用领域规则与展示投影。
-- plugin/main.ts 是组合根，负责结算、购买、核对、刷新之间的互斥和宿主事件；独立用例不应被任意并发调用。
+- plugin/main.ts 是组合根，负责结算、购买、核对、刷新之间的互斥和宿主事件；各 `*Flow.ts` 通过显式宿主接口读写插件状态。
 - 只在需要身份和生命周期时使用实体；不为纯函数额外引入基类、事件总线或仓储。
 - 平台差异集中登记在 plugin/platform.ts（按能力探测，不做 UA 嗅探）；展示层读取组合根施加的 .mobile 投影，不反向依赖 plugin。移动视觉独立于 presentation/mobile.css。
 
