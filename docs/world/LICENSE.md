@@ -27,6 +27,6 @@ freely, subject to the following restrictions:
 - 算法文件已按 Entity 命名重组，import 路径已重定向。
 - 上游 CLI、Node 文件 I/O、PNG 渲染器（`resvg`）没有迁移。
 - GeoNames `countrycities.json` 与 `fontdata.json` 没有打包；聚落名和字体度量在运行时由内存适配器生成。
-- `delaunator` 与 `robust-predicates` 预打包在 `src/features/world/domain/DelaunatorBundle.ts`，为 MIT 许可，见 `THIRD-PARTY-NOTICES.md`。
+- `delaunator` 与 `robust-predicates` 作为 npm 依赖引入并在构建时打包，均为 MIT 许可，见 `THIRD-PARTY-NOTICES.md`。
 
-上游 `dev/FancyWorld/LICENSE.md` 还列有 jsoncons、argtable3 与 GeoNames 数据的条款。这些组件和数据未随插件分发；若以后重新引入地名数据，需要恢复 GeoNames CC BY 3.0 署名。完整第三方清单以仓库根目录 `THIRD-PARTY-NOTICES.md` 为准。
+上游 FancyWorld 项目还列有 jsoncons、argtable3 与 GeoNames 数据的条款。这些组件和数据未随插件分发；若以后重新引入地名数据，需要恢复 GeoNames CC BY 3.0 署名。完整第三方清单以仓库根目录 `THIRD-PARTY-NOTICES.md` 为准。

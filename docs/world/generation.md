@@ -108,7 +108,7 @@ SVG 使用 `MapTheme`，默认主题为羊皮纸底色 `#f4ecd8` 与墨水色 `#
 | 文件输出端口 | 无主数据文件；结果在内存、DOM 与工作空间派生缓存中 |
 | 默认 1920×1080 / `r=0.08` | 640×400 / `r=0.16` |
 | 1920 宽度下城市名 35 px | 当前小画布按宽度缩放，字号相对偏大，见 [boundary-probe.md](boundary-probe.md) |
-| `delaunator` 为 npm 依赖 | 预打包为 `domain/DelaunatorBundle.ts` |
+| `delaunator` 为 npm 依赖 | 同样使用 npm 依赖，并在构建时打包 |
 
 ## 7. 后续落点
 

@@ -1,4 +1,4 @@
-import Delaunator from './DelaunatorBundle.js';
+import Delaunator from 'delaunator';
 import type { Extent2d } from './Extent2d.js';
 import type { WorldPoint } from './SpatialPrimitives.js';
 import { circumcenter, polygonArea, polygonCentroid } from './SpatialPrimitives.js';

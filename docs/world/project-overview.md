@@ -70,13 +70,13 @@
 
 M2 的采集、Worker、缓存与取消设计见 [m2-runtime.md](m2-runtime.md)。
 
-## 6. 与上游的关系
+## 6. 与上游的关系（历史来源）
 
 | 上游 | 保留 | 丢弃 |
 | --- | --- | --- |
-| `dev/note-world/collector/` | 思源 API 采集、引用索引、快照类型 | `terrain.ts`、`cities.ts`、Three.js 场景、体素路由 |
-| `dev/FancyWorld/src/core/**` | 几何、RNG、Voronoi、高程场等纯算法 | — |
-| `dev/FancyWorld/src/app/application/**` | 各阶段用例与端口 | — |
-| `dev/FancyWorld/src/app/adapter/**` | 纯算法适配器 | CLI、Node 文件输出、resvg PNG、JSON 地名/字体读取 |
+| NoteWorld 采集器 | 思源 API 采集、引用索引、快照类型 | `terrain.ts`、`cities.ts`、Three.js 场景、体素路由 |
+| FancyWorld `src/core/**` | 几何、RNG、Voronoi、高程场等纯算法 | — |
+| FancyWorld `src/app/application/**` | 各阶段用例与端口 | — |
+| FancyWorld `src/app/adapter/**` | 纯算法适配器 | CLI、Node 文件输出、resvg PNG、JSON 地名/字体读取 |
 
-详细映射见 [architecture.md](architecture.md)。
+保留部分均已移植到 `src/features/world/`；开发期参考代码不再随仓库保留。详细映射见 [architecture.md](architecture.md)。

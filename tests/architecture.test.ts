@@ -18,11 +18,17 @@ test('production plugin uses TypeScript sources and cannot import simulation ent
   });
   for (const input of Object.keys(result.metafile.inputs)) {
     const file = input.replaceAll('\\', '/');
+    const bundledDependency =
+      file.startsWith('node_modules/delaunator/') ||
+      file.startsWith('node_modules/robust-predicates/');
     assert.ok(
-      file.endsWith('.ts') || file.endsWith('.css') || file === 'src/presentation/pet-chat.json',
+      bundledDependency ||
+        file.endsWith('.ts') ||
+        file.endsWith('.css') ||
+        file === 'src/presentation/pet-chat.json',
       file,
     );
-    assert.ok(file.startsWith('src/'), file);
+    assert.ok(file.startsWith('src/') || bundledDependency, file);
   }
   const source = result.outputFiles[0].text;
   assert.doesNotMatch(source, /模拟完成 TODO|预览金币特效|testAction\(/);
@@ -120,6 +126,9 @@ function walk(directory: string): string[] {
 
 test('world domain and application depend only inward', () => {
   const base = 'src/features/world';
+  // Pure computational libraries may be used by the domain; host, I/O and UI
+  // packages may not. Keep this list explicit and small.
+  const pureDomainPackages = new Set(['delaunator']);
   for (const layer of ['domain', 'application']) {
     for (const file of walk(path.join(base, layer))) {
       const source = fs.readFileSync(file, 'utf8');
@@ -132,6 +141,7 @@ test('world domain and application depend only inward', () => {
       const directory = path.dirname(file);
       for (const match of source.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
         const dependency = match[1];
+        if (layer === 'domain' && pureDomainPackages.has(dependency)) continue;
         assert.ok(dependency.startsWith('.'), file + ' -> ' + dependency);
         const relative = path
           .relative(base, path.resolve(directory, dependency))
@@ -146,7 +156,7 @@ test('world domain and application depend only inward', () => {
   }
 });
 
-test('world browser composition bundles only world sources', async () => {
+test('world browser composition bundles world sources and Delaunay dependencies', async () => {
   const result = await build({
     entryPoints: ['src/features/world/createWorldMapGenerator.ts'],
     bundle: true,
@@ -157,6 +167,10 @@ test('world browser composition bundles only world sources', async () => {
   });
   for (const input of Object.keys(result.metafile.inputs)) {
     const file = input.replaceAll('\\', '/');
-    assert.match(file, /^src\/features\/world\//, file);
+    assert.match(
+      file,
+      /^(?:src\/features\/world\/|node_modules\/(?:delaunator|robust-predicates)\/)/,
+      file,
+    );
   }
 });

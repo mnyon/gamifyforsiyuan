@@ -7,7 +7,6 @@
   },
   "include": [
     "tools/**/*.ts",
-    "dev/note-world/presentation/hybrid-territory.ts",
     "src/**/*.d.ts"
   ]
 }

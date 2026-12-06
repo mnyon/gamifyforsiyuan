@@ -1,6 +1,6 @@
 # 参数边界：上游实测结论
 
-> **时效性说明**：本文整理自 `dev/FancyWorld/examples/boundary-probe/README.md` 的上游实测（2026-12-04，Windows 11 / i5-13420H / Node v26.13.1）。测量对象是 FancyWorld 的 Node CLI + resvg 输出，不是插件当前的浏览器预览。插件采用 640×400 / `resolution 0.16` / 2 次侵蚀，属于下表「0.12 预览档」与「0.20 低多边形档」之间；实际口径见 [generation.md](generation.md)。表中的墙钟时间只用于比较数量级，不同负载下可差 2–3 倍。
+> **时效性说明**：本文整理自 FancyWorld 上游的 boundary-probe 实测（2026-12-04，Windows 11 / i5-13420H / Node v26.13.1）。测量对象是 FancyWorld 的 Node CLI + resvg 输出，不是插件当前的浏览器预览。插件采用 640×400 / `resolution 0.16` / 2 次侵蚀，属于下表「0.12 预览档」与「0.20 低多边形档」之间；实际口径见 [generation.md](generation.md)。表中的墙钟时间只用于比较数量级，不同负载下可差 2–3 倍。
 
 这不是功能验收，而是一次“找边”：固定种子与参数，逐项推到极端，看生成器从哪一步开始变粗、变挤、变碎，或者不可读。
 
@@ -132,12 +132,14 @@
 6. 暴露陆地比例（改海平面分位数）。
 7. 高分辨率时提高渲染线宽或简化等高线。
 
-## 8. 上游复现（不在插件中执行）
+## 8. 上游复现（历史记录）
+
+上游参考仓库已从本仓库移除，以下命令只保留当时的复现方式，不能在当前仓库直接执行：
 
 ```bash
-cd dev/FancyWorld
+# 在单独检出的 FancyWorld 仓库中执行
 npm run build
 node scripts/probe-boundaries.mjs
 ```
 
-产物包括 `manifest.json`、`gallery.html`、21 张 PNG 与若干拼图。它们保留在 `dev/FancyWorld/examples/boundary-probe/`，不进入插件正式包。
+产物包括 `manifest.json`、`gallery.html`、21 张 PNG 与若干拼图，均不进入插件正式包。

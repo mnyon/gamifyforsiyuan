@@ -58,4 +58,4 @@ NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG
 | [boundary-probe.md](boundary-probe.md) | 上游参数边界实测结论（时效性说明） |
 | [LICENSE.md](LICENSE.md) | 上游 zlib 声明及第三方说明 |
 
-上游参考仓库仍保留在 `dev/FancyWorld/` 与 `dev/note-world/`，不参与正式构建。
+开发期的 NoteWorld 与 FancyWorld 参考代码已从仓库移除；插件只维护 `src/features/world/` 下的正式实现。
