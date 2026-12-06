@@ -11,6 +11,10 @@
 - [插件使用说明](Document.md)
 - [任务目标与奖励](task-objectives-and-rewards.md)
 - [思源任务适配](siyuan-task-adapter.md)
+- [角色、商店、背包、技能与宝箱](features/companion.md)
+- [Todo、编辑进度与奖励结算](features/progress.md)
+- [凭据与 Habitica 会话](features/connection.md)
 - [世界地图](world/README.md)
+- [领域术语表](glossary.md)
 
 世界地图的详细设计、运行时、视觉、交互、平台和许可说明都在 [world/](world/)。

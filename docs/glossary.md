@@ -1,0 +1,29 @@
+# 领域术语表
+
+| 术语 | 含义 |
+| --- | --- |
+| SiYuan | 思源笔记，本插件运行的宿主应用。 |
+| Habitica | 外部游戏服务，提供角色、奖励、商店、技能和习惯。 |
+| Habitica score | 对 Habitica 专用习惯的一次正向打分。 |
+| alias | 专用 Habitica 习惯的稳定别名，按思源安装范围生成。 |
+| Todo | 思源任务列表项；本插件读取未完成/完成转换。 |
+| Activity | 编辑活动，包括新增、删除、维护和每日额度。 |
+| Maintenance | 对旧块的再次编辑奖励，计入编辑活动。 |
+| reward receipt | 奖励持久化收据，用于防止重复打分和跨日核对。 |
+| reward queue | 待发送奖励及其 `queued` / `sending` / `sent` / `uncertain` 状态。 |
+| timed bonus | 任务完成后限时生效的额外打分额度。 |
+| Guild / 冒险家协会 | 每日三选一任务委托面板。 |
+| guild round | 当日候选、已跳过卡片和重抽状态。 |
+| offer | 一张可领取的委托卡。 |
+| task run | 已领取并正在推进的任务实例。 |
+| objective | 任务验收目标，如完成 Todo、编辑块或净字数变化。 |
+| uncertain | 远端写操作结果未知，必须人工核对，不能自动重试。 |
+| Companion | 角色、商店、背包、技能和宝箱相关功能。 |
+| action journal | 本机操作标记，用于恢复结果未知的购买、施法或装备。 |
+| NoteAtlas | 从思源采集的笔记本、页面、引用、标签和附件元数据。 |
+| WorldSemantics | 将 NoteAtlas 投影为区域、聚落、道路和地标的稳定语义模型。 |
+| settlement | 地图上的城市或城镇，通常对应一篇笔记。 |
+| route | 笔记引用或父子关系投影出的地图道路。 |
+| landmark | 标签或附件投影出的地图地标。 |
+| world snapshot | 可导入/导出的地图生成快照，含种子、语义和选项。 |
+| 旅人地图册 | 主面板左下角的世界地图入口。 |
