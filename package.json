@@ -20,6 +20,7 @@
     "verify:chronicle": "node --import tsx tools/verify-chronicle.ts",
     "preview:semantic": "node --import tsx tools/semantic-layout-preview.ts",
     "verify:semantic": "node --import tsx tools/verify-semantic-layout.ts",
+    "verify:map": "node --import tsx tools/verify-map-open.ts",
     "chronicle:editor": "node --import tsx tools/chronicle-editor-server.ts",
     "benchmark:world": "node --import tsx tools/benchmark-world.ts",
     "deploy": "node --import tsx tools/deploy.ts"

@@ -74,6 +74,8 @@ export interface WorldMapGenerator {
 
 SVG 使用 `MapTheme`，默认主题为羊皮纸底色 `#f4ecd8` 与墨水色 `#2b241c`，保持单色线稿；不引入彩色地貌。渲染器还附加确定性纸张颗粒、边缘暗角、标题、指北针、比例尺和当前图层图例。主题通过 `createWorldMapGenerator()` 注入。
 
+山地和河流现在通过 `MapFeatureRenderer + MapSymbolLibrary` 使用内联 SVG 符号表达。素材格式、替换方式和缓存规则见 [feature-assets.md](feature-assets.md)。
+
 ## 4. 实测口径
 
 样例 `NoteAtlas`：4 个笔记本、120 篇笔记、18 条引用。

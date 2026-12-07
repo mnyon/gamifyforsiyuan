@@ -21,6 +21,7 @@ export interface SemanticMapPreparation {
   layout: SemanticLayout;
   constraints: SemanticTerrainConstraints;
   signature: string;
+  cacheSignature: string;
 }
 
 /**
@@ -44,7 +45,10 @@ export class SemanticMapFlow {
     return { mode: this.mode, layoutDigest: await this.signature() };
   }
 
-  async prepare(atlas: NoteAtlas): Promise<SemanticMapPreparation | undefined> {
+  async prepare(
+    atlas: NoteAtlas,
+    options: { persist?: boolean } = {},
+  ): Promise<SemanticMapPreparation | undefined> {
     if (!this.enabled) return undefined;
     try {
       const graph = buildSemanticWorldGraph(atlas);
@@ -52,10 +56,9 @@ export class SemanticMapFlow {
         new DeterministicSemanticLayoutPlanner(),
         this.store,
       );
-      const result = await update.execute(graph);
-      const signature = result.persisted
-        ? 'semantic:' + result.layout.graphDigest
-        : await this.signature();
+      const result = await update.execute(graph, { persist: options.persist });
+      const cacheSignature = 'semantic:' + result.layout.graphDigest;
+      const signature = result.persisted ? cacheSignature : await this.signature();
       mapDebug('semantic-layout', {
         digest: result.layout.graphDigest,
         persisted: result.persisted,
@@ -65,6 +68,7 @@ export class SemanticMapFlow {
         layout: result.layout,
         constraints: result.constraints,
         signature,
+        cacheSignature,
       };
     } catch (error) {
       mapDebug('semantic-layout-failed', {

@@ -1,0 +1,258 @@
+// Browser verification for the formal semantic-first MapPanel path. It uses a
+// fictional SiYuan SQL surface and in-memory workspace stores.
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const require = createRequire(
+  process.env.GAMIFY_RENDER_NODE_MODULES
+    ? path.join(process.env.GAMIFY_RENDER_NODE_MODULES, '_map-open.cjs')
+    : import.meta.url,
+);
+const { chromium } = require('playwright-core') as typeof import('playwright-core');
+const code = fs.readFileSync(path.join(root, 'dist/dev/preview.js'), 'utf8');
+
+const id = (n: number) => '20260101000000-' + n.toString(36).padStart(7, '0');
+const notebooks = [id(101), id(102)];
+const pages = Array.from({ length: 6 }, (_, index) => {
+  const pageId = id(index + 1);
+  return {
+    id: pageId,
+    box: notebooks[index < 3 ? 0 : 1],
+    title: ['港口', '山地', '农田', '书库', '市场', '森林'][index] + ' ' + (index + 1),
+    path: '/Page ' + (index + 1),
+    updated: '20260201000000',
+  };
+});
+const ids = pages.map((page) => page.id).join('|');
+const sizes = pages.map((page) => ({
+  id: page.id,
+  chars: 200 + Number(page.id.slice(-1)) * 30,
+  body_blocks: 4,
+  block_counts: JSON.stringify({ p: 4 }),
+}));
+const tags = pages.map((page) => ({
+  id: page.id,
+  tags: JSON.stringify([page.title.split(' ')[0]]),
+}));
+const assets = pages.map((page) => ({ id: page.id, assets: '[]' }));
+const incoming = pages.map((page, index) => ({ id: page.id, total: index }));
+const regionReferences = [
+  { source: notebooks[0], target: notebooks[1], total: 5 },
+  { source: notebooks[1], target: notebooks[0], total: 2 },
+  { source: notebooks[0], target: notebooks[0], total: 1 },
+  { source: notebooks[1], target: notebooks[1], total: 1 },
+];
+const links = [
+  { source: pages[0].id, target: pages[3].id, weight: 3, direct: 1 },
+  { source: pages[3].id, target: pages[0].id, weight: 2, direct: 1 },
+  { source: pages[1].id, target: pages[4].id, weight: 1, direct: 0 },
+];
+
+const sql = (stmt: string) => {
+  if (stmt.includes('COUNT(*) AS pages')) {
+    return [
+      {
+        pages: pages.length,
+        updated_total: '12012012000000',
+        updated_min: '20260201000000',
+        updated_max: '20260201000000',
+        title_chars: 24,
+        path_chars: 36,
+        tag_entries: 6,
+        asset_entries: 0,
+        ids,
+      },
+    ];
+  }
+  if (stmt.includes('pairs.source_box')) return regionReferences;
+  if (stmt.includes('SELECT id,box,content AS title')) {
+    const cursor = /AND id>'([^']+)'/.exec(stmt)?.[1];
+    return pages
+      .filter((page) => !cursor || page.id > cursor)
+      .map((page) => ({
+        id: page.id,
+        box: page.box,
+        title: page.title,
+        hpath: page.path,
+        storage_path: '/' + page.id + '.sy',
+        created: '20260101000000',
+        updated: page.updated,
+      }));
+  }
+  if (stmt.includes('SUM(chars)')) return sizes;
+  if (stmt.includes('json_group_array(content) AS tags')) return tags;
+  if (stmt.includes('json_group_array(json_object')) return assets;
+  if (stmt.includes('SELECT t.root_id AS id,COUNT(*) AS total')) return incoming;
+  if (stmt.includes('SELECT r.root_id AS source,t.root_id AS target')) return links;
+  throw new Error('Unhandled fake SQL: ' + stmt);
+};
+
+const browser = await chromium.launch({
+  channel: process.env.GAMIFY_BROWSER_CHANNEL || 'chrome',
+  headless: true,
+});
+try {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 1000 },
+    deviceScaleFactor: 1,
+  });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.isNavigationRequest()) {
+      return route.fulfill({
+        body: '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><body></body></html>',
+        contentType: 'text/html; charset=utf-8',
+      });
+    }
+    if (url.pathname === '/api/notebook/lsNotebooks') {
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          data: {
+            notebooks: notebooks.map((notebook, index) => ({
+              id: notebook,
+              name: 'Book ' + (index + 1),
+              closed: false,
+            })),
+          },
+        }),
+      });
+    }
+    if (url.pathname === '/api/query/sql') {
+      const body = request.postDataJSON() as { stmt: string };
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 0, data: sql(body.stmt) }),
+      });
+    }
+    if (url.pathname === '/api/file/getFile') {
+      return route.fulfill({ status: 202, body: '' });
+    }
+    if (url.pathname === '/api/file/putFile') {
+      return route.fulfill({ contentType: 'application/json', body: '{"code":0}' });
+    }
+    return route.abort();
+  });
+  await page.addInitScript('globalThis.__name = value => value;');
+  await page.goto('http://localhost:9876/');
+  await page.evaluate(
+    ({ code }) => {
+      const lib = new Function('require', 'module', code + ';return GamifyPreview;')(
+        () => ({ Plugin: class {} }),
+        { exports: {} },
+      ) as typeof import('../tests/fixtures/plugin-simulation/preview.js');
+      let seed: number | null = null;
+      let layout: unknown = null;
+      let cached: unknown = null;
+      const writes = { seed: 0, layout: 0, cache: 0 };
+      const view = new lib.GamifyView({
+        css: lib.PLUGIN_CSS,
+        coinSkinPreferences: new lib.CoinSkinPreferences('gamify-for-siyuan', 'verify-map'),
+        onConnect: async () => {},
+        onSound: () => {},
+        onAdventureLoad: async () => {},
+        onAdventureAction: async () => undefined,
+        worldSeed: {
+          read: async () => seed,
+          write: async (value: number) => {
+            seed = value;
+            writes.seed++;
+          },
+        },
+        worldLayout: {
+          read: async () => layout as never,
+          write: async (value: unknown) => {
+            layout = value;
+            writes.layout++;
+          },
+        },
+        mapCache: {
+          read: async () => cached,
+          write: async (value: unknown) => {
+            cached = value;
+            writes.cache++;
+          },
+        },
+      });
+      view.update({ state: lib.newProgress() });
+      view.open();
+      (
+        window as unknown as {
+          __mapView: {
+            mapPanel: { open(): Promise<void> };
+            mapPanelState: {
+              mode(): string;
+            };
+          };
+          __mapWrites: typeof writes;
+          __mapLayout: () => unknown;
+        }
+      ).__mapView = view as never;
+      (
+        window as unknown as { __mapWrites: typeof writes; __mapLayout: () => unknown }
+      ).__mapWrites = writes;
+      (
+        window as unknown as { __mapWrites: typeof writes; __mapLayout: () => unknown }
+      ).__mapLayout = () => layout;
+    },
+    { code },
+  );
+  await page.evaluate(async () => {
+    const view = (
+      window as unknown as {
+        __mapView: { mapPanel: { open(): Promise<void> } };
+      }
+    ).__mapView;
+    await view.mapPanel.open();
+  });
+  const result = await page.evaluate(() => {
+    const root = document.querySelector('#gamify-for-siyuan-view')?.shadowRoot;
+    const layout = (window as unknown as { __mapLayout: () => unknown }).__mapLayout() as {
+      regions?: unknown[];
+    } | null;
+    const writes = (window as unknown as { __mapWrites: Record<string, number> }).__mapWrites;
+    const mode = (
+      window as unknown as { __gamifyMapDev: { mapMode(): string } }
+    ).__gamifyMapDev.mapMode();
+    return {
+      hasSvg: Boolean(root?.querySelector('.map-canvas svg')),
+      status: root?.querySelector<HTMLElement>('.map-status')?.textContent ?? '',
+      layoutRegions: layout?.regions?.length ?? 0,
+      writes,
+      mode,
+    };
+  });
+  assert.equal(result.hasSvg, true);
+  assert.match(result.status, /已生成/);
+  assert.ok(result.layoutRegions > 0);
+  assert.ok(result.writes.seed >= 1);
+  assert.ok(result.writes.layout >= 1);
+  assert.ok(result.writes.cache >= 1);
+  assert.equal(result.mode, 'semantic');
+  assert.deepEqual(errors, []);
+  const screenshot = path.join(root, 'dist/dev/formal-map.png');
+  await page.screenshot({ path: screenshot, fullPage: true });
+  const switchedMode = await page.evaluate(() => {
+    (
+      window as unknown as { __gamifyMapDev: { setMapMode(mode: string): void } }
+    ).__gamifyMapDev.setMapMode('seed');
+    return (
+      window as unknown as { __gamifyMapDev: { mapMode(): string } }
+    ).__gamifyMapDev.mapMode();
+  });
+  assert.equal(switchedMode, 'seed');
+  console.log('Formal semantic map open passed');
+  console.log('PNG: ' + screenshot);
+  await context.close();
+} finally {
+  await browser.close();
+}

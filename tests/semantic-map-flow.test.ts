@@ -31,12 +31,14 @@ function atlas(): NoteAtlas {
 
 test('semantic map flow persists a layout and applies it to the command', async () => {
   let stored: SemanticLayout | undefined;
+  let writes = 0;
   const store: SemanticLayoutStore = {
     async read() {
       return stored;
     },
     async write(layout) {
       stored = layout;
+      writes++;
     },
   };
   const flow = new SemanticMapFlow(store);
@@ -57,6 +59,11 @@ test('semantic map flow persists a layout and applies it to the command', async 
   const command = flow.apply({ seed: 1, resolution: 0.3, width: 320, height: 200 }, preparation);
   assert.deepEqual(command.layout, stored);
   assert.equal(command.terrainConstraints?.settlements.length, stored.settlements.length);
+
+  const ephemeral = await flow.prepare(atlas(), { persist: false });
+  assert.ok(ephemeral);
+  assert.equal(ephemeral.signature, preparation.signature);
+  assert.equal(writes, 1);
 });
 
 test('semantic map flow can be switched back to Seed-first from the console', async () => {

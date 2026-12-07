@@ -45,6 +45,7 @@ import { AnnealingMapLabelPlacer } from './adapters/labels/AnnealingMapLabelPlac
 import { ApproxFontMetricsRepository } from './adapters/labels/ApproxFontMetricsRepository.js';
 import { DefaultMapDrawingProjector } from './adapters/rendering/MapDrawingProjector.js';
 import { SvgMapDrawingRenderer } from './adapters/rendering/SvgMapDrawingRenderer.js';
+import type { MapSymbolLibrary } from './adapters/rendering/MapSymbols.js';
 import { SystemClock } from './adapters/time/SystemClock.js';
 
 export interface GeneratedWorldMap extends GenerateWorldMapResult {
@@ -67,8 +68,10 @@ function abortError(): Error {
 }
 
 /** Browser composition root: no Node I/O, no native PNG, no bundled JSON data. */
-export function createWorldMapGenerator(): WorldMapGenerator {
-  const renderer = new SvgMapDrawingRenderer(PARCHMENT_INK);
+export function createWorldMapGenerator(
+  options: { symbols?: MapSymbolLibrary } = {},
+): WorldMapGenerator {
+  const renderer = new SvgMapDrawingRenderer(PARCHMENT_INK, options.symbols);
   const generate = new GenerateWorldMapUseCase({
     initializeMap: new InitializeWorldMapUseCase(new WorldGraphAdapter()),
     terrain: new GenerateElevationFieldUseCase(

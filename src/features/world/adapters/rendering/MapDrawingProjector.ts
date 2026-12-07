@@ -75,6 +75,20 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
             kind: item.kind,
             strength: item.strength,
           }));
+    const feature =
+      options.landforms === false
+        ? []
+        : map.landforms.map((landform) => ({
+            kind: landform.kind,
+            points: normalize(landform.points),
+            importance: landform.importance,
+            regionId: landform.regionId,
+            regionName: landform.regionName,
+            label:
+              [landform.anchorAName, landform.anchorBName].filter(Boolean).join(' — ') ||
+              landform.regionName,
+            dominantTag: landform.dominantTag,
+          }));
 
     const markerScale = Math.max(0.45, Math.min(1.5, map.imgWidth / 1920));
     const city =
@@ -147,6 +161,7 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
       territory,
       site,
       texture,
+      feature,
       label: labels,
     };
   }

@@ -7,9 +7,10 @@ Gamify for SiYuan 是一个思源笔记插件：把 Habitica 角色、奖励、�
 1. `docs/architecture.md`：全局分层和依赖规则。
 2. `docs/development.md`：构建、部署、验证和调试方式。
 3. `docs/world/README.md`：世界地图的数据流和边界。
-4. `docs/features/`：角色、进度和连接的功能边界。
-5. `docs/glossary.md`：领域术语。
-6. 本文件：入口、常用命令和修改落点。
+4. `docs/world/semantic-first.md`：语义优先的设计理念、大陆/区域模型和稳定性约束。改地图语义、布局或地形前先读第 0 节。
+5. `docs/features/`：角色、进度和连接的功能边界。
+6. `docs/glossary.md`：领域术语。
+7. 本文件：入口、常用命令和修改落点。
 
 ## 常用命令
 
@@ -20,6 +21,9 @@ npm run build:test   # 生成测试包
 npm run verify:adventure
 npm run verify:activity
 npm run verify:chronicle
+npm run verify:semantic
+npm run verify:map
+npm run preview:semantic
 npm run benchmark:world -- --assert
 npm run chronicle:editor   # 本地编辑世界志源码配置，自动写回 src
 ```

@@ -27,6 +27,7 @@ export interface GenerateWorldMapCommand {
   sites?: boolean;
   textures?: boolean;
   roads?: boolean;
+  landforms?: boolean;
   labels?: boolean;
   areaLabels?: boolean;
   /** Optional note-derived meaning attached to the generated world. */

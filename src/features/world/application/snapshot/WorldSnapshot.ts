@@ -1,4 +1,6 @@
 import type { GenerateWorldMapCommand } from '../generation/ChartSpec.js';
+import { parseSemanticLayout } from '../semantics/layout/SemanticLayout.js';
+import { parseSemanticTerrainConstraints } from '../terrain/SemanticTerrainConstraints.js';
 
 export interface WorldSnapshot {
   version: 1;
@@ -37,6 +39,13 @@ export function parseWorldSnapshot(value: unknown): WorldSnapshot | null {
   if (
     command.semantics !== undefined &&
     (!record(command.semantics) || command.semantics.version !== 1)
+  ) {
+    return null;
+  }
+  if (command.layout !== undefined && !parseSemanticLayout(command.layout)) return null;
+  if (
+    command.terrainConstraints !== undefined &&
+    !parseSemanticTerrainConstraints(command.terrainConstraints)
   ) {
     return null;
   }

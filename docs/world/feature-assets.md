@@ -1,0 +1,138 @@
+# 山川与河流的素材层
+
+## 1. 当前表达
+
+地图仍然是羊皮纸 + 墨水单色，但山川和河流已经不再只是单条折线：
+
+- 河流使用“软底纹 + 双岸线 + 主河道 + 水纹符号”，全部由程序生成；
+- 山地使用山脊基线、排线阴影，以及沿山脊重复排布的山峰符号；
+- 森林纹理使用松树符号，替代原来的三角形纹理；
+- 山峰和松树来自 Kenney Cartography Pack（CC0），以路径数据内联在代码中，
+  不依赖网络，也不增加安装包外的文件。
+
+核心入口：
+
+- `src/features/world/adapters/rendering/MapSymbols.ts`
+- `src/features/world/adapters/rendering/MapFeatureRenderer.ts`
+- `src/features/world/adapters/rendering/SvgMapDrawingRenderer.ts`
+
+## 2. 数据边界
+
+```text
+Landform / River geometry
+  → MapDrawing.feature / MapDrawing.texture
+  → MapFeatureRenderer
+  → MapSymbolLibrary
+  → SVG
+```
+
+- `MapDrawing.feature` 是抽象绘制契约：山脊/河流、路径、重要度、区域和标签。
+- `MapDrawing.texture` 是地貌纹理点：山地、森林、水域、农田。
+- `MapFeatureRenderer` 只负责排布，不知道思源或笔记正文。
+- `MapSymbolLibrary` 只负责图形素材，不参与地形和语义判断。
+- 渲染器只消费 `MapDrawing`，不读取 `NoteAtlas`。
+
+## 3. 素材格式
+
+一个符号包是 `MapSymbolAsset[]`：
+
+```ts
+interface MapSymbolAsset {
+  id: string;
+  viewBox: string;
+  /** 内联 SVG 内容；不要写死颜色，继承 <use> 外层的 stroke/fill。 */
+  body: string;
+}
+```
+
+内置符号：
+
+- `peak`：Kenney 山峦矢量路径（viewBox `66 202 60 48`）；
+- `tree`：Kenney 松树矢量路径（viewBox `662 142 25 48`）；
+- `ripple`：程序化水纹，保持轻量并贴合河道方向。
+
+Kenney 原始素材是一张 832×448 的矢量雪碧图。我们按图标所在的 64×64 网格
+提取路径，并把 `viewBox` 收紧到图标实际边界；原始网格的留白很大，直接使用
+会让符号在画布上显得过小。路径不写 `stroke`，因此会继承外层的主题墨水色；
+`stroke-width` 使用 viewBox 单位，随 `<use>` 的宽高一起缩放。
+
+`parseMapSymbolPack()` 会校验：
+
+- ID 唯一且只含小写字母、数字和 `-`；
+- `viewBox` 格式正确；
+- 不包含 `<script>`、`<foreignObject>`、事件属性或 `javascript:`；
+- 不引用外部 `href`；
+- `<image>` 只允许自包含的 PNG data URI，且必须带 `width` 和 `height`。
+  `http(s)`、`file:`、SVG data URI 等一律拒绝。
+
+`<image>` 支持是为后续自定义素材包准备的能力，内置符号包只使用矢量路径。
+
+## 4. 替换为自定义素材
+
+当前版本通过代码注入符号包，不读取工作空间文件：
+
+```ts
+const symbols = new MapSymbolLibrary([
+  {
+    id: 'peak',
+    viewBox: '0 0 32 18',
+    body: '<path d="M1 17L8 7L13 12L18 2L31 17Z"/>',
+  },
+  {
+    id: 'ripple',
+    viewBox: '0 0 20 8',
+    body: '<path d="M1 5Q4 2 7 5T13 5T19 5"/>',
+  },
+]);
+
+const renderer = new SvgMapDrawingRenderer(PARCHMENT_INK, symbols);
+```
+
+需要内嵌位图时，只能使用 PNG data URI：
+
+```ts
+{
+  id: 'tree',
+  viewBox: '0 0 128 128',
+  body: '<image href="data:image/png;base64,..." width="128" height="128"/>',
+}
+```
+
+也可以在浏览器装配根传入：
+
+```ts
+createWorldMapGenerator({ symbols });
+```
+
+未来若要读取素材清单，可把工作空间 JSON 通过 `parseMapSymbolPack()` 校验后
+构造成 `MapSymbolLibrary`。当前没有面向普通用户的素材上传 UI，也没有从
+工作空间自动加载素材。
+
+## 5. 制作素材的建议
+
+- 优先使用矢量路径；位图只在无法矢量化时使用，并内嵌为 data URI；
+- 图形内部不要写死颜色，让 `<use>` 继承主题的 ink；
+- 保持透明背景，并把 `viewBox` 收紧到实际内容；
+- 山峰符号底部对齐山脊点，水纹围绕中心旋转；
+- 单色线稿应留白，不要用大面积黑色填充；
+- 素材必须自有或授权明确，并更新 `THIRD-PARTY-NOTICES.md`。
+
+Kenney Cartography Pack 的授权是 CC0，允许修改和商用；本项目只提取了山峰和
+松树两个图标，并调整了 viewBox，未改变图形本身。来源：
+https://kenney.nl/assets/cartography-pack
+
+## 6. 缓存与版本
+
+素材或排布规则改变会改变 SVG 输出，因此必须让旧缓存失效：
+
+- 当前地图缓存 key 版本为 `map-v13`；
+- 后续添加素材包时，应把 `symbolPackId` 一并写入缓存 key；
+- 不要只依赖缓存 TTL。
+
+## 7. 验证
+
+- `tests/world-visual.test.ts` 检查符号定义、山脊、水纹、森林纹理、符号包
+  安全策略和确定性；
+- `npm run verify:semantic` 生成语义优先预览截图；
+- `npm run verify:map` 验证正式面板路径；
+- 视觉基准哈希在 `tests/world-visual.test.ts`，素材变化后需要同步更新。

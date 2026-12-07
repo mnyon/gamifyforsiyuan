@@ -67,7 +67,7 @@ src/features/world/
     features/              海岸线 / 河流 / 坡面提取
     landforms/             高程高地与主要河流 → 地貌实体
     labels/                退火标签布局 + 近似字体度量
-    rendering/             绘制投影 + SVG 渲染
+    rendering/             绘制投影、山川/河流特征层、符号素材库与 SVG 渲染
     time/                  SystemClock
   worker/                  Blob Worker 入口与消息客户端
   createWorldMapGenerator.ts  浏览器装配根
@@ -104,7 +104,7 @@ src/features/world/
 ## 4. 关键 Entity
 
 - `WorldMap`：各阶段结果以显式可空字段承载，强制阶段顺序；`requireGraph()`、`requireHeight()`、`requireHydrology()` 等在顺序错误时给出明确失败。
-- `MapDrawing`：展示契约，包含线、点、文本与标签框；由 `DefaultMapDrawingProjector` 从 `WorldMap` 投影得到。
+- `MapDrawing`：展示契约，包含线、点、文本、标签框与 `feature` 山脊/河流特征；由 `DefaultMapDrawingProjector` 从 `WorldMap` 投影得到。
 - `GenerateWorldMapUseCase`：只掌握流水线顺序与策略默认值，每个阶段通过 `GenerateWorldMapDependencies` 注入。
 - `NoteAtlas`：上游采集结果，只含笔记本、页面元数据与引用；不含笔记正文。
 - `NoteAtlasMapper`：把 `NoteAtlas` 收敛为最小生成命令，详见 [note-atlas.md](note-atlas.md)。

@@ -21,7 +21,7 @@
 | M3 | 已完成 | 视觉语言与地貌 |
 | M4 | 已完成 | 交互与产品化 |
 | M5 | 已完成 | 平台化（可选完整 golden image） |
-| M6 | 进行中 | 语义优先布局（Semantics-first, Seed-assisted） |
+| M6 | 功能完成 | 语义优先布局（Semantics-first, Seed-assisted）；待真实工作空间验收 |
 
 ## 2. M0 · 基础与护栏（已完成）
 
@@ -169,7 +169,7 @@ M6 的目标是把宏观地理从 Seed 交给笔记结构：笔记本形成区�
 
 语义优先正式路径已接入：`SemanticWorldGraph`、自动/人工大陆分组、`SemanticLayout`、
 `world-layout.json` / `world-topology.json`、区域地形偏置和聚落锚点吸附均由 MapPanel 使用。
-Seed-first 只保留为开发者控制台回退，下一步继续做视觉调优和缓存/性能收口。
+Seed-first 只保留为开发者控制台回退；`verify:map` 覆盖模拟思源正式路径，发布前再做真实工作空间验收。
 
 判断标准：
 

@@ -8,6 +8,8 @@ import type { SvgMapRenderer } from '../../application/rendering/MapDrawingRepos
 import { PARCHMENT_INK, type MapTheme } from '../../application/rendering/MapTheme.js';
 import type { SiteKind } from '../../application/sites/MapSite.js';
 import type { TerrainTextureKind } from '../../application/texture/TerrainTexture.js';
+import { MapSymbolLibrary } from './MapSymbols.js';
+import { renderRangeLayer, renderRiverLayer } from './MapFeatureRenderer.js';
 
 function escapeXml(text: string): string {
   return text
@@ -86,8 +88,10 @@ function chromeScale(width: number): number {
   return Math.max(0.72, Math.min(2.5, width / 640));
 }
 
-function paperDefs(theme: MapTheme): string {
+function paperDefs(theme: MapTheme, symbols: MapSymbolLibrary): string {
   const defs: string[] = [];
+  const symbolDefs = symbols.defs();
+  if (symbolDefs) defs.push(symbolDefs);
   if (theme.paperTexture) {
     defs.push(`<filter id="paper-grain" x="0" y="0" width="100%" height="100%">
     <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="${theme.grainSeed}" stitchTiles="stitch"/>
@@ -233,7 +237,11 @@ function legendLayer(data: MapDrawing, theme: MapTheme): string {
  * Monochrome parchment-and-ink SVG: flat ink line work, light slope shading,
  * and a compact legend/compass/scale chrome.
  */
-export function renderMapSvg(data: MapDrawing, theme: MapTheme = PARCHMENT_INK): string {
+export function renderMapSvg(
+  data: MapDrawing,
+  theme: MapTheme = PARCHMENT_INK,
+  symbols: MapSymbolLibrary = new MapSymbolLibrary(),
+): string {
   const { width, height } = data;
   const scale = data.drawScale;
   const PARCHMENT = theme.background;
@@ -244,7 +252,7 @@ export function renderMapSvg(data: MapDrawing, theme: MapTheme = PARCHMENT_INK):
   out.push(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" shape-rendering="geometricPrecision">`,
   );
-  out.push(paperDefs(theme));
+  out.push(paperDefs(theme, symbols));
   out.push(`<rect width="${width}" height="${height}" fill="${PARCHMENT}"/>`);
   if (theme.paperTexture) {
     out.push(
@@ -265,13 +273,30 @@ export function renderMapSvg(data: MapDrawing, theme: MapTheme = PARCHMENT_INK):
     out.push('</g>');
   }
 
-  if (data.texture.length > 0) {
+  const hasTreeSymbol = symbols.has('tree');
+  const forestMarks = hasTreeSymbol ? data.texture.filter((mark) => mark.kind === 'forest') : [];
+  const textureMarks = hasTreeSymbol
+    ? data.texture.filter((mark) => mark.kind !== 'forest')
+    : data.texture;
+
+  if (textureMarks.length > 0) {
     out.push(
       `<g fill="none" stroke="${INK}" stroke-width="${(0.55 * scale).toFixed(2)}" opacity="0.24">`,
     );
-    for (const mark of data.texture) {
+    for (const mark of textureMarks) {
       const size = 2.2 * scale * (0.75 + 0.35 * Math.max(0, Math.min(1, mark.strength)));
       out.push(textureShape(mark.kind, mark.x * width, mark.y * height, size));
+    }
+    out.push('</g>');
+  }
+
+  if (forestMarks.length > 0) {
+    out.push(`<g class="map-forest-texture" fill="none" stroke="${INK}" opacity="0.5">`);
+    for (const mark of forestMarks) {
+      const size = 2.2 * scale * (0.75 + 0.35 * Math.max(0, Math.min(1, mark.strength)));
+      out.push(
+        symbols.use('tree', mark.x * width, mark.y * height, size * 1.64, size * 3, 0, 0.5, 1),
+      );
     }
     out.push('</g>');
   }
@@ -284,12 +309,19 @@ export function renderMapSvg(data: MapDrawing, theme: MapTheme = PARCHMENT_INK):
     out.push('</g>');
   }
 
-  if (data.river.length > 0) {
-    out.push(`<g fill="none" stroke="${INK}" stroke-width="${(2 * scale).toFixed(2)}">`);
-    for (const line of data.river) {
-      out.push(`<path d="${path(line, width, height)}"/>`);
-    }
-    out.push('</g>');
+  const featureScale = chromeScale(width);
+  const rangeLayer = renderRangeLayer(data, symbols, featureScale);
+  if (rangeLayer) {
+    out.push(
+      `<g fill="none" stroke="${INK}" stroke-linecap="round" stroke-linejoin="round">${rangeLayer}</g>`,
+    );
+  }
+
+  const riverLayer = renderRiverLayer(data, symbols, featureScale);
+  if (riverLayer) {
+    out.push(
+      `<g fill="none" stroke="${INK}" stroke-linecap="round" stroke-linejoin="round">${riverLayer}</g>`,
+    );
   }
 
   if (data.road.length > 0) {
@@ -402,9 +434,12 @@ export function renderMapSvg(data: MapDrawing, theme: MapTheme = PARCHMENT_INK):
 }
 
 export class SvgMapDrawingRenderer implements SvgMapRenderer {
-  constructor(private readonly theme: MapTheme = PARCHMENT_INK) {}
+  constructor(
+    private readonly theme: MapTheme = PARCHMENT_INK,
+    private readonly symbols: MapSymbolLibrary = new MapSymbolLibrary(),
+  ) {}
 
   render(data: MapDrawing): string {
-    return renderMapSvg(data, this.theme);
+    return renderMapSvg(data, this.theme, this.symbols);
   }
 }

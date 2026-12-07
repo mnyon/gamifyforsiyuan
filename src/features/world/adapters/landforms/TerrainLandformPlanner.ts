@@ -116,6 +116,31 @@ function componentLine(
   return { a, b, length: distance(a, b), spread };
 }
 
+/** Collapse a highland component into an ordered ridge centreline. */
+function ridgeLine(points: readonly WorldPoint[]): WorldPoint[] {
+  const line = componentLine(points);
+  if (!line) return [];
+  const dx = line.b.x - line.a.x;
+  const dy = line.b.y - line.a.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-6) return [];
+  const ux = dx / length;
+  const uy = dy / length;
+  const bins = Math.max(4, Math.min(24, Math.round(Math.sqrt(points.length))));
+  const buckets = Array.from({ length: bins }, () => ({ x: 0, y: 0, count: 0 }));
+  for (const point of points) {
+    const along = (point.x - line.a.x) * ux + (point.y - line.a.y) * uy;
+    const index = Math.max(0, Math.min(bins - 1, Math.floor((along / length) * bins)));
+    const bucket = buckets[index];
+    bucket.x += point.x;
+    bucket.y += point.y;
+    bucket.count++;
+  }
+  return buckets
+    .filter((bucket) => bucket.count > 0)
+    .map((bucket) => ({ x: bucket.x / bucket.count, y: bucket.y / bucket.count }));
+}
+
 function ranges(input: LandformInput, mapWidth: number, mapHeight: number): Landform[] {
   const heights = input.graph.faces
     .filter((face) => input.land[face.id])
@@ -153,6 +178,8 @@ function ranges(input: LandformInput, mapWidth: number, mapHeight: number): Land
     const points = component.map((id) => input.graph.faces[id].centroid);
     const line = componentLine(points);
     if (!line || line.length < minLength || line.length < line.spread * 3) continue;
+    const ridge = ridgeLine(points);
+    if (ridge.length < 2) continue;
     const anchorA = nearest(line.a, anchorsList);
     const anchorB = nearest(line.b, anchorsList, anchorA);
     const regionId = regionForFace(input, component[Math.floor(component.length / 2)]);
@@ -160,7 +187,7 @@ function ranges(input: LandformInput, mapWidth: number, mapHeight: number): Land
     result.push({
       id: result.length,
       kind: 'range',
-      points,
+      points: ridge,
       regionId,
       regionName: region,
       anchorPageIdA: anchorA?.pageId,

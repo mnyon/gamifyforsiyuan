@@ -17,6 +17,7 @@ import { filterAtlas } from '../MapFilter.js';
 import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
 import { renderMapChronicle } from './chronicle.js';
 import type { MapSnapshot } from './types.js';
+import type { SemanticMapPreparation } from './SemanticMapFlow.js';
 
 export interface MapFilterRunnerOptions {
   cache: MapCache;
@@ -25,6 +26,7 @@ export interface MapFilterRunnerOptions {
   isDestroyed(): boolean;
   getAtlas(): NoteAtlas | undefined;
   getSeed(): number | undefined;
+  prepareSemantic(atlas: NoteAtlas): Promise<SemanticMapPreparation | undefined>;
   getFilters(): { notebooks: ReadonlySet<string>; tags: ReadonlySet<string> };
   setCommand(value: GenerateWorldMapCommand): void;
   setSnapshot(value: MapSnapshot): void;
@@ -121,12 +123,24 @@ export class MapFilterRunner {
         references,
         referenceCount: references.length,
       };
-      const command = toWorldMapCommand(filteredAtlas, { width: 640, height: 400, seed });
+      const semantic = await options.prepareSemantic(filteredAtlas);
+      if (!active()) return;
+      const command = {
+        ...toWorldMapCommand(filteredAtlas, { width: 640, height: 400, seed }),
+        ...(semantic
+          ? {
+              layout: semantic.layout,
+              terrainConstraints: semantic.constraints,
+            }
+          : {}),
+      };
       options.setCommand(command);
       const cacheKey = mapCacheKey(filteredAtlas, {
         width: 640,
         height: 400,
         seed: command.seed,
+        mode: semantic ? 'semantic' : 'seed',
+        layoutDigest: semantic?.cacheSignature,
       });
       const cached = await options.cache.load(cacheKey);
       if (!active()) return;

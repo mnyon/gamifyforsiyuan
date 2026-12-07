@@ -139,6 +139,7 @@ export class GenerateWorldMapUseCase {
       sites: command.sites ?? true,
       textures: command.textures ?? true,
       roads: command.roads ?? true,
+      landforms: command.landforms ?? true,
       labels: command.labels ?? true,
       areaLabels: command.areaLabels ?? true,
     };

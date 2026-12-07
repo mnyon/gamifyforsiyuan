@@ -7,6 +7,9 @@ import {
 } from '../src/features/world/adapters/siyuan/NoteAtlasCollector.js';
 import { projectNoteAtlas } from '../src/features/world/application/semantics/ProjectNoteAtlas.js';
 import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.js';
+import { buildSemanticWorldGraph } from '../src/features/world/application/semantics/graph/BuildSemanticWorldGraph.js';
+import { DeterministicSemanticLayoutPlanner } from '../src/features/world/adapters/layout/DeterministicSemanticLayoutPlanner.js';
+import { buildSemanticTerrainConstraints } from '../src/features/world/application/terrain/BuildSemanticTerrainConstraints.js';
 import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.js';
 
 const pageArg = process.argv.find((arg) => arg.startsWith('--pages='))?.split('=')[1];
@@ -114,6 +117,18 @@ const [references, edgeMs] = await measure(() =>
 const command = toWorldMapCommand({ ...atlas, references }, { width: 640, height: 400 });
 const generator = createWorldMapGenerator();
 const [result, generateMs] = await measure(() => generator.generate(command));
+const [semanticGraph, graphMs] = await measure(() =>
+  buildSemanticWorldGraph({ ...atlas, references }),
+);
+const [layout, layoutMs] = await measure(() =>
+  new DeterministicSemanticLayoutPlanner().compute(semanticGraph),
+);
+const [terrainConstraints, constraintsMs] = await measure(() =>
+  buildSemanticTerrainConstraints(semanticGraph, layout),
+);
+const [semanticResult, semanticGenerateMs] = await measure(() =>
+  generator.generate({ ...command, layout, terrainConstraints }),
+);
 db.close();
 
 console.log(
@@ -133,6 +148,11 @@ console.log(
     `edges=${edgeMs.toFixed(0)}ms`,
     `generate=${generateMs.toFixed(0)}ms`,
     `svg=${Math.round(result.svg.length / 1024)}KB`,
+    `semanticGraph=${graphMs.toFixed(0)}ms`,
+    `semanticLayout=${layoutMs.toFixed(0)}ms`,
+    `semanticConstraints=${constraintsMs.toFixed(0)}ms`,
+    `semanticGenerate=${semanticGenerateMs.toFixed(0)}ms`,
+    `semanticSvg=${Math.round(semanticResult.svg.length / 1024)}KB`,
   ].join(' '),
 );
 console.log(
@@ -149,6 +169,13 @@ if (enforce) {
   assert.ok(collectMs < 10_000, `summary collection took ${collectMs.toFixed(0)}ms`);
   assert.ok(edgeMs < 2_000, `selected edge query took ${edgeMs.toFixed(0)}ms`);
   assert.ok(generateMs < 10_000, `generation took ${generateMs.toFixed(0)}ms`);
+  assert.ok(graphMs < 2_000, `semantic graph took ${graphMs.toFixed(0)}ms`);
+  assert.ok(layoutMs < 500, `semantic layout took ${layoutMs.toFixed(0)}ms`);
+  assert.ok(constraintsMs < 200, `terrain constraints took ${constraintsMs.toFixed(0)}ms`);
+  assert.ok(
+    semanticGenerateMs < 10_000,
+    `semantic generation took ${semanticGenerateMs.toFixed(0)}ms`,
+  );
   assert.equal(atlas.references.length, 0);
   assert.ok((atlas.referenceCount ?? 0) > 0);
   assert.ok(atlas.pages.every((page) => page.incomingReferences !== undefined));

@@ -9,6 +9,10 @@
 
 NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG 渲染和约 661 KB 的地名/字体数据也没有进入正式包。当前实现是「思源笔记驱动的真实地图生成」，不是静态示例图。
 
+修改语义、布局或地形前，先读 [semantic-first.md](semantic-first.md) 的
+「设计理念」一节。那里定义了比当前实现更重要的长期约束：笔记决定宏观结构，
+Seed 只负责细节，稳定性来自稳定 ID 和持久锚点。
+
 ## 当前状态
 
 | 环节 | 状态 | 入口 |
@@ -62,7 +66,8 @@ NoteWorld 原有的 Three.js 体素世界没有迁移；FancyWorld 的 CLI、PNG
 | [architecture.md](architecture.md) | Entity 分层、依赖规则、端口与替换点 |
 | [note-atlas.md](note-atlas.md) | NoteWorld 采集器与 `NoteAtlas` 数据模型 |
 | [generation.md](generation.md) | FancyWorld 生成管线、浏览器装配与当前参数 |
-| [semantic-first.md](semantic-first.md) | 语义优先的目标架构：大陆/区域布局、地形约束与 Seed 的新角色 |
+| [feature-assets.md](feature-assets.md) | 山川/河流符号、素材包格式、读取与缓存规则 |
+| [semantic-first.md](semantic-first.md) | 先读：语义设计理念、大陆/区域布局、地形约束与 Seed 的新角色 |
 | [chronicle.md](chronicle.md) | 世界志事实、配置、地貌命名与开发者编辑器 |
 | [ui-integration.md](ui-integration.md) | 主面板按钮、`MapPanel` 与样式 |
 | [boundary-probe.md](boundary-probe.md) | 上游参数边界实测结论（时效性说明） |

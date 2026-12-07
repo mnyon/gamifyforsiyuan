@@ -15,10 +15,17 @@ export function filterAtlas(
   const references = atlas.references.filter(
     (reference) => ids.has(reference.sourceId) && ids.has(reference.targetId),
   );
+  const pageNotebooks = new Set(pages.map((page) => page.notebookId));
   return {
     ...atlas,
+    notebooks: atlas.notebooks.filter((notebook) => pageNotebooks.has(notebook.id)),
     pages,
     references,
     referenceCount: references.length,
+    regionReferences: (atlas.regionReferences ?? []).filter(
+      (reference) =>
+        pageNotebooks.has(reference.sourceNotebookId) &&
+        pageNotebooks.has(reference.targetNotebookId),
+    ),
   };
 }

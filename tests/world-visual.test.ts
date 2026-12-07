@@ -4,6 +4,10 @@ import { createHash } from 'node:crypto';
 import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.js';
 import { PARCHMENT_INK } from '../src/features/world/application/rendering/MapTheme.js';
 import { renderMapSvg } from '../src/features/world/adapters/rendering/SvgMapDrawingRenderer.js';
+import {
+  MapSymbolLibrary,
+  parseMapSymbolPack,
+} from '../src/features/world/adapters/rendering/MapSymbols.js';
 import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.js';
 import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.js';
 
@@ -78,6 +82,9 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.match(first.svg, /#port/);
   assert.match(first.svg, /fill="transparent" stroke="none" pointer-events="all"/);
   assert.match(first.svg, /<title>Harbor<\/title>/);
+  assert.match(first.svg, /id="map-symbol-peak"/);
+  assert.match(first.svg, /id="map-symbol-ripple"/);
+  assert.match(first.svg, /id="map-symbol-tree"/);
   assert.doesNotMatch(first.svg, /<script|javascript:/i);
 
   const colors = new Set(
@@ -86,8 +93,87 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.deepEqual([...colors].sort(), ['#2b241c', '#f4ecd8']);
   assert.equal(
     createHash('sha256').update(first.svg).digest('hex'),
-    '94e2eb981c76ed42b6ea50a7d4f1fee74c71d55c154e296a5c1e741184d23bda',
+    'c00ae2295d0d8d3e3c17ae67805f22231653970bca1ca06e2d9ea89576fadcc8',
   );
+
+  const featured = renderMapSvg({
+    ...first.draw,
+    feature: [
+      {
+        kind: 'range',
+        points: [
+          { x: 0.2, y: 0.4 },
+          { x: 0.5, y: 0.3 },
+          { x: 0.8, y: 0.5 },
+        ],
+        importance: 0.8,
+        label: 'Ridge',
+      },
+    ],
+    river: [
+      [
+        { x: 0.2, y: 0.8 },
+        { x: 0.4, y: 0.6 },
+        { x: 0.6, y: 0.7 },
+        { x: 0.8, y: 0.5 },
+      ],
+    ],
+  });
+  assert.match(featured, /class="map-ridge"/);
+  assert.match(featured, /class="map-peaks"/);
+  assert.match(featured, /<use href="#map-symbol-peak"/);
+  assert.match(featured, /class="map-river-bank"/);
+  assert.match(featured, /class="map-river-ripples"/);
+  assert.doesNotMatch(featured, /<script|javascript:/i);
+
+  const forested = renderMapSvg({
+    ...first.draw,
+    texture: [
+      { x: 0.2, y: 0.3, kind: 'forest', strength: 0.8 },
+      { x: 0.26, y: 0.34, kind: 'forest', strength: 0.5 },
+    ],
+  });
+  assert.match(forested, /class="map-forest-texture"/);
+  assert.match(forested, /<use href="#map-symbol-tree"/);
+
+  assert.ok(parseMapSymbolPack([{ id: 'safe', viewBox: '0 0 8 8', body: '<path d="M0 0L8 8"/>' }]));
+  assert.equal(
+    parseMapSymbolPack([{ id: 'unsafe', viewBox: '0 0 8 8', body: '<script/>' }]),
+    undefined,
+  );
+  assert.ok(
+    parseMapSymbolPack([
+      {
+        id: 'embedded',
+        viewBox: '0 0 8 8',
+        body: '<image href="data:image/png;base64,iVBORw0KGgo=" width="8" height="8"/>',
+      },
+    ]),
+  );
+  assert.equal(
+    parseMapSymbolPack([
+      {
+        id: 'remote',
+        viewBox: '0 0 8 8',
+        body: '<image href="https://example.com/a.png" width="8" height="8"/>',
+      },
+    ]),
+    undefined,
+  );
+  assert.equal(
+    parseMapSymbolPack([
+      {
+        id: 'vector-image',
+        viewBox: '0 0 8 8',
+        body: '<image href="data:image/svg+xml;base64,PHN2Zz4=" width="8" height="8"/>',
+      },
+    ]),
+    undefined,
+  );
+  const customSymbols = new MapSymbolLibrary([
+    { id: 'peak', viewBox: '0 0 8 8', body: '<path d="M0 8L4 0L8 8Z"/>' },
+  ]);
+  assert.match(customSymbols.defs(), /id="map-symbol-peak"/);
 
   const themed = renderMapSvg(first.draw, {
     ...PARCHMENT_INK,

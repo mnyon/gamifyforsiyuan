@@ -30,7 +30,7 @@ npm run build:test
 
 正式安装包为 `dist/package.zip`，测试包为 `dist/package-test.zip`。构建会先清理对应生成目录，避免旧文件混入。
 
-安装 Chrome 后可执行 `npm run verify:adventure`、`npm run verify:activity`、`npm run verify:chronicle` 和 `npm run verify:semantic`。这些检查使用虚构数据；`verify:semantic` 还会生成语义布局预览 HTML 和截图。
+安装 Chrome 后可执行 `npm run verify:adventure`、`npm run verify:activity`、`npm run verify:chronicle`、`npm run verify:semantic` 和 `npm run verify:map`。这些检查使用虚构数据；`verify:semantic` 生成布局预览，`verify:map` 通过模拟思源 SQL 打开正式语义优先地图并验证布局/缓存写入。
 
 语义优先布局的开发预览：
 

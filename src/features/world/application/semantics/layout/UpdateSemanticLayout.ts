@@ -10,6 +10,11 @@ export interface SemanticWorldLayoutUpdate {
   persisted: boolean;
 }
 
+export interface UpdateSemanticLayoutOptions {
+  /** Filters can compute an ephemeral layout without replacing the workspace one. */
+  persist?: boolean;
+}
+
 /**
  * Loads the previous workspace anchors, computes a locally stable layout and
  * writes the result back. A layout write failure never prevents generation.
@@ -20,11 +25,14 @@ export class UpdateSemanticLayoutUseCase {
     private readonly store?: SemanticLayoutStore,
   ) {}
 
-  async execute(graph: SemanticWorldGraph): Promise<SemanticWorldLayoutUpdate> {
+  async execute(
+    graph: SemanticWorldGraph,
+    options: UpdateSemanticLayoutOptions = {},
+  ): Promise<SemanticWorldLayoutUpdate> {
     const previous = await this.store?.read().catch(() => undefined);
     const layout = this.planner.compute(graph, previous);
     let persisted = false;
-    if (this.store) {
+    if (this.store && options.persist !== false) {
       if (previous?.graphDigest === layout.graphDigest) {
         persisted = true;
       } else {

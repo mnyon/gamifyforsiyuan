@@ -98,6 +98,7 @@ export class MapPanel {
       isDestroyed: () => this.view.destroyed,
       getAtlas: () => this.currentAtlas,
       getSeed: () => this.worldSeed.seed,
+      prepareSemantic: (atlas) => this.semanticMap.prepare(atlas, { persist: false }),
       getFilters: () => ({
         notebooks: this.filterControls.notebooks,
         tags: this.filterControls.tags,

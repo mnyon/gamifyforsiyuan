@@ -17,8 +17,21 @@ export interface MapDrawingOptions {
   sites?: boolean;
   textures?: boolean;
   roads?: boolean;
+  landforms?: boolean;
   labels?: boolean;
   areaLabels?: boolean;
+}
+
+export type MapFeatureKind = 'range' | 'river';
+
+export interface MapFeature {
+  kind: MapFeatureKind;
+  points: WorldPoint[];
+  importance: number;
+  regionId?: string;
+  regionName?: string;
+  label?: string;
+  dominantTag?: string;
 }
 
 export interface MapDrawing {
@@ -50,6 +63,7 @@ export interface MapDrawing {
   territory: WorldPoint[][];
   site: { x: number; y: number; kind: SiteKind; tag: string; pageId?: string }[];
   texture: { x: number; y: number; kind: TerrainTextureKind; strength: number }[];
+  feature: MapFeature[];
   label: MapLabel[];
 }
 

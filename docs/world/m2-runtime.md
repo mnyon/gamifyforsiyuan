@@ -166,8 +166,10 @@ npm run benchmark:world -- --assert
 | 指纹查询 | 0.5 s |
 | summary 采集 | 1.2 s |
 | 语义投影 | 26 ms |
+| 语义图 + 布局 + 约束 | 约 15 ms |
 | 30 个聚落边查询 | 5 ms |
 | 地图生成 | 1.4 s |
+| 语义约束地图生成 | 约 0.7 s |
 
 `--assert` 会在采集、边查询或生成明显退化时失败。GitHub Actions 的 `check.yml` 已执行同一命令。
 

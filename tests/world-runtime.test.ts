@@ -264,6 +264,7 @@ test('filters atlas pages, tags and references without re-collecting', () => {
       { sourceId: id(12), targetId: id(11), count: 1 },
     ],
     referenceCount: 3,
+    regionReferences: [{ sourceNotebookId: id(1), targetNotebookId: id(2), count: 1 }],
   };
 
   const alpha = filterAtlas(base, new Set([id(1)]), new Set());
@@ -273,6 +274,11 @@ test('filters atlas pages, tags and references without re-collecting', () => {
   );
   assert.deepEqual(alpha.references, [{ sourceId: id(10), targetId: id(11), count: 2 }]);
   assert.equal(alpha.referenceCount, 1);
+  assert.deepEqual(
+    alpha.notebooks.map((notebook) => notebook.id),
+    [id(1)],
+  );
+  assert.deepEqual(alpha.regionReferences, []);
 
   const tagged = filterAtlas(base, new Set([id(1), id(2)]), new Set(['x']));
   assert.deepEqual(
@@ -281,6 +287,9 @@ test('filters atlas pages, tags and references without re-collecting', () => {
   );
   assert.deepEqual(tagged.references, [{ sourceId: id(10), targetId: id(12), count: 1 }]);
   assert.equal(tagged.referenceCount, 1);
+  assert.deepEqual(tagged.regionReferences, [
+    { sourceNotebookId: id(1), targetNotebookId: id(2), count: 1 },
+  ]);
 
   const empty = filterAtlas(base, new Set(), new Set());
   assert.equal(empty.pages.length, 0);
@@ -293,6 +302,43 @@ test('world snapshot keeps seed, semantics and options and rejects invalid versi
   assert.equal(snapshot.version, 1);
   assert.equal(snapshot.savedAt, '2026-12-05T00:00:00.000Z');
   assert.deepEqual(parseWorldSnapshot(snapshot)?.command, command);
+
+  const layout = {
+    version: 1 as const,
+    graphDigest: 'abc12345',
+    continents: [],
+    regions: [],
+    settlements: [],
+  };
+  const terrainConstraints = { version: 1 as const, regions: [], settlements: [] };
+  assert.deepEqual(
+    parseWorldSnapshot({
+      ...snapshot,
+      command: { ...command, layout, terrainConstraints },
+    })?.command.layout,
+    layout,
+  );
+  assert.equal(
+    parseWorldSnapshot({
+      ...snapshot,
+      command: { ...command, layout: { ...layout, version: 2 } },
+    }),
+    null,
+  );
+  assert.equal(
+    parseWorldSnapshot({
+      ...snapshot,
+      command: {
+        ...command,
+        terrainConstraints: {
+          version: 1,
+          regions: [{ regionId: 'r', x: 2, y: 0, radius: 0, landBias: 1, elevationBias: 0 }],
+          settlements: [],
+        },
+      },
+    }),
+    null,
+  );
 
   assert.equal(parseWorldSnapshot({ ...snapshot, version: 2 }), null);
   assert.equal(parseWorldSnapshot({ ...snapshot, command: null }), null);

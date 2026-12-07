@@ -35,6 +35,12 @@ export type { LandCover } from './application/hydrology/Watershed.js';
 export type * from './application/WorldPorts.js';
 
 export { SvgMapDrawingRenderer, renderMapSvg } from './adapters/rendering/SvgMapDrawingRenderer.js';
+export {
+  INK_SYMBOLS,
+  MapSymbolLibrary,
+  parseMapSymbolPack,
+} from './adapters/rendering/MapSymbols.js';
+export type { MapSymbolAsset } from './adapters/rendering/MapSymbols.js';
 export { DefaultMapDrawingProjector } from './adapters/rendering/MapDrawingProjector.js';
 export { DeterministicRngFactory } from './adapters/random/DeterministicRngFactory.js';
 export { WorldGraphAdapter } from './adapters/map/WorldGraphAdapter.js';
@@ -155,6 +161,7 @@ export type {
   SemanticSettlementTerrainConstraint,
   SemanticTerrainConstraints,
 } from './application/terrain/SemanticTerrainConstraints.js';
+export { parseSemanticTerrainConstraints } from './application/terrain/SemanticTerrainConstraints.js';
 export { SemanticElevationField } from './adapters/terrain/SemanticElevationField.js';
 export {
   parseWorldSeed,
