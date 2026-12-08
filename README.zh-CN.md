@@ -1,16 +1,26 @@
 # Gamify for SiYuan
 
-你的 Habitica 角色，与你的笔记同行。
+通过写作**认识**、**疗愈**。从一份地图启程心中异国日记。
 
-![笔记旁，有位同行者](images/01-companion.png)
+分秒投入，点滴可见。偶尔看一眼旅人商店。Alex 把新到的货摆在灯下。
 
-**把日常的完成，变成角色的成长。**
+广袤的内陆帝国，或许会偶遇？
 
-- 编辑笔记、完成 Todo，获得真实的 Habitica 奖励。
-- 角色、宠物、技能、商店与背包同步自 Habitica。
-- 场景拥有昼夜、太阳、真实月相，以及按职业变化的书写光标。
+![角色停在笔记旁](images/01-companion.png)
 
-完整能力需要 Habitica 账户和 API Token；未连接时仍可使用本地编辑反馈。
+![完成一件事，也留下一点回应](images/02-complete.png)
+
+![金币真正落袋的一刻](images/03-reward.png)
+
+![写作时，微光跟着念头走](images/04-writing.png)
+
+![角色、伙伴与职业技能，就在笔记旁](images/05-adventure.png)
+
+![把沿途的惊喜，收入行囊](images/06-backpack.png)
+
+![旅人商店：下一件奖励，值得期待](images/07-market.png)
+
+![让惊喜，有一个登场时刻](images/08-armoire.png)
 
 ![冒险家协会：先看清今天要做什么](images/09-guild.png)
 
@@ -19,6 +29,8 @@
 ![每个职业，都有自己的微光](images/11-caret.png)
 
 截图为演示数据。
+
+> 完整能力需要 Habitica 账户和 API Token。未连接时，也可以先写。
 
 [使用说明](docs/Document.md)
 
