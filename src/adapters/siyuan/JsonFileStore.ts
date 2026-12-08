@@ -1,3 +1,5 @@
+import { beginTransport, failedTransportOutcome, siyuanEndpoint } from '../TransportObserver.js';
+
 /** Low-level SiYuan file transport. Repositories own the document schema. */
 export interface FileResponse {
   ok: boolean;
@@ -22,43 +24,89 @@ export class JsonFileStore {
     this.path = '/data/storage/petal/' + name + '/' + (folder ? folder + '/' : '') + filename;
   }
   async read(): Promise<unknown | null> {
-    const response = await this.fetcher('/api/file/getFile', {
+    const finish = beginTransport({
+      transport: 'siyuan',
+      operation: 'file.read',
+      endpoint: siyuanEndpoint('/api/file/getFile'),
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: this.path }),
-      signal: AbortSignal.timeout(15000),
+      timeoutMs: 15000,
     });
-    if (response.status === 202) return null;
-    if (!response.ok)
-      throw new Error('进度读取失败（HTTP ' + response.status + '），未初始化新进度');
-    const value: unknown = await response.json();
-    if (record(value) && typeof value.code === 'number')
-      throw new Error(
-        typeof value.msg === 'string' ? value.msg : '进度读取失败（' + value.code + '）',
-      );
-    // JSON null is a corrupt document, not a missing file.
-    if (value === null) throw new Error('文件内容不正确，已停止读取以保护已有记录');
-    return value;
+    let status: number | undefined;
+    let code: number | undefined;
+    try {
+      const response = await this.fetcher('/api/file/getFile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: this.path }),
+        signal: AbortSignal.timeout(15000),
+      });
+      status = response.status;
+      if (response.status === 202) {
+        finish('ok', { status });
+        return null;
+      }
+      if (!response.ok)
+        throw new Error('进度读取失败（HTTP ' + response.status + '），未初始化新进度');
+      const value: unknown = await response.json();
+      if (record(value) && typeof value.code === 'number') {
+        code = value.code;
+        throw new Error(
+          typeof value.msg === 'string' ? value.msg : '进度读取失败（' + value.code + '）',
+        );
+      }
+      // JSON null is a corrupt document, not a missing file.
+      if (value === null) throw new Error('文件内容不正确，已停止读取以保护已有记录');
+      finish('ok', { status });
+      return value;
+    } catch (error) {
+      finish(failedTransportOutcome(error, status, code), {
+        ...(status !== undefined && { status }),
+        ...(code !== undefined && { code }),
+      });
+      throw error;
+    }
   }
   async write(value: unknown): Promise<void> {
-    const form = new FormData();
-    form.append('path', this.path);
-    form.append('isDir', 'false');
-    form.append(
-      'file',
-      new Blob([JSON.stringify(value)], { type: 'application/json' }),
-      this.filename,
-    );
-    const response = await this.fetcher('/api/file/putFile', {
+    const finish = beginTransport({
+      transport: 'siyuan',
+      operation: 'file.write',
+      endpoint: siyuanEndpoint('/api/file/putFile'),
       method: 'POST',
-      body: form,
-      signal: AbortSignal.timeout(15000),
+      timeoutMs: 15000,
     });
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const result: unknown = await response.json();
-    if (!record(result) || result.code !== 0)
-      throw new Error(
-        record(result) && typeof result.msg === 'string' ? result.msg : '文件写入失败',
+    let status: number | undefined;
+    let code: number | undefined;
+    try {
+      const form = new FormData();
+      form.append('path', this.path);
+      form.append('isDir', 'false');
+      form.append(
+        'file',
+        new Blob([JSON.stringify(value)], { type: 'application/json' }),
+        this.filename,
       );
+      const response = await this.fetcher('/api/file/putFile', {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(15000),
+      });
+      status = response.status;
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const result: unknown = await response.json();
+      if (!record(result) || result.code !== 0) {
+        if (record(result) && typeof result.code === 'number') code = result.code;
+        throw new Error(
+          record(result) && typeof result.msg === 'string' ? result.msg : '文件写入失败',
+        );
+      }
+      code = result.code;
+      finish('ok', { status, code });
+    } catch (error) {
+      finish(failedTransportOutcome(error, status, code), {
+        ...(status !== undefined && { status }),
+        ...(code !== undefined && { code }),
+      });
+      throw error;
+    }
   }
 }

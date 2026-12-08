@@ -47,7 +47,11 @@ export class RewardAuditLog {
   private entries: AuditEntry[] = [];
   private writes: Promise<void> = Promise.resolve();
 
-  constructor(name: string, fetcher?: FileFetcher) {
+  constructor(
+    name: string,
+    fetcher?: FileFetcher,
+    private readonly onError?: (error: unknown, operation: 'load' | 'write') => void,
+  ) {
     this.file = new JsonFileStore(name, 'reward-audit.json', fetcher);
   }
   get path(): string {
@@ -58,6 +62,7 @@ export class RewardAuditLog {
       const value = await this.file.read();
       if (isDocument(value)) this.entries = value.entries.slice(-MAX_ENTRIES);
     } catch (error) {
+      this.onError?.(error, 'load');
       console.warn('[gamify] 无法读取奖励审计日志，将从新的记录开始', error);
     }
   }
@@ -69,6 +74,7 @@ export class RewardAuditLog {
     this.writes = this.writes
       .then(() => this.file.write(document))
       .catch((error: unknown) => {
+        this.onError?.(error, 'write');
         console.warn('[gamify] 无法写入奖励审计日志', error);
       });
   }

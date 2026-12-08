@@ -14,6 +14,7 @@ import type { ActivityLedgerSnapshot } from '../features/progress/domain/Activit
 import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
 import type { ActivityLedgerFlow } from './activityLedgerFlow.js';
+import type { DiagnosticOperation } from './Diagnostics.js';
 
 export interface ViewHost {
   name: string;
@@ -43,7 +44,7 @@ export interface ViewHost {
   resolveRewards(retry?: boolean): Promise<void>;
   scan(): Promise<void>;
   loadAdventure(page: AdventurePage): Promise<void>;
-  report(error: unknown): void;
+  report(error: unknown, operation?: DiagnosticOperation): void;
 }
 
 /** Main card rendering, opening and the manual refresh transaction. */
@@ -59,7 +60,7 @@ export class ViewFlow {
     this.render();
     void host.activityLedgerFlow.refresh();
     if (!host.testMode && host.client)
-      host.loadAdventure('home').catch((error) => host.report(error));
+      host.loadAdventure('home').catch((error) => host.report(error, 'adventure.load'));
   }
 
   render(): void {
@@ -132,7 +133,7 @@ export class ViewFlow {
       await host.loadAdventure(page === 'guild' ? 'home' : page);
       this.render();
     } catch (error) {
-      host.report(error);
+      host.report(error, 'view.refresh');
     } finally {
       host.refreshing = false;
     }

@@ -17,6 +17,7 @@ import type { RewardAuditLog } from '../features/progress/adapters/RewardAuditLo
 import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
 import type { TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import { errorMessage } from '../presentation/elements.js';
+import type { Diagnostics } from './Diagnostics.js';
 
 export interface ConnectionHost {
   credentials: Credentials;
@@ -42,6 +43,7 @@ export interface ConnectionHost {
   queueRetryAt: number;
   autoRetryBlocked: boolean;
   audit?: RewardAuditLog;
+  diagnostics?: Diagnostics;
   credentialsRepository(): LocalCredentialsRepository;
   updateCredentials(value: Credentials): void;
   persist(): Promise<void>;
@@ -122,11 +124,25 @@ export class ConnectionFlow {
       host.queueRetryAt = 0;
       host.autoRetryBlocked = false;
       host.audit?.record({ at: Date.now(), kind: 'connection', action: 'connected' });
+      host.diagnostics?.record({
+        event: 'connection.state',
+        status: host.status,
+        online: true,
+        configured: true,
+        autoRetryBlocked: host.autoRetryBlocked,
+      });
       await host.resolveRewards();
       host.render();
       await host.flushRewards();
     } catch (error) {
       host.status = host.client ? 'online' : 'offline';
+      host.diagnostics?.record({
+        event: 'connection.state',
+        status: host.status,
+        online: host.status === 'online',
+        configured: !!(host.credentials.userId && host.credentials.token),
+        autoRetryBlocked: host.autoRetryBlocked,
+      });
       host.audit?.record({
         at: Date.now(),
         kind: 'connection',

@@ -14,7 +14,13 @@ import type { TaskObservation } from '../features/task/domain/objectives.js';
 import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
 import type { FeedbackContext } from '../presentation/types.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
-import type { Diagnostics } from './Diagnostics.js';
+import type {
+  DiagnosticErrorKind,
+  DiagnosticOperation,
+  Diagnostics,
+  ScanStage,
+} from './Diagnostics.js';
+import { diagnosticErrorKind } from './errorReporting.js';
 import type { GuildFlow } from './guildFlow.js';
 import type { ActivityLedgerFlow } from './activityLedgerFlow.js';
 
@@ -29,6 +35,10 @@ export interface ProgressHost {
   engine: TodoProgress;
   activity: ActivityProgress;
   lastScan: number;
+  lastScanOutcome: 'idle' | 'ok' | 'failed';
+  lastScanDurationMs: number | null;
+  lastScanRows: number | null;
+  lastScanErrorKind?: DiagnosticErrorKind;
   localTasks: Map<string, { done: boolean; at: number }>;
   observedClicks: Map<string, FeedbackContext & { at: number; feedbacked?: boolean }>;
   testRows: TaskRow[];
@@ -45,7 +55,7 @@ export interface ProgressHost {
   persist(): Promise<void>;
   scan(): Promise<void>;
   render(): void;
-  report(error: unknown): void;
+  report(error: unknown, operation?: DiagnosticOperation): void;
   flushRewards(): Promise<void>;
 }
 
@@ -66,12 +76,17 @@ export class ProgressFlow {
     const host = this.host;
     if (host.scanning || host.switchingMode || host.disposed || !host.active || host.storageFailed)
       return;
+    const startedAt = Date.now();
+    let stage: ScanStage = 'query';
+    let rowsRead = 0;
+    let pages = 0;
     host.scanning = true;
     try {
       // Keyset pagination avoids SiYuan's default SQL result cap.
       let last = '';
       const rows: TaskRow[] = [];
       for (;;) {
+        pages++;
         const page = taskRows(
           await this.requestSiYuan('/api/query/sql', {
             stmt: `SELECT id, created, substr(markdown, 1, instr(markdown || char(10), char(10))-1) AS markdown FROM blocks WHERE type = 'i' AND subtype = 't' AND id > '${last}' ORDER BY id LIMIT 1000`,
@@ -79,13 +94,16 @@ export class ProgressFlow {
         );
         if (!Array.isArray(page)) throw new Error('TODO 查询结果不正确');
         rows.push(...page);
+        rowsRead += page.length;
         if (!page.length) break;
         last = page.at(-1)!.id;
         if (!/^\d{14}-[a-z0-9]{7}$/.test(last)) throw new Error('TODO 标识不正确');
       }
       if (host.disposed) return;
+      stage = 'guild.sample';
       const guildObservation = await host.guildFlow.sampleGuildPage();
       if (host.disposed || host.storageFailed || !host.active) return;
+      stage = 'observe';
       if (host.testMode) rows.push(...(host.testRows || []));
       // The editor is current; SQL indexing may still contain the previous toggle.
       const localChanges = new Map(host.localTasks);
@@ -171,6 +189,9 @@ export class ProgressFlow {
       ) {
         host.diagnostics?.record({
           event: 'todo.scan',
+          outcome: 'ok',
+          durationMs: Date.now() - startedAt,
+          pages,
           rows: rows.length,
           localChanges: localChanges.size,
           ordinaryConfirmed: result.confirmed.length,
@@ -187,6 +208,7 @@ export class ProgressFlow {
         rewardOffset,
         observedRun,
       );
+      stage = 'persist';
       if (before !== JSON.stringify(host.engine.state) || host.localDirty) await host.persist();
       host.localDirty = false;
       for (const id of result.completed) {
@@ -199,11 +221,28 @@ export class ProgressFlow {
       }
       for (const [id, context] of host.observedClicks)
         if (Date.now() - context.at > 15000) host.observedClicks.delete(id);
+      stage = 'render';
       host.render();
+      stage = 'flush';
       await host.flushRewards();
+      host.lastScanOutcome = 'ok';
+      host.lastScanDurationMs = Date.now() - startedAt;
+      host.lastScanRows = rows.length;
+      host.lastScanErrorKind = undefined;
     } catch (error) {
-      host.diagnostics?.record({ event: 'todo.scanFailed' });
-      host.report(error);
+      const kind = diagnosticErrorKind(error);
+      host.lastScanOutcome = 'failed';
+      host.lastScanDurationMs = Date.now() - startedAt;
+      host.lastScanRows = rowsRead;
+      host.lastScanErrorKind = kind;
+      host.diagnostics?.record({
+        event: 'todo.scanFailed',
+        stage,
+        kind,
+        durationMs: Date.now() - startedAt,
+        rows: rowsRead,
+      });
+      host.report(error, 'todo.scan');
     } finally {
       host.scanning = false;
     }
@@ -272,7 +311,7 @@ export class ProgressFlow {
         await host.flushRewards();
         host.render();
       } catch (error) {
-        host.report(error);
+        host.report(error, 'progress.persist');
       }
     }, 350);
   }

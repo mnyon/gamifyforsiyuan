@@ -12,7 +12,14 @@ import type {
   AdventureOptions,
   AdventureSnapshot,
 } from '../features/companion/presentation/AdventureView.js';
-import type { Point, FeedbackContext, CaretFollower, ViewOptions, ViewSnapshot } from './types.js';
+import type {
+  Point,
+  FeedbackContext,
+  CaretFollower,
+  ViewOptions,
+  ViewSnapshot,
+  ViewDiagnosticEvent,
+} from './types.js';
 import { AdventureView } from '../features/companion/presentation/AdventureView.js';
 import { HABITICA_ICON } from './icon.js';
 export const STAR_ICON = HABITICA_ICON;
@@ -57,6 +64,7 @@ export class GamifyView {
   private readonly coinSkinSettings: CoinSkinSettings;
   private readonly mapPanel: MapPanel;
   private readonly onOpenNote?: (pageId: string) => boolean | void;
+  private readonly onDiagnostic?: (event: ViewDiagnosticEvent) => void;
   scene: SceneFeedback;
   chat: PetChat;
   sky: SceneSky;
@@ -76,6 +84,7 @@ export class GamifyView {
     onConnect,
     onSound,
     onExportDiagnostics,
+    onDiagnostic,
     onAdventureLoad,
     onAdventureAction,
     onGuildCommand,
@@ -86,6 +95,7 @@ export class GamifyView {
     coinSkinPreferences,
   }: ViewOptions) {
     this.onOpenNote = onOpenNote;
+    this.onDiagnostic = onDiagnostic;
     this.host = document.createElement('div');
     this.host.id = 'gamify-for-siyuan-view';
     this.root = this.host.attachShadow({ mode: 'open' });
@@ -375,6 +385,10 @@ export class GamifyView {
   }
   completeTodo(context: FeedbackContext = {}) {
     this.effects.completeTodo(context);
+  }
+
+  reportDiagnostic(event: ViewDiagnosticEvent): void {
+    this.onDiagnostic?.(event);
   }
   cancelTodo(blockId: string) {
     this.effects.cancelTodo(blockId);

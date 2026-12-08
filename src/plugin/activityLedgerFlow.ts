@@ -7,6 +7,8 @@ import {
 } from '../features/progress/domain/ActivityLedger.js';
 import { SiYuanActivityLedger } from '../features/progress/adapters/SiYuanActivityLedger.js';
 import type { ActivityShard } from '../features/progress/domain/ActivityLedger.js';
+import type { Diagnostics } from './Diagnostics.js';
+import { diagnosticErrorKind } from './errorReporting.js';
 
 const HOUR_MS = 3600000;
 const DEVICE_ID_KEY = ':activity-device';
@@ -19,6 +21,7 @@ export interface ActivityLedgerHost {
   active: boolean;
   activity: ActivityProgress;
   activityLedger?: ActivityLedgerSnapshot;
+  diagnostics?: Diagnostics;
   render(): void;
 }
 
@@ -69,6 +72,7 @@ export class ActivityLedgerFlow {
   async refresh() {
     if (this.host.disposed || !this.host.active || !this.adapter || this.refreshing) return;
     this.refreshing = true;
+    const startedAt = Date.now();
     try {
       const shards = await this.adapter.readAll();
       const local = createLocalShard(this.deviceId, this.host.activity.state);
@@ -76,8 +80,14 @@ export class ActivityLedgerFlow {
         ? mergeActivityShards([...shards, local])
         : localActivitySnapshot(this.host.activity.state);
       this.host.render();
-    } catch {
+    } catch (error) {
       this.host.activityLedger = localActivitySnapshot(this.host.activity.state);
+      this.host.diagnostics?.record({
+        event: 'activity.refresh',
+        outcome: 'failed',
+        durationMs: Date.now() - startedAt,
+        kind: diagnosticErrorKind(error),
+      });
       this.host.render();
     } finally {
       this.refreshing = false;
@@ -86,11 +96,18 @@ export class ActivityLedgerFlow {
 
   async flush() {
     if (this.host.disposed || !this.host.active || !this.adapter) return;
+    const startedAt = Date.now();
     try {
       await this.adapter.write(createLocalShard(this.deviceId, this.host.activity.state));
       this.dirty = false;
       await this.refresh();
-    } catch {
+    } catch (error) {
+      this.host.diagnostics?.record({
+        event: 'activity.flush',
+        outcome: 'failed',
+        durationMs: Date.now() - startedAt,
+        kind: diagnosticErrorKind(error),
+      });
       // Keep the local snapshot and retry at the next hourly check.
     }
   }

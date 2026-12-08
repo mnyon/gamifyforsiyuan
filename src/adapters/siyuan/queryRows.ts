@@ -1,4 +1,5 @@
 import type { TaskRow } from '../../features/progress/domain/types.js';
+import { beginTransport, failedTransportOutcome, siyuanEndpoint } from '../TransportObserver.js';
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -6,17 +7,37 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 export async function queryRows(path: string, body: object): Promise<unknown> {
-  const response = await fetch(path, {
+  const finish = beginTransport({
+    transport: 'siyuan',
+    operation: 'sql.query',
+    endpoint: siyuanEndpoint(path),
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15000),
+    timeoutMs: 15000,
   });
-  if (!response.ok) throw new Error('思源暂时无法读取 TODO');
-  const result = object(await response.json());
-  if (result.code !== 0)
-    throw new Error(typeof result.msg === 'string' ? result.msg : 'TODO 读取失败');
-  return result.data;
+  let status: number | undefined;
+  let code: number | undefined;
+  try {
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+    status = response.status;
+    if (!response.ok) throw new Error('思源暂时无法读取 TODO');
+    const result = object(await response.json());
+    code = typeof result.code === 'number' ? result.code : undefined;
+    if (result.code !== 0)
+      throw new Error(typeof result.msg === 'string' ? result.msg : 'TODO 读取失败');
+    finish('ok', { status, code });
+    return result.data;
+  } catch (error) {
+    finish(failedTransportOutcome(error, status, code), {
+      ...(status !== undefined && { status }),
+      ...(code !== undefined && { code }),
+    });
+    throw error;
+  }
 }
 function rows(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) throw new Error('思源查询结果不是数组');

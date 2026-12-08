@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
+import { Diagnostics } from '../src/plugin/Diagnostics.js';
 import { invalidFixture } from './support.js';
 import { plugin, progressStub } from './plugin-harness.js';
 
@@ -91,6 +92,16 @@ test('corrupt persisted progress stops writer initialization before observations
       };
     },
   });
+  const values = new Map<string, string>();
+  const diagnostics = new Diagnostics(
+    {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => void values.set(key, value),
+    },
+    'desktop',
+    'desktop',
+  );
+  p.diagnostics = diagnostics;
   p.name = 'gamify-for-siyuan';
   p.testMode = false;
   p.credentials = { userId: 'local', token: 'local' };
@@ -98,6 +109,16 @@ test('corrupt persisted progress stops writer initialization before observations
   assert.deepEqual(calls, ['/api/file/getFile', '/api/file/getFile']);
   assert.equal(p.editing, undefined);
   assert.equal(p.taskObserver, undefined);
+  const entries = JSON.parse(diagnostics.export()).entries;
+  assert.ok(entries.some((entry: { event: string }) => entry.event === 'writer.started'));
+  const failed = entries.find((entry: { event: string }) => entry.event === 'writer.failed');
+  assert.equal(failed.stage, 'progress');
+  assert.equal(failed.kind, 'schema');
+  assert.equal(failed.code, 'GM-WRITER-PROGRESS-SCHEMA');
+  assert.equal(typeof failed.durationMs, 'number');
+  assert.equal(p.writerReady, false);
+  assert.equal(p.writerFailedStage, 'progress');
+  assert.equal(p.writerFailureCode, 'GM-WRITER-PROGRESS-SCHEMA');
 });
 
 test('plugin checkbox observation resolves the explicit progress preview import', async () => {

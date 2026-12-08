@@ -1,3 +1,5 @@
+import { beginTransport, failedTransportOutcome, siyuanEndpoint } from '../TransportObserver.js';
+
 export interface SiYuanResponse<T> {
   code: number;
   msg?: string;
@@ -30,17 +32,37 @@ export class SiYuanKernelClient {
   ) {}
 
   async post<T>(path: string, body: object): Promise<T> {
-    const result = await this.fetcher(path, {
+    const finish = beginTransport({
+      transport: 'siyuan',
+      operation: 'api.request',
+      endpoint: siyuanEndpoint(path),
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(this.timeoutMs),
+      timeoutMs: this.timeoutMs,
     });
-    if (!result.ok) throw new Error(`思源 API 请求失败（HTTP ${result.status}）`);
-    const envelope = response<T>(await result.json());
-    if (envelope.code !== 0)
-      throw new Error(envelope.msg || `思源 API 请求失败（code ${envelope.code}）`);
-    if (!('data' in envelope)) throw new Error('思源 API 响应格式不正确');
-    return envelope.data as T;
+    let status: number | undefined;
+    let code: number | undefined;
+    try {
+      const result = await this.fetcher(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      status = result.status;
+      if (!result.ok) throw new Error(`思源 API 请求失败（HTTP ${result.status}）`);
+      const envelope = response<T>(await result.json());
+      code = envelope.code;
+      if (envelope.code !== 0)
+        throw new Error(envelope.msg || `思源 API 请求失败（code ${envelope.code}）`);
+      if (!('data' in envelope)) throw new Error('思源 API 响应格式不正确');
+      finish('ok', { status, code });
+      return envelope.data as T;
+    } catch (error) {
+      finish(failedTransportOutcome(error, status, code), {
+        ...(status !== undefined && { status }),
+        ...(code !== undefined && { code }),
+      });
+      throw error;
+    }
   }
 }

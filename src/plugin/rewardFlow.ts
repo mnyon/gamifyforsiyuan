@@ -9,7 +9,8 @@ import type { CompanionUser } from '../features/companion/domain/types.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
 import { errorMessage } from '../presentation/elements.js';
-import type { Diagnostics } from './Diagnostics.js';
+import type { DiagnosticOperation, Diagnostics } from './Diagnostics.js';
+import { diagnosticErrorKind } from './errorReporting.js';
 
 export interface RewardHost {
   disposed: boolean;
@@ -41,7 +42,7 @@ export interface RewardHost {
   connect(value: Credentials): Promise<void>;
   resolveRewards(retry?: boolean): Promise<void>;
   flushRewards(): Promise<void>;
-  report(error: unknown): void;
+  report(error: unknown, operation?: DiagnosticOperation): void;
 }
 
 /** Durable Habitica reward settlement, reconciliation and reconnect backoff. */
@@ -77,6 +78,8 @@ export class RewardFlow {
     )
       return;
     if (host.engine.state.rewards.some((r) => ['sending', 'uncertain'].includes(r.status))) return;
+    const startedAt = Date.now();
+    const queued = host.engine.state.rewards.filter((reward) => reward.status === 'queued').length;
     host.sending = true;
     const before = this.rewardStatuses();
     let failure: unknown;
@@ -102,10 +105,24 @@ export class RewardFlow {
           });
         },
       });
+      if (queued)
+        host.diagnostics?.record({
+          event: 'reward.flush',
+          outcome: 'ok',
+          durationMs: Date.now() - startedAt,
+          count: queued,
+        });
     } catch (error) {
       failure = error;
       host.retryAfter = Date.now() + 60000;
       host.status = 'waiting';
+      host.diagnostics?.record({
+        event: 'reward.flush',
+        outcome: 'failed',
+        durationMs: Date.now() - startedAt,
+        count: queued,
+        kind: diagnosticErrorKind(error),
+      });
       if (!(error instanceof HabiticaError)) {
         host.message = `${errorMessage(error)}；进度已保留`;
       }
@@ -120,6 +137,10 @@ export class RewardFlow {
     const host = this.host;
     if (host.testMode || host.switchingMode) return;
     if (!host.client || host.resolving || host.sending || host.adventureBusy) return;
+    const startedAt = Date.now();
+    const unresolved = host.engine.state.rewards.filter((reward) =>
+      ['sending', 'uncertain'].includes(reward.status),
+    ).length;
     host.resolving = true;
     const before = this.rewardStatuses();
     let failure: unknown;
@@ -150,10 +171,18 @@ export class RewardFlow {
       });
     } catch (error) {
       failure = error;
-      host.report(error);
+      host.report(error, 'reward.resolve');
     } finally {
       this.auditTransitions(before, failure);
       host.resolving = false;
+      if (unresolved || failure !== undefined)
+        host.diagnostics?.record({
+          event: 'reward.resolve',
+          outcome: failure === undefined ? 'ok' : 'failed',
+          durationMs: Date.now() - startedAt,
+          count: unresolved,
+          ...(failure !== undefined && { kind: diagnosticErrorKind(failure) }),
+        });
       host.render();
     }
   }
@@ -222,6 +251,12 @@ export class RewardFlow {
       host.queueAttempts++;
       const delay = [60, 120, 300, 600][Math.min(host.queueAttempts - 1, 3)] ?? 600;
       host.queueRetryAt = Date.now() + delay * 1000;
+      host.diagnostics?.record({
+        event: 'reward.reconnect',
+        kind: diagnosticErrorKind(error),
+        attempt: host.queueAttempts,
+        backoffMs: delay * 1000,
+      });
       host.audit?.record({
         at: Date.now(),
         kind: 'connection',

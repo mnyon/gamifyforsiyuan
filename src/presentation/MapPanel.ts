@@ -96,6 +96,7 @@ export class MapPanel {
       worker: this.worker,
       generator: this.generator,
       isDestroyed: () => this.view.destroyed,
+      diagnostic: (event) => this.view.reportDiagnostic(event),
       getAtlas: () => this.currentAtlas,
       getSeed: () => this.worldSeed.seed,
       prepareSemantic: (atlas) => this.semanticMap.prepare(atlas, { persist: false }),
@@ -142,6 +143,7 @@ export class MapPanel {
       worldSeed: this.worldSeed,
       semanticMap: this.semanticMap,
       isDestroyed: () => this.view.destroyed,
+      diagnostic: (event) => this.view.reportDiagnostic(event),
       say: (message) => this.say(message),
       show: (svg, pages, references, timings, cached, summary, chronicle) =>
         this.result.show(svg, pages, references, timings, cached, summary, chronicle),
@@ -217,6 +219,15 @@ export class MapPanel {
   async open(force = false): Promise<void> {
     if (!force && this.snapshot && Date.now() - this.snapshot.storedAt <= SNAPSHOT_TTL) {
       mapDebug('snapshot-hit', { pages: this.snapshot.pages });
+      this.view.reportDiagnostic({
+        event: 'map',
+        phase: 'cache',
+        outcome: 'ok',
+        durationMs: 0,
+        cached: true,
+        pages: this.snapshot.pages,
+        references: this.snapshot.references,
+      });
       this.reveal();
       this.result.show(
         this.snapshot.svg,

@@ -1,6 +1,6 @@
 import { required } from './elements.js';
 import type { GamifyView } from './GamifyView.js';
-import type { CaretFollower, FeedbackContext, Point } from './types.js';
+import type { CaretFollower, CaretSuppressionReason, FeedbackContext, Point } from './types.js';
 import { caretWeapon, caretWeaponSvg, type CaretWeapon } from './caretWeapon.js';
 
 /**
@@ -14,7 +14,16 @@ export class CaretLight {
   caretGeometry?: { height: number };
   approach = 0;
   private weapon: CaretWeapon = 'spark';
+  private suppressed?: CaretSuppressionReason;
   constructor(private readonly host: GamifyView) {}
+  private suppress(reason: CaretSuppressionReason) {
+    if (this.suppressed === reason) return;
+    this.suppressed = reason;
+    this.host.reportDiagnostic({ event: 'caret.suppressed', reason });
+  }
+  private clearSuppressed() {
+    this.suppressed = undefined;
+  }
   setClass(className: unknown) {
     const weapon = caretWeapon(className);
     if (weapon === this.weapon) return;
@@ -27,9 +36,13 @@ export class CaretLight {
   }
   editingFeedback({ blockId, progress = 0 }: FeedbackContext & { progress?: number } = {}) {
     this.approach = Math.max(0, Math.min(1, progress));
-    const point = this.point({ blockId });
-    if (!point || this.host.destroyed || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    if (this.host.destroyed) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.suppress('reduced-motion');
       return;
+    }
+    const point = this.point({ blockId });
+    if (!point) return;
     const follower = this.follow(point, false);
     const now = performance.now();
     if (now - follower.activityAt > 2300) follower.wakeAt = now;
@@ -38,22 +51,45 @@ export class CaretLight {
     follower.until = performance.now() + 6500;
   }
   point({ blockId }: FeedbackContext = {}): Point | null {
-    if (!document.hasFocus()) return null;
+    if (document.visibilityState === 'hidden') {
+      this.suppress('hidden');
+      return null;
+    }
+    if (!document.hasFocus()) {
+      this.suppress('no-focus');
+      return null;
+    }
     const selection = document.getSelection();
-    if (!selection?.rangeCount || !selection.isCollapsed) return null;
+    if (!selection?.rangeCount) {
+      this.suppress('no-selection');
+      return null;
+    }
+    if (!selection.isCollapsed) {
+      this.suppress('not-collapsed');
+      return null;
+    }
     const range = selection.getRangeAt(0).cloneRange(),
       node = range.startContainer;
     const element = node instanceof Element ? node : node.parentElement;
     const block = element?.closest<HTMLElement>('[data-node-id]');
     const editor = element?.closest('.protyle-wysiwyg');
-    if (!editor || (document.activeElement !== editor && !editor.contains(document.activeElement)))
+    if (
+      !editor ||
+      (document.activeElement !== editor && !editor.contains(document.activeElement))
+    ) {
+      this.suppress('outside-editor');
       return null;
+    }
     if (
       !element?.closest('.protyle-wysiwyg') ||
       element.closest('[contenteditable="false"]') ||
       (blockId && block?.dataset.nodeId !== blockId)
-    )
+    ) {
+      if (element?.closest('[contenteditable="false"]')) this.suppress('contenteditable-false');
+      else if (blockId && block?.dataset.nodeId !== blockId) this.suppress('outside-block');
+      else this.suppress('outside-editor');
       return null;
+    }
     let rect: { left: number; top: number; height: number } | undefined = [
       ...range.getClientRects(),
     ].find((r) => r.height > 0);
@@ -74,7 +110,10 @@ export class CaretLight {
     }
     if (!rect) {
       // Empty paragraphs have no adjacent character to measure.
-      if (element.textContent?.replace(/[\s\u200b]/g, '')) return null;
+      if (element.textContent?.replace(/[\s\u200b]/g, '')) {
+        this.suppress('rect-missing');
+        return null;
+      }
       const bounds = element.getBoundingClientRect(),
         style = getComputedStyle(element);
       rect = {
@@ -94,14 +133,18 @@ export class CaretLight {
       x > left + (viewport?.width || innerWidth) ||
       y < top ||
       y > top + (viewport?.height || innerHeight)
-    )
+    ) {
+      this.suppress('outside-viewport');
       return null;
+    }
     const bounds = block?.getBoundingClientRect();
     if (
       bounds &&
       (x < bounds.left - 2 || x > bounds.right + 2 || y < bounds.top || y > bounds.bottom)
-    )
+    ) {
+      this.suppress('outside-block');
       return null;
+    }
     for (
       let parent = block?.parentElement;
       parent && parent !== document.body;
@@ -112,14 +155,19 @@ export class CaretLight {
       if (
         /(auto|scroll|hidden|clip)/.test(style.overflowY) &&
         (y < bounds.top || y > bounds.bottom)
-      )
+      ) {
+        this.suppress('clipped');
         return null;
+      }
       if (
         /(auto|scroll|hidden|clip)/.test(style.overflowX) &&
         (x < bounds.left || x > bounds.right)
-      )
+      ) {
+        this.suppress('clipped');
         return null;
+      }
     }
+    this.clearSuppressed();
     this.caretGeometry = { height: Math.max(12, Math.min(40, rect.height)) };
     return { x, y };
   }
@@ -195,6 +243,7 @@ export class CaretLight {
     const frame = (time: number) => {
       if (this.host.destroyed || this.follower !== follower) return;
       if (time >= follower.until || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) this.suppress('reduced-motion');
         this.stop();
         return;
       }

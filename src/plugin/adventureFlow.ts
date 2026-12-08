@@ -14,6 +14,7 @@ import type {
 } from '../features/companion/domain/types.js';
 import type { AdventureSnapshot } from '../features/companion/presentation/AdventureView.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
+import type { DiagnosticOperation } from './Diagnostics.js';
 
 export interface AdventureHost {
   disposed: boolean;
@@ -34,7 +35,7 @@ export interface AdventureHost {
   message: string;
   loadAdventure(page: 'home' | 'shop' | 'bag'): Promise<void>;
   render(): void;
-  report(error: unknown): void;
+  report(error: unknown, operation?: DiagnosticOperation): void;
 }
 
 /** Character, shop, skill, bag and armoire workflows. */
@@ -205,7 +206,7 @@ export class AdventureFlow {
       if (await acknowledgeAction(confirmed, ports))
         this.host.message = '已解除操作暂停；不会重发上次操作';
     } catch (error) {
-      this.host.report(error);
+      this.host.report(error, 'adventure.reconcile');
     } finally {
       this.host.adventureBusy = false;
       this.host.render();

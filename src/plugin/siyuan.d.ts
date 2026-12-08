@@ -47,3 +47,4 @@ declare var siyuan:
     }
   | undefined;
 declare const TEST_BUILD: boolean;
+declare const PLUGIN_VERSION: string;

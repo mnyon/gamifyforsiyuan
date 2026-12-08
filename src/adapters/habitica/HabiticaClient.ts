@@ -4,6 +4,12 @@ import { HabiticaError } from './HabiticaError.js';
 import * as schema from './schema.js';
 import type { Decoder } from './schema.js';
 import type { CompanionUser } from '../../features/companion/domain/types.js';
+import {
+  beginTransport,
+  habiticaEndpoint,
+  transportOutcome,
+  type TransportOutcome,
+} from '../TransportObserver.js';
 export { HabiticaError } from './HabiticaError.js';
 export interface Credentials {
   userId?: string;
@@ -65,6 +71,15 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
       throw new HabiticaError(
         `请求暂缓，请在 ${Math.ceil((this.blockedUntil - this.now()) / 1000)} 秒后重试`,
       );
+    const finish = beginTransport({
+      transport: 'habitica',
+      operation: 'http.request',
+      endpoint: habiticaEndpoint(path),
+      method,
+      timeoutMs: 20000,
+    });
+    let outcome: TransportOutcome | undefined;
+    let status: number | undefined;
     let response;
     try {
       response = await this.fetcher(`https://habitica.com/api/v3${path}`, {
@@ -78,11 +93,15 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
         ...(body ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(20000),
       });
-    } catch {
+      status = response.status;
+    } catch (error) {
+      outcome = transportOutcome(error);
       this.blockedUntil = this.now() + Math.min(60000, 5000 * 2 ** Math.min(this.failures++, 4));
+      finish(outcome);
       throw new HabiticaError('暂时无法连接 Habitica，请稍后重试', mutating);
     }
     if (!response.ok) {
+      outcome = 'http';
       let detail;
       try {
         detail = schema.object(await response.json()).message;
@@ -100,6 +119,7 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
             ? Math.min(delay, 86400000)
             : Math.min(300000, 30000 * 2 ** Math.min(this.failures++, 3)));
       }
+      finish(outcome, { status });
       throw new HabiticaError(
         response.status === 401
           ? 'User ID 或 API Token 不正确'
@@ -115,9 +135,16 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
     try {
       result = schema.object(await response.json());
     } catch {
+      outcome = 'schema';
+      finish(outcome, { status });
       throw new HabiticaError('Habitica 返回了无法读取的响应', mutating);
     }
-    if (result.success !== true) throw new HabiticaError('Habitica 未能完成请求', mutating);
+    if (result.success !== true) {
+      outcome = 'api';
+      finish(outcome, { status });
+      throw new HabiticaError('Habitica 未能完成请求', mutating);
+    }
+    finish('ok', { status });
     this.failures = 0;
     return result.data;
   }

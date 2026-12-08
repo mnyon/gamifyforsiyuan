@@ -28,6 +28,7 @@ src/
   adapters/
     habitica/         # HTTP 客户端、缓存、限流、所用响应字段校验
     siyuan/           # JSON 文件传输、TODO/更新时间查询、外部时间统计读取
+    TransportObserver.ts # 思源与 Habitica 的脱敏传输观测类型
   presentation/       # GamifyView 壳层、CaretLight 编辑光、RewardEffects 奖励反馈、SceneFeedback 场景反馈、flow 活动丝绸带、avatar 图层构建、DOM 访问与图标；基础/活动/反馈/冒险/布局 CSS 由 css.ts 装配
   plugin/
     main.ts           # 思源组合根、生命周期、主写窗口、操作互斥
@@ -39,6 +40,9 @@ src/
     rewardFlow.ts     # 奖励结算、核对、队列计时与重连退避
     viewFlow.ts       # 主视图渲染、打开和手动刷新
     testFlow.ts       # 测试进度读取与测试引擎构造
+    diagnostics/      # 事件 schema、会话、运行时、当前状态与报告导出
+    diagnosticFlow.ts # 会话、传输观察器、写窗口支持和诊断导出生命周期
+    writerFlow.ts     # 单一写窗口初始化、编辑器监听和扫描启动
     diagnosticsExport.ts / errorReporting.ts
     platform.ts       # 平台知识唯一登记处：前端检测、能力探测、WebView 怪癖
     siyuan.d.ts       # 仅声明实际使用的宿主接口

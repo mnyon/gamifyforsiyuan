@@ -10,9 +10,47 @@ import type { MapCacheStore } from '../features/world/application/cache/MapCache
 import type { WorldSeedStore } from '../features/world/application/world/WorldSeed.js';
 import type { SemanticLayoutStore } from '../features/world/application/semantics/layout/SemanticLayoutRepository.js';
 import type { CoinSkinPreferences } from './coin-skins/CoinSkinPreferences.js';
+import type { MapErrorKind } from './MapError.js';
 export interface Point {
   x: number;
   y: number;
+}
+export type CaretSuppressionReason =
+  | 'no-focus'
+  | 'no-selection'
+  | 'not-collapsed'
+  | 'outside-editor'
+  | 'contenteditable-false'
+  | 'rect-missing'
+  | 'outside-viewport'
+  | 'outside-block'
+  | 'clipped'
+  | 'reduced-motion'
+  | 'hidden';
+export type ViewDiagnosticEvent =
+  | {
+      event: 'caret.suppressed';
+      reason: CaretSuppressionReason;
+    }
+  | {
+      event: 'reward.effect';
+      effect: 'coin' | 'caret' | 'toast';
+      shown: boolean;
+      reason?: 'reduced-motion';
+    }
+  | MapDiagnosticEvent;
+export type MapDiagnosticPhase =
+  'seed' | 'semantic' | 'fingerprint' | 'cache' | 'collect' | 'references' | 'generate' | 'render';
+export interface MapDiagnosticEvent {
+  event: 'map';
+  phase: MapDiagnosticPhase;
+  outcome: 'ok' | 'failed' | 'cancelled';
+  durationMs: number;
+  kind?: MapErrorKind;
+  mode?: 'seed' | 'semantic';
+  cached?: boolean;
+  pages?: number;
+  references?: number;
 }
 export interface FeedbackContext {
   blockId?: string;
@@ -50,6 +88,7 @@ export interface ViewOptions {
   onConnect: (value: Credentials) => Promise<void>;
   onSound: (sound: boolean) => void;
   onExportDiagnostics?: () => void;
+  onDiagnostic?: (event: ViewDiagnosticEvent) => void;
   onTestAction?: (action: string) => Promise<unknown>;
   onAdventureLoad?: AdventureOptions['onLoad'];
   onAdventureAction?: AdventureOptions['onAction'];

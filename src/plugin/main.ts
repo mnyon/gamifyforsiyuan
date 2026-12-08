@@ -19,30 +19,37 @@ import type {
 import type { BlockEdit, TaskRow } from '../features/progress/domain/types.js';
 import type { ActivityLedgerSnapshot } from '../features/progress/domain/ActivityLedger.js';
 import type { FeedbackContext, ViewOptions } from '../presentation/types.js';
-import { required, errorMessage } from '../presentation/elements.js';
-import { updatedRows } from '../adapters/siyuan/queryRows.js';
+import { required } from '../presentation/elements.js';
 import { Plugin, toggleRightDock } from 'siyuan';
 import * as siyuanApi from 'siyuan';
 import { ProgressWriter } from '../features/progress/application/persistence.js';
 import { LocalCredentialsRepository } from '../features/connection/adapters/LocalCredentialsRepository.js';
 import { GamifyView } from '../presentation/GamifyView.js';
 import { PLUGIN_CSS } from './styles.js';
-import { isMobileFrontend, supportsWebLocks, applyMobileTaskQuirk } from './platform.js';
+import {
+  frontendKind,
+  isMobileFrontend,
+  supportsWebLocks,
+  applyMobileTaskQuirk,
+} from './platform.js';
 import { HABITICA_ICON } from '../presentation/icon.js';
 import { CoinSkinPreferences } from '../presentation/coin-skins/CoinSkinPreferences.js';
-import {
-  TodoProgress,
-  taskDone,
-  progressPreview,
-} from '../features/progress/domain/TodoProgress.js';
+import { TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
 import { EditTracker } from '../features/progress/presentation/EditTracker.js';
-import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
 import { HabiticaClient } from '../adapters/habitica/HabiticaClient.js';
 import { RewardAuditLog } from '../features/progress/adapters/RewardAuditLog.js';
-import { Diagnostics } from './Diagnostics.js';
-import { downloadDiagnostics } from './diagnosticsExport.js';
+import {
+  Diagnostics,
+  collectDiagnosticRuntime,
+  prefersReducedMotion,
+  type DiagnosticErrorKind,
+  type DiagnosticOperation,
+  type WriterStage,
+} from './Diagnostics.js';
 import { reportPluginError } from './errorReporting.js';
+import { DiagnosticFlow } from './diagnosticFlow.js';
+import { WriterFlow } from './writerFlow.js';
 import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
 import { SiYuanMapCacheStore } from '../features/world/adapters/siyuan/SiYuanMapCacheStore.js';
 import { SiYuanWorldSeedStore } from '../features/world/adapters/siyuan/SiYuanWorldSeedStore.js';
@@ -99,6 +106,8 @@ export default class GamifyForSiYuan extends Plugin {
   private readonly rewardFlow = new RewardFlow(this);
   readonly activityLedgerFlow = new ActivityLedgerFlow(this);
   private readonly viewFlow = new ViewFlow(this);
+  readonly diagnosticFlow = new DiagnosticFlow(this);
+  private readonly writerFlow = new WriterFlow(this);
   habit?: Awaited<ReturnType<HabiticaClient['ensureHabit']>>;
   lockAbort?: AbortController;
   releaseLock?: () => void;
@@ -116,9 +125,17 @@ export default class GamifyForSiYuan extends Plugin {
   scanTimer?: ReturnType<typeof setTimeout>;
   activitySaveTimer?: ReturnType<typeof setTimeout>;
   lastScan = 0;
+  lastScanOutcome: 'idle' | 'ok' | 'failed' = 'idle';
+  lastScanDurationMs: number | null = null;
+  lastScanRows: number | null = null;
+  lastScanErrorKind?: DiagnosticErrorKind;
   lastMaintenanceEffect = 0;
   retryAfter = 0;
   testRows: TaskRow[] = [];
+  writerReady = false;
+  writerStage?: WriterStage;
+  writerFailedStage?: WriterStage;
+  writerFailureCode?: string;
   createView(options: ViewOptions): GamifyView {
     return new GamifyView(options);
   }
@@ -150,12 +167,32 @@ export default class GamifyForSiYuan extends Plugin {
     this.testMode = TEST_BUILD;
     this.isMobile = isMobileFrontend();
     const platform = this.isMobile ? 'mobile' : 'desktop';
-    if (!this.testMode)
+    if (!this.testMode) {
+      let localStorageAvailable = true;
+      try {
+        localStorage.setItem(this.storeKey + ':diagnostics-probe', '1');
+        localStorage.removeItem(this.storeKey + ':diagnostics-probe');
+      } catch {
+        localStorageAvailable = false;
+      }
       this.diagnostics = new Diagnostics(
         localStorage,
         this.storeKey + ':diagnostics:' + platform,
         platform,
+        collectDiagnosticRuntime({
+          frontend: frontendKind(),
+          secureContext: globalThis.isSecureContext === true,
+          webLocks: supportsWebLocks(),
+          randomUUID: typeof crypto.randomUUID === 'function',
+          worker: typeof Worker === 'function',
+          localStorage: localStorageAvailable,
+          reducedMotion: prefersReducedMotion(),
+          pluginVersion: PLUGIN_VERSION,
+          testMode: this.testMode,
+        }),
       );
+      this.diagnosticFlow.start();
+    }
     this.view = this.createView({
       css: PLUGIN_CSS,
       onConnect: (value) => this.connect(value),
@@ -173,6 +210,7 @@ export default class GamifyForSiYuan extends Plugin {
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),
       onExportDiagnostics: this.diagnostics ? () => this.exportDiagnostics() : undefined,
+      onDiagnostic: (event) => this.diagnostics?.record(event),
     });
     this.view.credentials(this.credentials);
     const reconcile = document.createElement('button');
@@ -239,10 +277,12 @@ export default class GamifyForSiYuan extends Plugin {
     // One writer per local workspace/browser profile. Other windows only display.
     this.lockAbort = new AbortController();
     if (supportsWebLocks()) {
+      this.diagnosticFlow.waiting();
       navigator.locks
         .request(this.storeKey + ':writer', { signal: this.lockAbort.signal }, async () => {
           if (this.disposed) return;
           this.active = true;
+          this.diagnosticFlow.acquired('web-locks');
           try {
             await this.initializeWriter();
             await new Promise<void>((resolve) => {
@@ -250,21 +290,23 @@ export default class GamifyForSiYuan extends Plugin {
               if (this.disposed) resolve();
             });
           } catch (error) {
-            this.message = errorMessage(error);
+            this.message = this.diagnosticFlow.failureMessage(error);
             this.status = 'waiting';
             this.render();
           }
         })
         .catch((error) => {
-          if (!(error instanceof Error && error.name === 'AbortError')) this.report(error);
+          if (!(error instanceof Error && error.name === 'AbortError'))
+            this.report(error, 'writer.lock');
         });
     } else {
       // Mobile SiYuan normally has one active app window and some WebViews do not
       // expose Web Locks. Keep the mobile plugin usable while retaining the lock
       // protection whenever the runtime provides it.
       this.active = true;
+      this.diagnosticFlow.acquired('single-window');
       this.initializeWriter().catch((error) => {
-        this.message = errorMessage(error);
+        this.message = this.diagnosticFlow.failureMessage(error);
         this.status = 'waiting';
         this.render();
       });
@@ -274,119 +316,7 @@ export default class GamifyForSiYuan extends Plugin {
   }
 
   async initializeWriter() {
-    this.progressStorage = new ProgressStorage(this.name);
-    this.audit = new RewardAuditLog(this.name);
-    this.diagnostics?.record({ event: 'writer.started' });
-    if (!this.testMode) {
-      await this.audit.load();
-      try {
-        await this.view.restoreCoinSkin();
-      } catch {
-        console.warn('[gamify] 无法读取共享金币外观，已使用本机设置');
-      }
-      try {
-        await this.restoreSharedConnection();
-      } catch (error) {
-        this.audit?.record({
-          at: Date.now(),
-          kind: 'connection',
-          action: 'shared-credentials-failed',
-          message: errorMessage(error),
-        });
-      }
-    }
-    const state = this.testMode ? this.readTestState() : await this.progressStorage.read();
-    if (this.disposed) return;
-    this.engine = this.makeEngine(state);
-    this.activity = new ActivityProgress(this.engine.state);
-    this.activity.day();
-    await this.activityLedgerFlow.initialize();
-    this.editing = new EditTracker({
-      lookup: (ids) =>
-        this.requestSiYuan('/api/query/sql', {
-          stmt: `SELECT id, updated FROM blocks WHERE id IN (${ids.map((id) => `'${id}'`).join(',')}) LIMIT 200`,
-        }).then(updatedRows),
-      onEdit: (edits, now) => this.recordEdits(edits, now),
-      onError: (error) => this.report(error),
-    });
-    this.editing.start();
-    this.observedClicks = new Map();
-    this.localTasks = new Map();
-    this.click = (event) => {
-      if (!event.isTrusted) return;
-      const action = (event.target instanceof Element ? event.target : null)?.closest<HTMLElement>(
-        '.protyle-action--task',
-      );
-      const block = action?.closest<HTMLElement>('[data-node-id][data-subtype="t"]');
-      if (!block?.dataset.nodeId) return;
-      const context = {
-        point: { x: event.clientX, y: event.clientY },
-        at: Date.now(),
-        element: block,
-        blockId: block.dataset.nodeId,
-      };
-      this.observedClicks.set(block.dataset.nodeId, context);
-      this.view.unlockSound();
-      this.scheduleScan(180);
-    };
-    document.addEventListener('click', this.click, true);
-    this.taskObserver = new MutationObserver((records) => {
-      if (this.disposed || this.storageFailed || this.switchingMode) return;
-      const changes = new Map<string, { block: HTMLElement; before: boolean }>();
-      for (const record of records) {
-        const block = record.target;
-        if (!(block instanceof HTMLElement)) continue;
-        if (!block.matches?.('.protyle-wysiwyg [data-type="NodeListItem"][data-subtype="t"]'))
-          continue;
-        const id = block.dataset.nodeId;
-        if (!id) continue;
-        if (!changes.has(id))
-          changes.set(id, { block, before: String(record.oldValue || ' ').toUpperCase() === 'X' });
-      }
-      for (const [id, { block, before }] of changes) {
-        const done = String(block.getAttribute('data-task') || ' ').toUpperCase() === 'X';
-        if (done === before) continue;
-        this.localTasks.set(id, { done, at: Date.now() });
-        const added = this.engine.localChange(id, done);
-        this.localDirty = true;
-        if (added)
-          this.view.completeTodo({
-            blockId: id,
-            element: block,
-            ...progressPreview(this.engine.state),
-          });
-        else if (!done) this.view.cancelTodo(id);
-      }
-      if (changes.size) {
-        this.render();
-        this.scheduleScan(80);
-      }
-    });
-    this.taskObserver.observe(document.body, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['data-task'],
-      attributeOldValue: true,
-    });
-    this.ws = (event) => {
-      if (event.detail?.cmd === 'transactions') this.scheduleScan(250);
-    };
-    this.eventBus.on('ws-main', this.ws);
-    await this.scan();
-    this.timer = setInterval(() => {
-      const elapsed = Date.now() - (this.lastScan || 0);
-      this.editing?.prefetch();
-      if (
-        ((Object.keys(this.engine.state.pending).length ||
-          (this.engine.state as TaskRewardProgress).taskRun?.pendingTodos?.length) &&
-          elapsed >= (this.testMode ? 1000 : 5000)) ||
-        elapsed > 60000
-      )
-        this.scan();
-    }, 1000);
-    this.startQueueTimer();
-    if (!this.testMode && this.credentials.userId && this.credentials.token)
-      await this.connect(this.credentials).catch((error) => this.report(error));
+    return this.writerFlow.initialize();
   }
 
   // --- Progress observation and persistence ------------------------------
@@ -491,12 +421,11 @@ export default class GamifyForSiYuan extends Plugin {
   // --- Diagnostics and test hooks ----------------------------------------
 
   private exportDiagnostics() {
-    if (!this.diagnostics) return;
-    downloadDiagnostics(this.diagnostics, this.isMobile);
+    this.diagnosticFlow.download();
   }
 
-  report(error: unknown) {
-    reportPluginError(this, error);
+  report(error: unknown, operation?: DiagnosticOperation) {
+    reportPluginError(this, error, operation);
   }
   readTestState() {
     return readPersistedTestState(this.storeKey);
@@ -513,6 +442,7 @@ export default class GamifyForSiYuan extends Plugin {
     this.render();
   }
   onunload() {
+    this.diagnosticFlow.dispose();
     if (this.activitySaveTimer && !this.storageFailed) this.persist().catch(() => {});
     clearTimeout(this.activitySaveTimer);
     this.editing?.stop();

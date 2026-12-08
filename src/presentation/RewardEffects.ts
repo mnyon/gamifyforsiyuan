@@ -119,7 +119,14 @@ export class RewardEffects {
     const counter = goldCounter(host.root, host.card, host.isSettings);
     // The loot label always appears; coins and the counter flash respect motion.
     this.coin.loot(amount, origin, this.coinSkin);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    host.reportDiagnostic({
+      event: 'reward.effect',
+      effect: 'coin',
+      shown: !reducedMotion,
+      ...(reducedMotion && { reason: 'reduced-motion' }),
+    });
+    if (reducedMotion) return;
     this.sparkles(origin, 24, true);
     this.coin.burst({ origin, end: coinDestination(counter), counter }, this.coinSkin);
   }

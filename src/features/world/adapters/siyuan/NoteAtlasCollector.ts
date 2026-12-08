@@ -6,6 +6,11 @@
  * knows SiYuan SQL/API shapes.
  */
 import type { NoteAtlas, NoteLink, NoteRegionReference } from '../../domain/NoteAtlas.js';
+import {
+  beginTransport,
+  failedTransportOutcome,
+  siyuanEndpoint,
+} from '../../../../adapters/TransportObserver.js';
 
 export interface SiYuanPost {
   (path: string, body: object): Promise<unknown>;
@@ -91,17 +96,37 @@ const json = (value: unknown): unknown => JSON.parse(string(value));
 
 export function createSiYuanPost(): SiYuanPost {
   return async (path, body) => {
-    const response = await fetch(path, {
+    const finish = beginTransport({
+      transport: 'siyuan',
+      operation: 'api.request',
+      endpoint: siyuanEndpoint(path),
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000),
+      timeoutMs: 15000,
     });
-    if (!response.ok) throw new Error('SiYuan HTTP ' + response.status);
-    const result = object(await response.json());
-    if (result.code !== 0) throw new Error('SiYuan API error (' + result.code + ')');
-    return result.data;
+    let status: number | undefined;
+    let code: number | undefined;
+    try {
+      const response = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      });
+      status = response.status;
+      if (!response.ok) throw new Error('SiYuan HTTP ' + response.status);
+      const result = object(await response.json());
+      code = typeof result.code === 'number' ? result.code : undefined;
+      if (result.code !== 0) throw new Error('SiYuan API error (' + result.code + ')');
+      finish('ok', { status, code });
+      return result.data;
+    } catch (error) {
+      finish(failedTransportOutcome(error, status, code), {
+        ...(status !== undefined && { status }),
+        ...(code !== undefined && { code }),
+      });
+      throw error;
+    }
   };
 }
 

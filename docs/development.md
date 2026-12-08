@@ -167,6 +167,27 @@ window.__gamifyMapDev.mapMode(); // 查看当前模式
 
 ## 本地诊断日志
 
-如果委托没有推进，请在出现问题的设备上打开插件的连接设置，选择「导出诊断日志」，将下载的 JSON 文件和问题的大致发生时间一起发给开发者。桌面端和移动端分别保留最近 500 条事件，保存在各自客户端的本地存储中。写入失败时，当次会话仍可导出内存记录，文件中的 `storage` 字段会标记为 `memory`。
+如果委托没有推进、光标效果没有出现或奖励没有结算，请在出现问题的设备上打开插件的连接设置，选择「导出诊断日志」，将下载的 JSON 文件和问题的大致发生时间一起发给开发者。桌面端和移动端分别保留最近 5000 条事件，最多保留 30 天，保存在各自客户端的本地存储中。写入失败时，当次会话仍可导出内存记录，文件中的 `storage` 字段会标记为 `memory`，`storageErrorKind` 会区分配额不足、不可用和损坏。
 
-开发时可在 Console 搜索 `[gamify] diagnostic`，也可按导出文件的 `at` 时间戳关联事件。委托操作、Todo 扫描与确认、委托达成和奖励状态各有独立事件。Todo 扫描摘要包含等待确认、已计入、创建时间无效和未达到年龄门槛的数量。导出只包含结构化诊断，凭据、笔记内容、块 ID 和原始错误文本不进入导出文件。
+导出文件为 `version: 3`，包含：
+
+- `plugin`：插件版本和生产/测试构建。
+- `runtime`：前端类型（例如 `browser-desktop`）、安全上下文、Web Locks、`crypto.randomUUID`、Worker、本地存储、减少动态效果和访问来源类别，不记录原始地址。
+- `session`：本次会话标识、开始时间和主写窗口角色。
+- `summary`：最近一次启动结果、最近错误、事件数量、扫描失败数、奖励状态变化数和保留策略。
+- `current`：导出时刻的插件、写窗口、编辑器、扫描、奖励队列、连接和活动账本状态。
+- `entries`：事件时间线。
+
+启动会记录 `writer.started`、每个阶段的 `writer.stage`、`writer.ready`，失败时记录带 `stage`、错误 `kind`、耗时和稳定支持码的 `writer.failed`。界面的启动错误会附带类似 `GM-WRITER-PROGRESS-TIMEOUT` 的诊断码，便于用户直接回传。
+
+思源文件、SQL 和 Habitica 请求会以 `transport` 事件记录归一化端点、超时配置、耗时、HTTP 状态和结果；只记录失败请求和慢请求，避免刷屏。Todo 扫描、奖励结算与重连、活动账本、连接状态、光标抑制原因和金币效果也会写入结构化事件。地图打开和筛选以 `map` 事件记录 `seed`、`semantic`、`fingerprint`、`cache`、`collect`、`references`、`generate`、`render` 阶段，不记录页面 ID 或标题。连续 60 秒内相同来源、类型、操作和名称的错误合并为一条，用 `count` 与 `lastAt` 表示次数和最后发生时间。
+
+开发时可在 Console 搜索 `[gamify] diagnostic`，也可按导出文件的 `at` 时间戳关联事件。非发布环境还可以使用：
+
+```js
+window.__gamifyDiagnostics.summary();
+window.__gamifyDiagnostics.export();
+window.__gamifyDiagnostics.download();
+```
+
+导出只包含结构化诊断，凭据、笔记内容、块 ID、请求体、响应体和原始错误文本不进入导出文件。

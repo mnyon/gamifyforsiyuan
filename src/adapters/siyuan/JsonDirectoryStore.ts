@@ -1,4 +1,5 @@
 import type { FileFetcher } from './JsonFileStore.js';
+import { beginTransport, failedTransportOutcome, siyuanEndpoint } from '../TransportObserver.js';
 
 export interface DirectoryEntry {
   name: string;
@@ -42,40 +43,84 @@ export class JsonDirectoryStore {
     this.path = '/data/storage/petal/' + name + '/' + folder;
   }
   async list(): Promise<DirectoryEntry[]> {
-    const response = await this.fetcher('/api/file/readDir', {
+    const finish = beginTransport({
+      transport: 'siyuan',
+      operation: 'dir.list',
+      endpoint: siyuanEndpoint('/api/file/readDir'),
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: this.path }),
-      signal: AbortSignal.timeout(15000),
+      timeoutMs: 15000,
     });
-    if (response.status === 202 || response.status === 404) return [];
-    if (!response.ok) throw new Error('活动目录读取失败（HTTP ' + response.status + '）');
-    const value: unknown = await response.json();
-    if (record(value) && typeof value.code === 'number') {
-      if (value.code !== 0)
-        throw new Error(
-          typeof value.msg === 'string' ? value.msg : '活动目录读取失败（' + value.code + '）',
-        );
-      if (!Array.isArray(value.data)) throw new Error('活动目录格式不正确');
-      return value.data.map(entry);
+    let status: number | undefined;
+    let code: number | undefined;
+    try {
+      const response = await this.fetcher('/api/file/readDir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: this.path }),
+        signal: AbortSignal.timeout(15000),
+      });
+      status = response.status;
+      if (response.status === 202 || response.status === 404) {
+        finish('ok', { status });
+        return [];
+      }
+      if (!response.ok) throw new Error('活动目录读取失败（HTTP ' + response.status + '）');
+      const value: unknown = await response.json();
+      if (record(value) && typeof value.code === 'number') {
+        code = value.code;
+        if (value.code !== 0)
+          throw new Error(
+            typeof value.msg === 'string' ? value.msg : '活动目录读取失败（' + value.code + '）',
+          );
+        if (!Array.isArray(value.data)) throw new Error('活动目录格式不正确');
+        finish('ok', { status, code });
+        return value.data.map(entry);
+      }
+      if (!Array.isArray(value)) throw new Error('活动目录格式不正确');
+      finish('ok', { status });
+      return value.map(entry);
+    } catch (error) {
+      finish(failedTransportOutcome(error, status, code), {
+        ...(status !== undefined && { status }),
+        ...(code !== undefined && { code }),
+      });
+      throw error;
     }
-    if (!Array.isArray(value)) throw new Error('活动目录格式不正确');
-    return value.map(entry);
   }
   async ensure(): Promise<void> {
-    const form = new FormData();
-    form.append('path', this.path);
-    form.append('isDir', 'true');
-    const response = await this.fetcher('/api/file/putFile', {
+    const finish = beginTransport({
+      transport: 'siyuan',
+      operation: 'dir.ensure',
+      endpoint: siyuanEndpoint('/api/file/putFile'),
       method: 'POST',
-      body: form,
-      signal: AbortSignal.timeout(15000),
+      timeoutMs: 15000,
     });
-    if (!response.ok) throw new Error('活动目录创建失败（HTTP ' + response.status + '）');
-    const value: unknown = await response.json();
-    if (!record(value) || value.code !== 0)
-      throw new Error(
-        record(value) && typeof value.msg === 'string' ? value.msg : '活动目录创建失败',
-      );
+    let status: number | undefined;
+    let code: number | undefined;
+    try {
+      const form = new FormData();
+      form.append('path', this.path);
+      form.append('isDir', 'true');
+      const response = await this.fetcher('/api/file/putFile', {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(15000),
+      });
+      status = response.status;
+      if (!response.ok) throw new Error('活动目录创建失败（HTTP ' + response.status + '）');
+      const value: unknown = await response.json();
+      if (record(value) && typeof value.code === 'number') code = value.code;
+      if (!record(value) || value.code !== 0)
+        throw new Error(
+          record(value) && typeof value.msg === 'string' ? value.msg : '活动目录创建失败',
+        );
+      finish('ok', { status, code });
+    } catch (error) {
+      finish(failedTransportOutcome(error, status, code), {
+        ...(status !== undefined && { status }),
+        ...(code !== undefined && { code }),
+      });
+      throw error;
+    }
   }
 }

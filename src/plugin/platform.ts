@@ -5,6 +5,15 @@
 // importing this module (no upward dependency).
 import { getFrontend } from 'siyuan';
 
+/** Official frontend label, kept safe for diagnostics and capability decisions. */
+export function frontendKind(): string {
+  try {
+    return getFrontend();
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** SiYuan's official frontend detection: mobile app and mobile browser. */
 export function isMobileFrontend(): boolean {
   return ['mobile', 'browser-mobile'].includes(getFrontend());

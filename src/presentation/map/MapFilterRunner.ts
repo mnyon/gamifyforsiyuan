@@ -12,12 +12,13 @@ import {
 } from '../../features/world/index.js';
 import type { WorldWorkerClient } from '../../features/world/worker/WorldWorkerClient.js';
 import { mapDebug } from '../MapDebug.js';
-import { mapErrorMessage, type MapErrorPhase } from '../MapError.js';
+import { mapErrorKind, mapErrorMessage, type MapErrorPhase } from '../MapError.js';
 import { filterAtlas } from '../MapFilter.js';
 import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
 import { renderMapChronicle } from './chronicle.js';
 import type { MapSnapshot } from './types.js';
 import type { SemanticMapPreparation } from './SemanticMapFlow.js';
+import type { MapDiagnosticEvent, MapDiagnosticPhase } from '../types.js';
 
 export interface MapFilterRunnerOptions {
   cache: MapCache;
@@ -27,6 +28,7 @@ export interface MapFilterRunnerOptions {
   getAtlas(): NoteAtlas | undefined;
   getSeed(): number | undefined;
   prepareSemantic(atlas: NoteAtlas): Promise<SemanticMapPreparation | undefined>;
+  diagnostic(event: MapDiagnosticEvent): void;
   getFilters(): { notebooks: ReadonlySet<string>; tags: ReadonlySet<string> };
   setCommand(value: GenerateWorldMapCommand): void;
   setSnapshot(value: MapSnapshot): void;
@@ -59,6 +61,20 @@ export class MapFilterRunner {
 
   async apply(atlas: NoteAtlas): Promise<void> {
     const options = this.options;
+    const overallStarted = Date.now();
+    const report = (
+      phase: MapDiagnosticPhase,
+      started: number,
+      outcome: MapDiagnosticEvent['outcome'],
+      detail: Omit<MapDiagnosticEvent, 'event' | 'phase' | 'outcome' | 'durationMs'> = {},
+    ) =>
+      options.diagnostic({
+        event: 'map',
+        phase,
+        outcome,
+        durationMs: Date.now() - started,
+        ...detail,
+      });
     if (options.getAtlas() !== atlas) return;
     this.controller?.abort();
     const run = ++this.run;
@@ -71,14 +87,20 @@ export class MapFilterRunner {
       !controller.signal.aborted;
 
     const filters = options.getFilters();
+    const filterStarted = Date.now();
     const filtered = filterAtlas(atlas, filters.notebooks, filters.tags);
     const pages = filtered.pages;
     if (!pages.length) {
+      report('collect', filterStarted, 'ok', { pages: 0 });
       options.clear();
       options.setLoading(false);
       options.say('没有符合筛选的笔记。');
       return;
     }
+    report('collect', filterStarted, 'ok', {
+      pages: pages.length,
+      references: filtered.references.length,
+    });
 
     mapDebug('filter', {
       notebooks: filters.notebooks.size,
@@ -98,6 +120,7 @@ export class MapFilterRunner {
       const selected = initial.semantics?.settlements.map((settlement) => settlement.pageId) ?? [];
       let references = filtered.references;
       if (!atlas.references.length) {
+        const referencesStarted = Date.now();
         options.say(`正在读取筛选后的聚落引用（${selected.length} 个聚落）……`);
         try {
           references = await readNoteLinksBetween(
@@ -109,8 +132,10 @@ export class MapFilterRunner {
               shouldStop: () => !active(),
             },
           );
+          report('references', referencesStarted, 'ok', { references: references.length });
         } catch (error) {
           if ((error as Error).name === 'AbortError') throw error;
+          report('references', referencesStarted, 'failed', { kind: mapErrorKind(error) });
           mapDebug('filter-references-failed', {
             message: error instanceof Error ? error.message : String(error),
           });
@@ -123,8 +148,12 @@ export class MapFilterRunner {
         references,
         referenceCount: references.length,
       };
+      const semanticStarted = Date.now();
       const semantic = await options.prepareSemantic(filteredAtlas);
       if (!active()) return;
+      report('semantic', semanticStarted, 'ok', {
+        mode: semantic ? 'semantic' : 'seed',
+      });
       const command = {
         ...toWorldMapCommand(filteredAtlas, { width: 640, height: 400, seed }),
         ...(semantic
@@ -142,6 +171,7 @@ export class MapFilterRunner {
         mode: semantic ? 'semantic' : 'seed',
         layoutDigest: semantic?.cacheSignature,
       });
+      const cacheStarted = Date.now();
       const cached = await options.cache.load(cacheKey);
       if (!active()) return;
       if (cached) {
@@ -163,10 +193,21 @@ export class MapFilterRunner {
           undefined,
           chronicle,
         );
+        report('cache', cacheStarted, 'ok', {
+          cached: true,
+          pages: pages.length,
+          references: references.length,
+        });
         return;
       }
+      report('cache', cacheStarted, 'ok', {
+        cached: false,
+        pages: pages.length,
+        references: references.length,
+      });
 
       phase = 'generate';
+      const generateStarted = Date.now();
       let generated: WorkerGenerateResult | undefined;
       try {
         generated = await options.worker.generate(command, {
@@ -186,7 +227,13 @@ export class MapFilterRunner {
       if (!active()) return;
 
       const { svg, timings } = generated;
+      report('generate', generateStarted, 'ok', {
+        mode: semantic ? 'semantic' : 'seed',
+        pages: pages.length,
+        references: references.length,
+      });
       const chronicle = renderMapChronicle(generated.chronicleFacts);
+      const renderStarted = Date.now();
       options.setSnapshot({
         svg,
         timings,
@@ -196,6 +243,10 @@ export class MapFilterRunner {
         chronicle,
       });
       options.show(svg, pages.length, references.length, timings, false, undefined, chronicle);
+      report('render', renderStarted, 'ok', {
+        pages: pages.length,
+        references: references.length,
+      });
       void options.cache.save(
         cacheKey,
         svg,
@@ -206,6 +257,7 @@ export class MapFilterRunner {
       );
     } catch (error) {
       if (!active()) return;
+      report(phase, overallStarted, 'failed', { kind: mapErrorKind(error) });
       options.setLoading(false);
       options.say(mapErrorMessage(error, { phase }));
     }

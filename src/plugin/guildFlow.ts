@@ -10,7 +10,7 @@ import {
 import { applyTaskObservation, type TaskObservation } from '../features/task/domain/objectives.js';
 import { calendarDay } from '../features/progress/domain/TodoProgress.js';
 import type { TodoProgress } from '../features/progress/domain/TodoProgress.js';
-import type { Diagnostics } from './Diagnostics.js';
+import type { DiagnosticOperation, Diagnostics } from './Diagnostics.js';
 
 export interface GuildHost {
   testMode: boolean;
@@ -25,7 +25,7 @@ export interface GuildHost {
   persist(): Promise<void>;
   render(): void;
   scheduleScan(delay: number): void;
-  report(error: unknown): void;
+  report(error: unknown, operation?: DiagnosticOperation): void;
 }
 
 /** Adventurers Guild observation and command handling. */
@@ -40,7 +40,7 @@ export class GuildFlow {
       const stats = await new SiYuanTaskAdapter().getPageTextStats(pageId);
       return { runId: run.id, pageId, count: stats?.characterCount ?? null };
     } catch (error) {
-      this.host.report(error);
+      this.host.report(error, 'guild.sample');
     }
   }
 

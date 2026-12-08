@@ -9,7 +9,7 @@ import {
   mapCacheKey,
   mapFingerprintCacheKey,
 } from '../src/features/world/application/cache/MapCache.js';
-import { mapErrorMessage } from '../src/presentation/MapError.js';
+import { mapErrorKind, mapErrorMessage } from '../src/presentation/MapError.js';
 import { filterAtlas } from '../src/presentation/MapFilter.js';
 import {
   createWorldSnapshot,
@@ -245,6 +245,9 @@ test('classifies map errors and offline state', () => {
   const aborted = new Error('x');
   aborted.name = 'AbortError';
   assert.equal(mapErrorMessage(aborted, { phase: 'generate', online: true }), '已取消');
+  assert.equal(mapErrorKind(new Error('signal timed out')), 'timeout');
+  assert.equal(mapErrorKind(new Error('SiYuan HTTP 500')), 'http');
+  assert.equal(mapErrorKind(new Error('JSON 格式不正确')), 'schema');
 });
 
 test('filters atlas pages, tags and references without re-collecting', () => {

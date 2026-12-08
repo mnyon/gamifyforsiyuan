@@ -10,6 +10,7 @@ if (!path.resolve(out).startsWith(path.resolve(root, 'dist') + path.sep))
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
+const manifest = JSON.parse(read('plugin.json')) as { version: string; displayName?: unknown };
 const { build } = await import('esbuild');
 const workerBuild = await build({
   entryPoints: [path.join(root, 'src/features/world/worker/worldWorker.ts')],
@@ -38,6 +39,7 @@ await build({
   loader: { '.css': 'text' },
   define: {
     TEST_BUILD: String(testBuild),
+    PLUGIN_VERSION: JSON.stringify(manifest.version),
     __WORLD_WORKER_SOURCE__: JSON.stringify(worldWorkerSource),
   },
 });
@@ -68,7 +70,6 @@ for (const file of [
   fs.copyFileSync(path.join(root, file), path.join(out, file));
 }
 if (testBuild) {
-  const manifest = JSON.parse(read('plugin.json'));
   manifest.displayName = {
     default: 'Gamify for SiYuan · Test',
     'zh-CN': 'Gamify for SiYuan · 测试版',
