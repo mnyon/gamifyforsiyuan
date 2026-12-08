@@ -35,7 +35,7 @@ try {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setContent(html, { waitUntil: 'load' });
   const result = await page.evaluate(() => ({
-    svgCount: document.querySelectorAll('svg').length,
+    svgCount: document.querySelectorAll('.panel > svg').length,
     text: document.body.innerText,
     semanticSvg: Boolean(document.querySelector('svg[aria-label="语义优先布局预览"]')),
     currentMap: document.querySelectorAll('[data-page-id]').length > 0,
@@ -49,6 +49,25 @@ try {
   assert.match(result.text, /日记岛/);
   assert.match(result.text, /语义优先地图/);
   assert.ok(graph.continents.length >= 2);
+  const map = page.locator('.panel.wide > svg');
+  const labels = await map.locator('.map-label').evaluateAll((nodes: SVGTextElement[]) =>
+    nodes.map((node) => {
+      const { x, y, width, height } = node.getBBox();
+      return { text: node.textContent, x, y, width, height };
+    }),
+  );
+  assert.ok(labels.length > 1);
+  for (const [index, first] of labels.entries()) {
+    for (const second of labels.slice(index + 1)) {
+      const overlap =
+        first.x < second.x + second.width &&
+        second.x < first.x + first.width &&
+        first.y < second.y + second.height &&
+        second.y < first.y + first.height;
+      assert.ok(!overlap, `Map labels overlap: ${first.text} / ${second.text}`);
+    }
+  }
+  await map.screenshot({ path: path.join(outputDirectory, 'semantic-atlas-after.png') });
   assert.deepEqual(errors, []);
   const screenshotPath = path.join(outputDirectory, 'semantic-layout.png');
   await page.screenshot({ path: screenshotPath, fullPage: true });

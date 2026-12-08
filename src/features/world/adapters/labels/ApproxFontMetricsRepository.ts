@@ -12,12 +12,16 @@ class ApproxFont implements FontMetrics {
 
   layout(text: string): TextMetricsBox {
     let width = 0;
-    for (const char of text) width += /[^\u0000-\u00ff]/.test(char) ? this.size : this.size * 0.55;
+    for (const char of text) {
+      // Allow for full-width fallback glyphs, including supplementary ideographs.
+      const advance = /[^\u0000-\u00ff]/.test(char) ? 1.05 : /[MW@%]/.test(char) ? 0.95 : 0.64;
+      width += this.size * advance;
+    }
     return {
       width,
-      height: this.size * 0.7,
-      ascent: this.size * 0.5,
-      descent: this.size * 0.2,
+      height: this.size * 1.25,
+      ascent: this.size * 0.9,
+      descent: this.size * 0.35,
     };
   }
 }

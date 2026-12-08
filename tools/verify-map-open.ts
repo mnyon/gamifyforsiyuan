@@ -240,7 +240,62 @@ try {
   assert.equal(result.mode, 'semantic');
   assert.deepEqual(errors, []);
   const screenshot = path.join(root, 'dist/dev/formal-map.png');
-  await page.screenshot({ path: screenshot, fullPage: true });
+  const panel = page.locator('.map-panel');
+  const stage = panel.locator('.map-stage');
+  const townLabels = stage.locator('.map-label.map-label-town');
+  const landmarks = stage.locator('.map-site');
+  const legend = panel.locator('.map-legend');
+  assert.ok((await landmarks.count()) > 0);
+  assert.equal(await landmarks.first().isVisible(), false);
+  assert.equal(await legend.locator('svg').isVisible(), false);
+  await legend.locator('summary').click();
+  const legendSvg = legend.locator('.map-legend-sheet');
+  assert.ok(await legendSvg.isVisible());
+  const illustration = await legendSvg
+    .locator('use')
+    .first()
+    .evaluate((node) => {
+      const box = (node as SVGUseElement).getBBox();
+      return box.width > 0 && box.height > 0;
+    });
+  assert.ok(illustration, 'Legend symbols render after moving the legend into the panel');
+  await legend.locator('summary').click();
+  assert.ok((await townLabels.count()) > 0);
+  assert.equal(await townLabels.first().isVisible(), false);
+  assert.ok(await stage.locator('.map-label.map-label-city').first().isVisible());
+  await panel.screenshot({ path: screenshot });
+
+  const zoomIn = stage.locator('[data-zoom-in]');
+  await zoomIn.click();
+  await zoomIn.click();
+  assert.ok(await townLabels.first().isVisible());
+  assert.ok(await landmarks.first().isVisible());
+  await stage.screenshot({ path: path.join(root, 'dist/dev/formal-map-zoom.png') });
+  await stage.locator('[data-zoom-out]').click();
+  await stage.locator('[data-zoom-out]').click();
+  assert.equal(await townLabels.first().isVisible(), false);
+
+  await panel.locator('[data-fullscreen]').click();
+  await townLabels.first().waitFor({ state: 'visible' });
+  assert.ok(await legendSvg.isVisible());
+  const stageBox = await stage.boundingBox();
+  const legendBox = await legendSvg.boundingBox();
+  assert.ok(stageBox && legendBox && legendBox.y >= stageBox.y + stageBox.height);
+  await panel.screenshot({ path: path.join(root, 'dist/dev/formal-map-fullscreen.png') });
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.locator('[data-export-image]').click(),
+  ]);
+  const downloadPath = await download.path();
+  assert.ok(downloadPath);
+  const exported = fs.readFileSync(downloadPath, 'utf8');
+  const placement = /height="(\d+)" viewBox="0 0 \d+ \d+" data-map-height="(\d+)"/.exec(exported);
+  assert.ok(placement && Number(placement[1]) > Number(placement[2]));
+  assert.match(
+    exported,
+    new RegExp(`class="map-legend-sheet" x="8" y="${Number(placement[2]) + 4}"`),
+  );
   const switchedMode = await page.evaluate(() => {
     (
       window as unknown as { __gamifyMapDev: { setMapMode(mode: string): void } }

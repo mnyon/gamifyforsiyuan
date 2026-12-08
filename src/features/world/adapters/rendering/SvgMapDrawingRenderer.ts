@@ -2,6 +2,7 @@
  * Deterministic SVG renderer for the parchment-and-ink map drawing model.
  * Consumes `MapDrawing` only; note semantics are resolved before this layer.
  */
+import { MAP_AREA_LABEL_TRACKING } from '../../application/labels/MapLabel.js';
 import type { WorldPoint } from '../../domain/SpatialPrimitives.js';
 import type { MapDrawing } from '../../application/rendering/MapDrawing.js';
 import type { SvgMapRenderer } from '../../application/rendering/MapDrawingRepository.js';
@@ -9,6 +10,7 @@ import { PARCHMENT_INK, type MapTheme } from '../../application/rendering/MapThe
 import type { SiteKind } from '../../application/sites/MapSite.js';
 import type { TerrainTextureKind } from '../../application/texture/TerrainTexture.js';
 import { MapSymbolLibrary } from './MapSymbols.js';
+import { renderLabelLeader } from './MapLabelLeader.js';
 import { renderRangeLayer, renderRiverLayer } from './MapFeatureRenderer.js';
 
 function escapeXml(text: string): string {
@@ -32,7 +34,15 @@ function hitAttributes(pageId: string | undefined, title: string, detail?: strin
   return `${id} data-title="${escapeXml(title)}"${meta}`;
 }
 
-function siteShape(kind: SiteKind, x: number, y: number, size: number): string {
+function siteShape(
+  symbols: MapSymbolLibrary,
+  kind: SiteKind,
+  x: number,
+  y: number,
+  size: number,
+): string {
+  const illustration = symbols.use(`landmark-${kind}`, x, y, size * 2, size * 2);
+  if (illustration) return illustration;
   const sx = x.toFixed(2);
   const sy = y.toFixed(2);
   const s = size.toFixed(2);
@@ -153,11 +163,15 @@ function scaleLayer(width: number, height: number, theme: MapTheme): string {
   </g>`;
 }
 
-function legendLayer(data: MapDrawing, theme: MapTheme): string {
+function legendLayer(
+  data: MapDrawing,
+  theme: MapTheme,
+  symbols: MapSymbolLibrary,
+): { markup: string; height: number } | undefined {
   const PARCHMENT = theme.background;
   const INK = theme.ink;
   const scale = chromeScale(data.width);
-  const kinds = [...new Set(data.site.map((site) => site.kind))].slice(0, 4);
+  const kinds = [...new Set(data.site.map((site) => site.kind))];
   const left: { label: string; draw: (x: number, y: number) => string }[] = [];
   const right: { label: string; draw: (x: number, y: number) => string }[] = [];
   if (data.city.length) {
@@ -200,37 +214,40 @@ function legendLayer(data: MapDrawing, theme: MapTheme): string {
   for (const kind of kinds) {
     right.push({
       label: SITE_LABELS[kind],
-      draw: (x, y) => siteShape(kind, x, y, 2.6 * scale),
+      draw: (x, y) => siteShape(symbols, kind, x, y, 4.4 * scale),
     });
   }
-  if (left.length + right.length < 2) return '';
+  if (!left.length && !right.length) return undefined;
 
   const rowHeight = 12 * scale;
   const titleHeight = 15 * scale;
   const padding = 8 * scale;
-  const columns = right.length ? 2 : 1;
-  const boxWidth = (columns === 2 ? 218 : 112) * scale;
-  const boxHeight = padding * 2 + titleHeight + Math.max(left.length, right.length) * rowHeight;
-  const x = 12;
-  const y = data.height - boxHeight - 12;
-  if (y < 40) return '';
+  const columns = [left, right.slice(0, 5), right.slice(5)].filter((entries) => entries.length);
+  const boxWidth = (8 + columns.length * 104) * scale;
+  const boxHeight =
+    padding * 2 + titleHeight + Math.max(...columns.map((entries) => entries.length)) * rowHeight;
+  if (data.width <= 16) return undefined;
+  const width = Math.min(boxWidth, data.width - 16);
+  const height = boxHeight * (width / boxWidth);
 
   const rows: string[] = [];
   const renderColumn = (entries: typeof left, columnX: number): void => {
     entries.forEach((entry, index) => {
-      const rowY = y + padding + titleHeight + index * rowHeight + rowHeight * 0.7;
+      const rowY = padding + titleHeight + index * rowHeight + rowHeight * 0.7;
       rows.push(
         `<g transform="translate(${(columnX + 6 * scale).toFixed(1)},${rowY.toFixed(1)})"><g fill="${PARCHMENT}" stroke="${INK}" stroke-width="${(0.9 * scale).toFixed(2)}">${entry.draw(0, 0)}</g><text x="${(12 * scale).toFixed(1)}" y="${(3 * scale).toFixed(1)}" font-size="${(9.5 * scale).toFixed(1)}">${entry.label}</text></g>`,
       );
     });
   };
-  renderColumn(left, x + padding);
-  if (columns === 2) renderColumn(right, x + padding + 112 * scale);
-  return `<g fill="${INK}" font-family="${theme.fontFamily}">
-    <rect x="${x}" y="${y.toFixed(1)}" width="${boxWidth.toFixed(1)}" height="${boxHeight.toFixed(1)}" rx="4" fill="${PARCHMENT}" opacity="0.93" stroke="${INK}" stroke-width="${(0.8 * scale).toFixed(2)}"/>
-    <text x="${(x + padding).toFixed(1)}" y="${(y + padding + titleHeight * 0.7).toFixed(1)}" font-size="${(10 * scale).toFixed(1)}" letter-spacing="1">图例</text>
+  columns.forEach((entries, index) => renderColumn(entries, padding + index * 104 * scale));
+  return {
+    height,
+    markup: `<svg class="map-legend-sheet" x="8" y="${data.height + 4}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" viewBox="0 0 ${boxWidth} ${boxHeight}" fill="${INK}" font-family="${theme.fontFamily}">
+    <rect width="100%" height="100%" rx="4" fill="${PARCHMENT}"/>
+    <text class="map-legend-title" x="${padding.toFixed(1)}" y="${(padding + titleHeight * 0.7).toFixed(1)}" font-size="${(10 * scale).toFixed(1)}" letter-spacing="1">图例</text>
     ${rows.join('')}
-  </g>`;
+  </svg>`,
+  };
 }
 
 /**
@@ -247,13 +264,19 @@ export function renderMapSvg(
   const PARCHMENT = theme.background;
   const INK = theme.ink;
   const INK_RGB = theme.inkRgb;
+  const legend = theme.chrome.legend ? legendLayer(data, theme, symbols) : undefined;
+  const sheetHeight = height + (legend ? Math.ceil(legend.height) + 8 : 0);
   const out: string[] = [];
 
   out.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" shape-rendering="geometricPrecision">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${sheetHeight}" viewBox="0 0 ${width} ${sheetHeight}" data-map-height="${height}" shape-rendering="geometricPrecision">`,
   );
   out.push(paperDefs(theme, symbols));
-  out.push(`<rect width="${width}" height="${height}" fill="${PARCHMENT}"/>`);
+  out.push(`<rect width="${width}" height="${sheetHeight}" fill="${PARCHMENT}"/>`);
+  out.push(
+    `<defs><clipPath id="map-drawing-bounds"><rect width="${width}" height="${height}"/></clipPath></defs>`,
+    '<g clip-path="url(#map-drawing-bounds)">',
+  );
   if (theme.paperTexture) {
     out.push(
       `<rect width="${width}" height="${height}" fill="${PARCHMENT}" filter="url(#paper-grain)" opacity="0.55"/>`,
@@ -328,15 +351,22 @@ export function renderMapSvg(
     out.push(`<g fill="none" stroke="${INK}" stroke-linecap="round" stroke-linejoin="round">`);
     for (const road of data.road) {
       const weight = Math.max(0, Math.min(1, road.weight));
-      const strokeWidth = ((road.hierarchy ? 0.5 : 0.6) + 1.4 * weight) * scale;
+      const main = !road.hierarchy && road.direct && weight >= 0.3;
+      const strokeWidth = (main ? 1.55 + weight * 0.9 : 0.6 + weight * 0.9) * scale;
       // Minor routes read as trails; important links read as solid roads.
       const dash = road.hierarchy
         ? ' stroke-dasharray="1 3"'
         : !road.direct || weight < 0.3
           ? ' stroke-dasharray="2 2"'
           : '';
+      const route = path(road.points, width, height);
+      if (main) {
+        out.push(
+          `<path d="${route}" stroke="${PARCHMENT}" stroke-width="${(strokeWidth + 2 * scale).toFixed(2)}"/>`,
+        );
+      }
       out.push(
-        `<path d="${path(road.points, width, height)}" stroke-width="${strokeWidth.toFixed(2)}"${dash}/>`,
+        `<path class="map-road${main ? ' map-road-main' : ''}" d="${route}" stroke-width="${strokeWidth.toFixed(2)}"${dash}/>`,
       );
     }
     out.push('</g>');
@@ -380,7 +410,7 @@ export function renderMapSvg(
       const radius = (city.r * scale).toFixed(2);
       const hitRadius = (city.r * scale + 5).toFixed(2);
       out.push(
-        `<g class="map-hit"${hitAttributes(city.pageId, city.name, city.detail)}><title>${escapeXml(city.name)}</title><circle cx="${(city.x * width).toFixed(2)}" cy="${(city.y * height).toFixed(2)}" r="${hitRadius}" fill="transparent" stroke="none" pointer-events="all"/><circle cx="${(city.x * width).toFixed(2)}" cy="${(city.y * height).toFixed(2)}" r="${radius}"/></g>`,
+        `<g class="map-hit"${hitAttributes(city.pageId, city.name, city.detail)}><title>${escapeXml(city.name)}</title><circle cx="${(city.x * width).toFixed(2)}" cy="${(city.y * height).toFixed(2)}" r="${hitRadius}" fill="transparent" stroke="none" pointer-events="all"/><circle cx="${(city.x * width).toFixed(2)}" cy="${(city.y * height).toFixed(2)}" r="${radius}" fill="${PARCHMENT}"/><circle cx="${(city.x * width).toFixed(2)}" cy="${(city.y * height).toFixed(2)}" r="${(city.r * scale * 0.32).toFixed(2)}" fill="${INK}" stroke="none"/></g>`,
       );
     }
     out.push('</g>');
@@ -388,12 +418,12 @@ export function renderMapSvg(
 
   if (data.site.length > 0) {
     out.push(`<g fill="${PARCHMENT}" stroke="${INK}" stroke-width="${(0.8 * scale).toFixed(2)}">`);
-    const size = Math.max(1.5, 3 * scale);
+    const size = 5.5 * featureScale;
     for (const site of data.site) {
       const x = (site.x * width).toFixed(2);
       const y = (site.y * height).toFixed(2);
       out.push(
-        `<g class="map-hit"${hitAttributes(site.pageId, site.tag, SITE_LABELS[site.kind])}><title>${escapeXml(site.tag)}</title><circle cx="${x}" cy="${y}" r="${(size + 3).toFixed(2)}" fill="transparent" stroke="none" pointer-events="all"/>${siteShape(site.kind, site.x * width, site.y * height, size)}</g>`,
+        `<g class="map-hit map-site"${hitAttributes(site.pageId, site.tag, SITE_LABELS[site.kind])}><title>${escapeXml(site.tag)}</title><circle cx="${x}" cy="${y}" r="${(size + 3).toFixed(2)}" fill="transparent" stroke="none" pointer-events="all"/>${siteShape(symbols, site.kind, site.x * width, site.y * height, size)}</g>`,
       );
     }
     out.push('</g>');
@@ -409,13 +439,17 @@ export function renderMapSvg(
       const x = (((box.minx + box.maxx) / 2) * width).toFixed(2);
       const fontSize = label.fontsize * scale;
       const style =
-        label.kind === 'area' ? ' font-style="italic" letter-spacing="2" opacity="0.82"' : '';
+        label.kind === 'area'
+          ? ` font-style="italic" letter-spacing="${MAP_AREA_LABEL_TRACKING}" opacity="0.82"`
+          : '';
       // `<text>` positions the alphabetic baseline; offset by roughly the
       // cap height so the stored box centre is honoured by SVG renderers
       // that do not implement dominant-baseline.
       const y = (((box.miny + box.maxy) / 2) * height + fontSize * 0.35).toFixed(2);
+      const className = `map-label-${label.kind}`;
+      out.push(renderLabelLeader(data, label, theme, className));
       out.push(
-        `<text x="${x}" y="${y}" font-size="${fontSize.toFixed(1)}"${style}>${escapeXml(label.text)}</text>`,
+        `<text class="map-label ${className}" x="${x}" y="${y}" font-size="${fontSize.toFixed(1)}" stroke="${PARCHMENT}" stroke-width="${(2.4 * scale).toFixed(2)}" paint-order="stroke" pointer-events="none"${style}>${escapeXml(label.text)}</text>`,
       );
     }
     out.push('</g>');
@@ -428,7 +462,13 @@ export function renderMapSvg(
   if (theme.chrome.title) out.push(titleLayer(data, theme));
   if (theme.chrome.compass) out.push(compassLayer(width, theme));
   if (theme.chrome.scale) out.push(scaleLayer(width, height, theme));
-  if (theme.chrome.legend) out.push(legendLayer(data, theme));
+  out.push('</g>');
+  if (legend) {
+    out.push(
+      `<path class="map-legend-divider" d="M8 ${height}H${width - 8}" stroke="${INK}" opacity="0.25"/>`,
+      legend.markup,
+    );
+  }
   out.push('</svg>');
   return out.join('\n');
 }

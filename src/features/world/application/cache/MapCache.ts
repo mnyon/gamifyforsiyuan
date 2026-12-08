@@ -68,7 +68,7 @@ const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  */
 export function mapCacheKey(atlas: NoteAtlas, options: MapCacheKeyOptions): string {
   let hash = FNV_OFFSET;
-  hash = feed(hash, 'map-v13');
+  hash = feed(hash, 'map-v16');
   hash = feed(hash, `${options.width}x${options.height}:${options.seed ?? ''}`);
   hash = feed(hash, `mode:${options.mode ?? 'seed'}:${options.layoutDigest ?? ''}`);
   hash = feed(hash, `refs:${atlas.referenceCount ?? atlas.references.length}`);
@@ -110,7 +110,7 @@ export function mapFingerprintCacheKey(
   options: MapFingerprintKeyOptions,
 ): string {
   let hash = FNV_OFFSET;
-  hash = feed(hash, 'map-v13:fast');
+  hash = feed(hash, 'map-v16:fast');
   hash = feed(hash, `${options.width}x${options.height}`);
   hash = feed(hash, `seed:${options.seed ?? ''}`);
   hash = feed(hash, `mode:${options.mode ?? 'seed'}:${options.layoutDigest ?? ''}`);

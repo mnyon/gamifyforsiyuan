@@ -15,6 +15,7 @@ export class MapViewport {
   private readonly viewport: HTMLElement;
   private readonly tooltip: HTMLElement;
   private readonly fullscreenButton: HTMLButtonElement;
+  private readonly legend: HTMLDetailsElement;
   private clickTimer?: number;
   private zoom = 1;
   private panX = 0;
@@ -41,6 +42,7 @@ export class MapViewport {
     this.viewport = required(panel, '.map-viewport');
     this.tooltip = required(panel, '.map-tooltip');
     this.fullscreenButton = required(panel, '[data-fullscreen]') as HTMLButtonElement;
+    this.legend = required(panel, '.map-legend') as HTMLDetailsElement;
     required(panel, '[data-zoom-out]').onclick = () => this.zoomBy(1 / 1.25);
     required(panel, '[data-zoom-in]').onclick = () => this.zoomBy(1.25);
     this.fullscreenButton.onclick = () => this.setImmersive(!this.immersive);
@@ -65,14 +67,22 @@ export class MapViewport {
 
   show(svg: string): void {
     this.hideTooltip();
-    const size = /<svg[^>]*width="([\d.]+)"[^>]*height="([\d.]+)"/.exec(svg);
-    this.mapSize = {
-      width: Number(size?.[1] ?? 640),
-      height: Number(size?.[2] ?? 400),
-    };
     const holder = document.createElement('div');
     holder.className = 'map-canvas';
     holder.innerHTML = svg;
+    const drawing = holder.querySelector('svg');
+    this.mapSize = {
+      width: Number(drawing?.getAttribute('width')) || 640,
+      height:
+        Number(drawing?.getAttribute('data-map-height') ?? drawing?.getAttribute('height')) || 400,
+    };
+    drawing?.setAttribute('height', String(this.mapSize.height));
+    drawing?.querySelector('.map-legend-divider')?.remove();
+    const legend = drawing?.querySelector('.map-legend-sheet');
+    legend?.removeAttribute('x');
+    legend?.removeAttribute('y');
+    required(this.legend, '.map-legend-content').replaceChildren(...(legend ? [legend] : []));
+    this.legend.hidden = !legend;
     this.viewport.replaceChildren(holder);
     this.setLoading(false);
     this.resetView();
@@ -80,6 +90,9 @@ export class MapViewport {
 
   clear(): void {
     this.viewport.replaceChildren();
+    required(this.legend, '.map-legend-content').replaceChildren();
+    this.legend.hidden = true;
+    this.legend.open = this.immersive;
     this.hideTooltip();
   }
 
@@ -108,6 +121,7 @@ export class MapViewport {
   setImmersive(value: boolean): void {
     this.immersive = value;
     this.panel.classList.toggle('immersive', value);
+    this.legend.open = value;
     this.fullscreenButton.textContent = value ? '退出全屏' : '全屏';
     this.fullscreenButton.setAttribute('aria-label', value ? '退出全屏' : '全屏查看地图');
     mapDebug('fullscreen', { value });
@@ -145,6 +159,8 @@ export class MapViewport {
     const x = (-this.panX / this.zoom) * (this.mapSize.width / stageWidth);
     const y = (-this.panY / this.zoom) * (this.mapSize.height / stageHeight);
     svg.setAttribute('viewBox', `${x} ${y} ${viewWidth} ${viewHeight}`);
+    const displayScale = Math.min(stageWidth / viewWidth, stageHeight / viewHeight);
+    this.stage.classList.toggle('map-labels-compact', displayScale < 0.85);
   }
 
   private clampPan(): void {

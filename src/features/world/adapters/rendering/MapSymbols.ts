@@ -1,3 +1,5 @@
+import { MAP_LANDMARK_SYMBOLS } from './MapLandmarkSymbols.js';
+
 export interface MapSymbolAsset {
   id: string;
   viewBox: string;
@@ -48,6 +50,7 @@ export const INK_SYMBOLS: readonly MapSymbolAsset[] = [
     viewBox: '662 142 25 48',
     body: KENNEY_TREE,
   },
+  ...MAP_LANDMARK_SYMBOLS,
 ] as const;
 
 const PNG_IMAGE_TAG =

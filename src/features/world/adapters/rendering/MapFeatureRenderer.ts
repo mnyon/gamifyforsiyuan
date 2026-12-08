@@ -72,7 +72,7 @@ function samplePath(points: readonly ScreenPoint[], step: number, maxSamples: nu
   return samples;
 }
 
-/** Rich rivers: soft underlay, two banks, a main channel and sparse ripples. */
+/** Use a single fine stroke on short waterways and reserve banks for long channels. */
 export function renderRiverLayer(
   data: MapDrawing,
   symbols: MapSymbolLibrary,
@@ -83,13 +83,20 @@ export function renderRiverLayer(
     const points = screenPoints(line, data.width, data.height);
     if (points.length < 2) return;
     const length = polylineLength(points);
-    const width = Math.min(4.2 * scale, (1.5 + length / 190) * scale);
+    const channel = pathData(points);
+    const referenceLength = (length * 640) / data.width;
+    if (referenceLength < 95) {
+      out.push(
+        `<path class="map-river-tributary" d="${channel}" stroke-width="${(0.72 * scale).toFixed(2)}" opacity="0.5"/>`,
+      );
+      return;
+    }
+    const width = Math.min(1.6, 0.9 + referenceLength / 450) * scale;
     out.push(
       `<g class="map-river" data-river-index="${index}">` +
-        `<path class="map-river-underlay" d="${pathData(points)}" stroke-width="${(width * 3.2).toFixed(2)}" opacity="0.12"/>` +
         `<path class="map-river-bank" d="${pathData(offsetPath(points, width * 1.55))}" stroke-width="${(0.65 * scale).toFixed(2)}" opacity="0.42"/>` +
         `<path class="map-river-bank" d="${pathData(offsetPath(points, -width * 1.55))}" stroke-width="${(0.65 * scale).toFixed(2)}" opacity="0.42"/>` +
-        `<path class="map-river-main" d="${pathData(points)}" stroke-width="${width.toFixed(2)}"/>`,
+        `<path class="map-river-main" d="${channel}" stroke-width="${width.toFixed(2)}" opacity="0.72"/>`,
     );
     const ripples = samplePath(points, Math.max(48, 60 * scale), 10);
     if (ripples.length && symbols.has('ripple')) {
@@ -133,7 +140,7 @@ export function renderRangeLayer(
     );
     const peaks = samplePath(points, Math.max(36, 40 * scale), 30);
     if (peaks.length) {
-      out.push('<g class="map-peaks">');
+      out.push('<g class="map-peaks" opacity="0.65">');
       peaks.forEach((sample, peakIndex) => {
         const height = (21 + importance * 11 + (peakIndex % 3) * 1.6) * scale;
         const width = height * 1.25;

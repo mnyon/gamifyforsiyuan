@@ -5,6 +5,7 @@ import { PointGrid } from '../../domain/SpatialHash.js';
 import type { WorldGraph } from '../../domain/WorldGraph.js';
 import {
   cullOverlappingLabels,
+  MAP_AREA_LABEL_TRACKING,
   type FontMetrics,
   type MapLabelContext,
   type MapLabel,
@@ -18,6 +19,7 @@ import type { RandomSource } from '../../application/shared/GenerationPorts.js';
 interface Candidate {
   label: number;
   position: WorldPoint;
+  anchor?: WorldPoint;
   box: WorldRect;
   base: number;
   area: number;
@@ -138,27 +140,20 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     });
   }
 
-  const markerBoxes: { box: WorldRect; label: number }[] = [];
+  const markerBoxes: WorldRect[] = [];
   for (const city of cities) {
     const r = 10 * scaleX * pixelScale * markerSize(city.weight);
-    markerBoxes.push({
-      box: textBox(city.position, r * 2, r * 2),
-      label: cityIndex.get(city.id)!,
-    });
+    markerBoxes.push(textBox(city.position, r * 2, r * 2));
   }
   for (const town of towns) {
     const r = 5 * scaleX * pixelScale * markerSize(town.weight);
-    markerBoxes.push({
-      box: textBox(town.position, r * 2, r * 2),
-      label: townIndex.get(town.id)!,
-    });
+    markerBoxes.push(textBox(town.position, r * 2, r * 2));
   }
-  const siteRadius = Math.min(extents.width, extents.height) * 0.012;
+  const siteRadius = 7 * Math.max(0.72, Math.min(2.5, imgWidth / 640));
+  const siteWidth = siteRadius * scaleX * 2;
+  const siteHeight = siteRadius * scaleY * 2;
   for (const site of ctx.sites ?? []) {
-    markerBoxes.push({
-      box: textBox(site.position, siteRadius * 2, siteRadius * 2),
-      label: -1,
-    });
+    markerBoxes.push(textBox(site.position, siteWidth, siteHeight));
   }
 
   const cell = Math.max(1e-6, extents.width / 120);
@@ -172,8 +167,11 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
   for (let index = 0; index < specs.length; index++) {
     const spec = specs[index];
     const box = spec.font.layout(spec.text);
-    const width = box.width * scaleX * pixelScale;
-    const height = box.height * scaleY * pixelScale;
+    const tracking =
+      spec.kind === 'area' ? Array.from(spec.text).length * MAP_AREA_LABEL_TRACKING : 0;
+    // Reserve room for the parchment halo and differing fallback font bearings.
+    const width = (box.width * pixelScale + tracking + 5) * scaleX;
+    const height = (box.height * pixelScale + 5) * scaleY;
 
     if (spec.area > 0) {
       const territory = spec.area - 1;
@@ -205,8 +203,7 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
         const total = Math.max(1, same + other + water);
         const orientation = ((same + water * 0.15 - other) / total) * 50;
         const edge = insideExtents(rect, extents) ? 0 : -100;
-        const markerScore =
-          -10 * markerBoxes.filter((m) => m.label !== index && rectsOverlap(rect, m.box)).length;
+        const markerScore = -35 * markerBoxes.filter((m) => rectsOverlap(rect, m)).length;
         const base =
           (edge +
             markerScore +
@@ -244,20 +241,18 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     }
     if (!marker) continue;
 
-    const baseDistance = markerRadius + Math.max(width, height) * 0.6 + 3 * scaleX * pixelScale;
-
     for (const offset of MARKER_OFFSETS) {
       const length = Math.hypot(offset.x, offset.y);
       if (length < 1e-9) continue;
-      const distance = baseDistance * (0.9 + (length - 1) * 0.35);
-      const position: WorldPoint = {
-        x: marker.x + (offset.x / length) * distance,
-        y: marker.y + (offset.y / length) * distance,
-      };
+      const dx = offset.x / length;
+      const dy = offset.y / length;
+      const labelClearance = (Math.abs(dx) * width + Math.abs(dy) * height) / 2;
+      const gap = markerRadius + scaleX * (2 + (length - 1) * 8);
+      const distance = labelClearance + gap;
+      const position: WorldPoint = { x: marker.x + dx * distance, y: marker.y + dy * distance };
       const rect = textBox(position, width, height);
       const edge = insideExtents(rect, extents) ? 0 : -100;
-      const markerScore =
-        -10 * markerBoxes.filter((m) => m.label !== index && rectsOverlap(rect, m.box)).length;
+      const markerScore = -35 * markerBoxes.filter((m) => rectsOverlap(rect, m)).length;
       const base =
         (edge +
           markerScore +
@@ -270,6 +265,7 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
       candidates[index].push({
         label: index,
         position,
+        anchor: marker,
         box: rect,
         base,
         area: 0,
@@ -296,7 +292,7 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     let total = 0;
     for (let i = 0; i < specs.length; i++) {
       if (candidates[i].length === 0) continue;
-      total += candidates[i][current[i]].base;
+      total -= candidates[i][current[i]].base;
       for (let j = i + 1; j < specs.length; j++) {
         if (candidates[j].length === 0) continue;
         if (rectsOverlap(candidates[i][current[i]].box, candidates[j][current[j]].box)) {
@@ -325,7 +321,7 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
 
     const oldBox = candidates[label][oldCandidate].box;
     const newBox = candidates[label][newCandidate].box;
-    let delta = candidates[label][newCandidate].base - candidates[label][oldCandidate].base;
+    let delta = candidates[label][oldCandidate].base - candidates[label][newCandidate].base;
 
     for (let j = 0; j < specs.length; j++) {
       if (j === label || candidates[j].length === 0) continue;
@@ -364,6 +360,7 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
       fontface: specs[i].font.name,
       fontsize: specs[i].font.size * pixelScale,
       position: extents.normalized(c.position),
+      ...(c.anchor ? { anchor: extents.normalized(c.anchor) } : {}),
       extents: {
         minx: Math.min(nw.x, ne.x),
         miny: Math.min(nw.y, ne.y),

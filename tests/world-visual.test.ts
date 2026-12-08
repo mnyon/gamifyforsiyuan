@@ -73,8 +73,11 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.match(first.svg, /id="paper-grain"/);
   assert.match(first.svg, /id="map-vignette"/);
   assert.match(first.svg, /笔记世界/);
+  assert.match(first.svg, /class="map-legend-sheet" x="8" y="304"/);
   assert.match(first.svg, /图例/);
   assert.match(first.svg, /主干道/);
+  assert.match(first.svg, /class="map-road map-road-main"/);
+  assert.match(first.svg, /class="map-label map-label-city"/);
   assert.match(first.svg, /小径/);
   assert.match(first.svg, />N<\/text>/);
   assert.match(first.svg, /data-page-id=/);
@@ -85,6 +88,10 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.match(first.svg, /id="map-symbol-peak"/);
   assert.match(first.svg, /id="map-symbol-ripple"/);
   assert.match(first.svg, /id="map-symbol-tree"/);
+  assert.match(first.svg, /<use href="#map-symbol-landmark-port"/);
+  assert.match(first.svg, /<use href="#map-symbol-landmark-farm"/);
+  assert.match(first.svg, /<use href="#map-symbol-landmark-mountain"/);
+  assert.match(first.svg, /<use href="#map-symbol-landmark-market"/);
   assert.doesNotMatch(first.svg, /<script|javascript:/i);
 
   const colors = new Set(
@@ -93,7 +100,7 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.deepEqual([...colors].sort(), ['#2b241c', '#f4ecd8']);
   assert.equal(
     createHash('sha256').update(first.svg).digest('hex'),
-    'c00ae2295d0d8d3e3c17ae67805f22231653970bca1ca06e2d9ea89576fadcc8',
+    'e2b17f527d9cf03b0fd5b48b7847619b9bab9a5bb04cd1c037d3f5ffbb51d14c',
   );
 
   const featured = renderMapSvg({
@@ -112,6 +119,10 @@ test('visual chrome is deterministic, monochrome and complete', () => {
     ],
     river: [
       [
+        { x: 0.1, y: 0.7 },
+        { x: 0.13, y: 0.72 },
+      ],
+      [
         { x: 0.2, y: 0.8 },
         { x: 0.4, y: 0.6 },
         { x: 0.6, y: 0.7 },
@@ -122,7 +133,8 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.match(featured, /class="map-ridge"/);
   assert.match(featured, /class="map-peaks"/);
   assert.match(featured, /<use href="#map-symbol-peak"/);
-  assert.match(featured, /class="map-river-bank"/);
+  assert.match(featured, /class="map-river-tributary"/);
+  assert.equal([...featured.matchAll(/class="map-river-bank"/g)].length, 2);
   assert.match(featured, /class="map-river-ripples"/);
   assert.doesNotMatch(featured, /<script|javascript:/i);
 

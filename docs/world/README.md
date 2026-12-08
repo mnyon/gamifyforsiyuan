@@ -68,6 +68,7 @@ Seed 只负责细节，稳定性来自稳定 ID 和持久锚点。
 | [generation.md](generation.md) | FancyWorld 生成管线、浏览器装配与当前参数 |
 | [feature-assets.md](feature-assets.md) | 山川/河流符号、素材包格式、读取与缓存规则 |
 | [semantic-first.md](semantic-first.md) | 先读：语义设计理念、大陆/区域布局、地形约束与 Seed 的新角色 |
+| [semantic-extension.md](semantic-extension.md) | 语义扩展入口、当前接线与兼容验证 |
 | [chronicle.md](chronicle.md) | 世界志事实、配置、地貌命名与开发者编辑器 |
 | [ui-integration.md](ui-integration.md) | 主面板按钮、`MapPanel` 与样式 |
 | [boundary-probe.md](boundary-probe.md) | 上游参数边界实测结论（时效性说明） |

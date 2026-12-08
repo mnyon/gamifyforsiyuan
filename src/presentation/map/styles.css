@@ -110,10 +110,37 @@
   border-radius: 50%;
   animation: map-spin 1s linear infinite;
 }
-.map-canvas svg {
+.map-canvas {
+  height: 100%;
+}
+.map-canvas > svg {
   display: block;
   width: 100%;
   height: 100%;
+}
+.map-labels-compact :is(.map-label-town, .map-site) {
+  display: none;
+}
+.map-legend {
+  flex: 0 0 auto;
+  padding: 5px 4px 0;
+  font-size: 12px;
+}
+.map-legend summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.map-legend-content {
+  max-height: 22vh;
+  overflow: auto;
+  margin-top: 4px;
+}
+.map-legend-content svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: #f4ecd8;
+  border-radius: 6px;
 }
 .map-hit {
   cursor: pointer;
