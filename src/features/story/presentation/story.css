@@ -1,6 +1,7 @@
 .story-lamp {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right));
+  /* Use SiYuan's published dock width so the lamp sits flush against its edge. */
+  right: max(var(--b3-ui-dock-width, 34px), env(safe-area-inset-right));
   bottom: calc(16px + env(safe-area-inset-bottom));
   z-index: 2;
   width: 46px;

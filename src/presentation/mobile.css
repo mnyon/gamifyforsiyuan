@@ -43,6 +43,9 @@
   bottom: calc(18px + env(safe-area-inset-bottom));
   max-width: calc(100vw - 24px);
 }
+:host(.mobile) .story-lamp {
+  right: max(16px, env(safe-area-inset-right));
+}
 @keyframes mobile-rise {
   from {
     opacity: 0;
