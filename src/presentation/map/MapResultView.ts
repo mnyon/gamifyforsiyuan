@@ -34,8 +34,8 @@ export class MapResultView {
     summary?: string,
     chronicle?: WorldChronicle,
   ): void {
-    this.onShow(svg);
     this.viewport.show(svg);
+    this.onShow(svg);
     this.setChronicle(chronicle);
     mapDebug('show', {
       pages,

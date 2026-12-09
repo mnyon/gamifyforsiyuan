@@ -15,6 +15,9 @@
 - [Todo、编辑进度与奖励结算](features/progress.md)
 - [凭据与 Habitica 会话](features/connection.md)
 - [世界地图](world/README.md)
+- [故事相遇与咖啡屋](features/story.md)
+- [剧情与内容创作指南](story-authoring.md)
+- [功能截图目录与表达档案](screenshot-catalog/README.md)
 - [领域术语表](glossary.md)
 
 世界地图的详细设计、运行时、视觉、交互、平台和许可说明都在 [world/](world/)。

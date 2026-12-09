@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readStorySource } from './story-source.js';
 
+readStorySource();
 const root = fileURLToPath(new URL('../', import.meta.url));
 const testBuild = process.argv.includes('--test-mode');
 const out = path.join(root, 'dist', ...(testBuild ? ['test'] : []), 'gamify-for-siyuan');

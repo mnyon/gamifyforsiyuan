@@ -1,0 +1,179 @@
+import {
+  storyChoiceKinds,
+  type MapVisitorContent,
+  type StoryCharacter,
+  type StoryContent,
+  type StoryDialogue,
+  type StoryLayer,
+} from './StoryContent.js';
+
+export const storyAssetName = /^story-[a-z0-9]+(?:-[a-z0-9]+)*\.png$/;
+
+function invalid(path: string, message: string): never {
+  throw new Error(`${path} · ${message}`);
+}
+
+function record(value: unknown, path: string): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid(path, '应为对象');
+  return value as Record<string, unknown>;
+}
+
+function text(value: unknown, path: string): string {
+  if (typeof value !== 'string' || !value.trim()) return invalid(path, '请填写文字');
+  return value;
+}
+
+function id(value: unknown, path: string): string {
+  const name = text(value, path);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name))
+    return invalid(path, '编号只能用小写英文字母、数字和连字符');
+  return name;
+}
+
+function percent(value: unknown, path: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100)
+    return invalid(path, '百分比应在 0 到 100 之间');
+  return value;
+}
+
+function list(value: unknown, path: string): unknown[] {
+  if (!Array.isArray(value)) return invalid(path, '应为列表');
+  return value;
+}
+
+function unique(entries: readonly { id: string }[], path: string): void {
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (seen.has(entry.id)) invalid(path, `编号重复「${entry.id}」`);
+    seen.add(entry.id);
+  }
+}
+
+export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>): StoryContent {
+  function asset(value: unknown, path: string): string {
+    const name = text(value, path);
+    if (!storyAssetName.test(name)) return invalid(path, '请使用 story- 开头的 PNG 文件名');
+    if (assets && !assets.has(name)) return invalid(path, `找不到素材「${name}」`);
+    return name;
+  }
+
+  function layer(value: unknown, path: string): StoryLayer {
+    const art = record(value, path);
+    const x = percent(art.x, path + '.x');
+    const y = percent(art.y, path + '.y');
+    const width = percent(art.width, path + '.width');
+    if (width === 0 || x + width > 100 || y === 100)
+      return invalid(path, '请将图层放在画面内，并设置大于零的宽度');
+    return { asset: asset(art.asset, path + '.asset'), x, y, width };
+  }
+
+  function character(value: unknown, path: string): StoryCharacter {
+    const guest = record(value, path);
+    return { label: text(guest.label, path + '.label'), art: layer(guest.art, path + '.art') };
+  }
+
+  function dialogue(value: unknown, index: number): StoryDialogue {
+    const raw = record(value, `dialogues[${index}]`);
+    const key = id(raw.id, `dialogues[${index}].id`);
+    const path = `对话「${key}」`;
+    const lines = list(raw.lines, path + '的台词').map((value, index) => {
+      const field = `${path}台词 ${index + 1}`;
+      const line = record(value, field);
+      return {
+        id: id(line.id, field + '.id'),
+        text: text(line.text, field + '.text'),
+        ...(line.sprite !== undefined && { sprite: asset(line.sprite, field + '.sprite') }),
+      };
+    });
+    if (!lines.length) invalid(path, '至少需要一句台词');
+    const choices = list(raw.choices, path + '的选项').map((value, index) => {
+      const field = `${path}选项 ${index + 1}`;
+      const choice = record(value, field);
+      const kind = storyChoiceKinds.find((candidate) => candidate === choice.kind);
+      if (!kind) return invalid(field, '请选择已有的选项动作');
+      return {
+        id: id(choice.id, field + '.id'),
+        label: text(choice.label, field + '.label'),
+        kind,
+        target: id(choice.target, field + '.target'),
+      };
+    });
+    unique(lines, path + '的台词');
+    unique(choices, path + '的选项');
+    return { id: key, lines, choices };
+  }
+
+  const root = record(value, '故事');
+  if (root.version !== 2) invalid('version', '故事配置版本应为 2');
+  const dialogues = list(root.dialogues, 'dialogues').map(dialogue);
+  unique(dialogues, '对话');
+  const byId = new Map(dialogues.map((entry) => [entry.id, entry] as const));
+  function dialogueId(value: unknown, path: string): string {
+    const key = id(value, path);
+    if (!byId.has(key)) invalid(path, `找不到对话「${key}」`);
+    return key;
+  }
+  for (const entry of dialogues)
+    for (const choice of entry.choices)
+      dialogueId(choice.target, `对话「${entry.id}」的选项「${choice.id}」`);
+
+  const cafe = record(root.cafe, 'cafe');
+  const reunion = record(cafe.reunion, 'cafe.reunion');
+  const firstDialogue = dialogueId(cafe.firstDialogue, 'cafe.firstDialogue');
+  const reunionDialogue = dialogueId(reunion.dialogue, 'cafe.reunion.dialogue');
+  const reunionTrigger = dialogueId(reunion.afterDialogue, 'cafe.reunion.afterDialogue');
+  if (!byId.get(reunionTrigger)?.choices.some((choice) => choice.kind === 'remember-dialogue'))
+    invalid('cafe.reunion.afterDialogue', '触发重逢的对话需要有「记住交谈」选项');
+
+  // Follow each branch as the same speaker, visiting each dialogue only once even in a loop.
+  const regularDialogues = new Set([firstDialogue, reunionDialogue]);
+  for (const key of regularDialogues) {
+    for (const choice of byId.get(key)?.choices ?? []) {
+      if (choice.kind === 'report-tidying')
+        invalid(
+          `对话「${key}」的选项「${choice.id}」`,
+          '窗边常客的对话不能使用「回报整理后继续」。请改用其他动作，或将整理回报留在羊女士或旅伴的分支中。',
+        );
+      regularDialogues.add(choice.target);
+    }
+  }
+
+  function visitor(value: unknown, path: string): MapVisitorContent {
+    const entry = record(value, path);
+    const map = record(entry.map, path + '.map');
+    const visits = record(entry.dialogues, path + '.dialogues');
+    return {
+      guest: character(entry.guest, path + '.guest'),
+      map: {
+        avatar: asset(map.avatar, path + '.map.avatar'),
+        label: text(map.label, path + '.map.label'),
+        nearby: text(map.nearby, path + '.map.nearby'),
+        recalled: text(map.recalled, path + '.map.recalled'),
+        confirmed: text(map.confirmed, path + '.map.confirmed'),
+      },
+      dialogues: {
+        invited: dialogueId(visits.invited, path + '.dialogues.invited'),
+        reported: dialogueId(visits.reported, path + '.dialogues.reported'),
+      },
+    };
+  }
+  return {
+    version: 2,
+    cafe: {
+      background: asset(cafe.background, 'cafe.background'),
+      firstDialogue,
+      regular: character(cafe.regular, 'cafe.regular'),
+      reunion: {
+        afterDialogue: reunionTrigger,
+        dialogue: reunionDialogue,
+        sprite: asset(reunion.sprite, 'cafe.reunion.sprite'),
+        props: list(reunion.props, 'cafe.reunion.props').map((value, index) =>
+          layer(value, `cafe.reunion.props[${index}]`),
+        ),
+      },
+    },
+    sheep: visitor(root.sheep, 'sheep'),
+    partner: visitor(root.partner, 'partner'),
+    dialogues,
+  };
+}

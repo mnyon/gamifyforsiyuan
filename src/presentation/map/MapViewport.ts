@@ -248,7 +248,7 @@ export class MapViewport {
     );
     this.stage.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.canvas()) return;
-      if ((event.target as Element | null)?.closest?.('.map-zoom')) return;
+      if ((event.target as Element | null)?.closest?.('.map-zoom, .map-story-marker')) return;
       this.hideTooltip();
       this.drag = {
         pointerId: event.pointerId,
@@ -313,7 +313,7 @@ export class MapViewport {
       }, 220);
     });
     this.stage.addEventListener('dblclick', (event) => {
-      if ((event.target as Element | null)?.closest?.('.map-zoom')) return;
+      if ((event.target as Element | null)?.closest?.('.map-zoom, .map-story-marker')) return;
       if (this.clickTimer) {
         clearTimeout(this.clickTimer);
         this.clickTimer = undefined;

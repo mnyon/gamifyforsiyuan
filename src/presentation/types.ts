@@ -97,6 +97,7 @@ export interface ViewOptions {
   mapCache?: MapCacheStore;
   worldSeed?: WorldSeedStore;
   worldLayout?: SemanticLayoutStore;
+  story?: import('../features/story/application/Story.js').Story;
   coinSkinPreferences: CoinSkinPreferences;
 }
 export interface ViewSnapshot {

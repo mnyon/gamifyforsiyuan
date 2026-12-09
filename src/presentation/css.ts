@@ -10,6 +10,7 @@ import coin from './styles.coin.css';
 import skins from './coin-skins/styles.css';
 import map from './map/styles.css';
 import guild from '../features/task/presentation/guild.css';
+import story from '../features/story/presentation/story.css';
 import mobile from './mobile.css';
 
 /** Load shared styles before feature styles and apply mobile overrides last. */
@@ -26,5 +27,6 @@ export const PLUGIN_CSS = [
   skins,
   map,
   guild,
+  story,
   mobile,
 ].join('\n');

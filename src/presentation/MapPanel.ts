@@ -19,6 +19,8 @@ import { MapViewport } from './map/MapViewport.js';
 import { SemanticMapFlow } from './map/SemanticMapFlow.js';
 import { MapWorldSeed } from './map/MapWorldSeed.js';
 import { MapResultView } from './map/MapResultView.js';
+import { MapStory } from './map/MapStory.js';
+import type { Story } from '../features/story/application/Story.js';
 import type { MapDevApi, MapPanelToggle, MapSnapshot } from './map/types.js';
 import { MapCache, type MapCacheStore } from '../features/world/application/cache/MapCache.js';
 import type { ChronicleFacts } from '../features/world/application/chronicle/ChronicleFacts.js';
@@ -41,6 +43,8 @@ export class MapPanel {
   private readonly panel: HTMLElement;
   private readonly mapViewport: MapViewport;
   private readonly result: MapResultView;
+  private readonly storyMap?: MapStory;
+  private storySemantics?: GenerateWorldMapCommand['semantics'];
   private readonly exporter: MapExporter;
   private readonly filterControls: MapFilterControls;
   private readonly filterRunner: MapFilterRunner;
@@ -67,12 +71,14 @@ export class MapPanel {
     cacheStore?: MapCacheStore,
     worldSeedStore?: WorldSeedStore,
     worldLayoutStore?: SemanticLayoutStore,
+    story?: Story,
   ) {
     this.cache = new MapCache(PERSISTENT_CACHE_TTL, cacheStore);
     this.worldSeed = new MapWorldSeed(worldSeedStore);
     this.semanticMap = new SemanticMapFlow(worldLayoutStore);
     this.trigger = required(root, '.map-toggle');
     this.panel = required(root, '.map-panel');
+    if (story) this.storyMap = new MapStory(this.panel, story);
     const filters = required(this.panel, '.map-filters');
     this.mapViewport = new MapViewport(this.panel, {
       openNote: (pageId) => this.view.openNote(pageId),
@@ -80,6 +86,10 @@ export class MapPanel {
     });
     this.result = new MapResultView(this.panel, this.mapViewport, (svg) => {
       this.lastSvg = svg;
+      this.storyMap?.show(
+        this.mapViewport.stageElement,
+        this.isOpen ? this.storySemantics : undefined,
+      );
     });
     this.exporter = new MapExporter({
       say: (message) => this.say(message),
@@ -109,9 +119,10 @@ export class MapPanel {
       },
       setSnapshot: (snapshot) => {
         this.snapshot = snapshot;
+        this.storySemantics = this.lastCommand?.semantics;
       },
       setLoading: (value) => this.mapViewport.setLoading(value),
-      clear: () => this.mapViewport.clear(),
+      clear: () => this.clearDrawing(),
       say: (message) => this.say(message),
       show: (svg, pages, references, timings, cached, summary, chronicle) =>
         this.result.show(svg, pages, references, timings, cached, summary, chronicle),
@@ -132,6 +143,7 @@ export class MapPanel {
       },
       setSnapshot: (snapshot) => {
         this.snapshot = snapshot;
+        this.storySemantics = undefined;
       },
       show: (svg, pages, references, timings, cached, summary, chronicle) =>
         this.result.show(svg, pages, references, timings, cached, summary, chronicle),
@@ -152,6 +164,7 @@ export class MapPanel {
       },
       setSnapshot: (snapshot) => {
         this.snapshot = snapshot;
+        this.storySemantics = this.lastCommand?.semantics;
       },
       setAtlas: (atlas) => {
         this.currentAtlas = atlas;
@@ -159,7 +172,7 @@ export class MapPanel {
       renderFilters: (atlas) => this.filterControls.render(atlas),
       hideFilters: () => this.filterControls.hide(),
       setLoading: (value) => this.mapViewport.setLoading(value),
-      clear: () => this.mapViewport.clear(),
+      clear: () => this.clearDrawing(),
       clearChronicle: () => this.result.clearChronicle(),
     });
     required(this.panel, '[data-export-image]').onclick = () => this.exporter.exportImage();
@@ -202,6 +215,11 @@ export class MapPanel {
 
   private say(message: string): void {
     this.result.say(message);
+  }
+
+  private clearDrawing(): void {
+    this.storyMap?.clear();
+    this.mapViewport.clear();
   }
 
   private reveal(): void {
@@ -303,7 +321,7 @@ export class MapPanel {
     if (this.panel.hidden) return false;
     this.panel.hidden = true;
     this.trigger.setAttribute('aria-expanded', 'false');
-    this.mapViewport.clear();
+    this.clearDrawing();
     this.result.clearChronicle();
     this.onToggle(false);
     if (restoreFocus) this.trigger.focus();
@@ -325,7 +343,9 @@ export class MapPanel {
     this.filterControls.hide();
     this.lastCommand = undefined;
     this.snapshot = undefined;
+    this.storySemantics = undefined;
     this.panel.hidden = true;
+    this.storyMap?.clear();
     this.result.clearChronicle();
     this.mapViewport.destroy();
     this.trigger.disabled = false;

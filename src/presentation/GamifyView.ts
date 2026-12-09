@@ -46,6 +46,7 @@ import { SceneSky } from './sky.js';
 import { avatarSignature, buildAvatar } from './avatar.js';
 import { CoinSkinSettings } from './coin-skins/CoinSkinSettings.js';
 import { MapPanel } from './MapPanel.js';
+import { StoryRoom } from '../features/story/presentation/StoryRoom.js';
 
 /**
  * Card shell: settings, lifecycle, the account snapshot and sound. The
@@ -78,6 +79,7 @@ export class GamifyView {
   audio?: AudioContext;
   lastSound = 0;
   opener?: HTMLElement;
+  private readonly storyRoom?: StoryRoom;
   avatarKey: string | null = null;
   constructor({
     css,
@@ -92,6 +94,7 @@ export class GamifyView {
     mapCache,
     worldSeed,
     worldLayout,
+    story,
     coinSkinPreferences,
   }: ViewOptions) {
     this.onOpenNote = onOpenNote;
@@ -168,7 +171,9 @@ export class GamifyView {
       mapCache,
       worldSeed,
       worldLayout,
+      story,
     );
+    if (story) this.storyRoom = new StoryRoom(this.root, story);
     required(form, ':scope > .privacy').textContent =
       '凭据仅用于 Habitica，不上传笔记内容。未开启同步时仅保存在当前设备。';
     form.onsubmit = async (event) => {
@@ -431,6 +436,7 @@ export class GamifyView {
     this.effects.feedback(message, celebrate, point, emitStars);
   }
   destroy() {
+    this.storyRoom?.destroy();
     this.mapPanel.destroy();
     this.coinSkinSettings.close();
     this.adventure?.destroy();

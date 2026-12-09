@@ -62,6 +62,9 @@ import { RewardFlow } from './rewardFlow.js';
 import { ActivityLedgerFlow } from './activityLedgerFlow.js';
 import { createEngine, readTestState as readPersistedTestState } from './testFlow.js';
 import { ViewFlow } from './viewFlow.js';
+import { Story } from '../features/story/application/Story.js';
+import { DEFAULT_STORY_CONTENT } from '../features/story/application/DefaultStoryContent.js';
+import { LocalStoryStore } from '../features/story/adapters/LocalStoryStore.js';
 
 export default class GamifyForSiYuan extends Plugin {
   disposed = false;
@@ -207,6 +210,14 @@ export default class GamifyForSiYuan extends Plugin {
       mapCache: new SiYuanMapCacheStore(this.name),
       worldSeed: new SiYuanWorldSeedStore(this.name),
       worldLayout: new SiYuanWorldLayoutStore(this.name),
+      story: new Story(
+        new LocalStoryStore(
+          this.testMode ? this.storeKey + ':test' : this.storeKey,
+          localStorage,
+          supportsWebLocks() ? navigator.locks : undefined,
+        ),
+        DEFAULT_STORY_CONTENT,
+      ),
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),
       onExportDiagnostics: this.diagnostics ? () => this.exportDiagnostics() : undefined,

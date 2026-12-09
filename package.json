@@ -22,6 +22,8 @@
     "verify:semantic": "node --import tsx tools/verify-semantic-layout.ts",
     "verify:map": "node --import tsx tools/verify-map-open.ts",
     "chronicle:editor": "node --import tsx tools/chronicle-editor-server.ts",
+    "story:editor": "node --import tsx tools/story-editor-server.ts",
+    "verify:story": "node --import tsx tools/verify-story-editor.ts",
     "benchmark:world": "node --import tsx tools/benchmark-world.ts",
     "deploy": "node --import tsx tools/deploy.ts"
   },

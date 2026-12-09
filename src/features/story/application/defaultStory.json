@@ -1,0 +1,193 @@
+{
+  "version": 2,
+  "cafe": {
+    "background": "story-cafe.png",
+    "firstDialogue": "cafe-greeting",
+    "regular": {
+      "label": "和窗边的常客交谈",
+      "art": { "asset": "story-regular-quiet.png", "x": 43, "y": 24, "width": 25 }
+    },
+    "reunion": {
+      "afterDialogue": "cafe-rain",
+      "dialogue": "cafe-reunion",
+      "sprite": "story-regular-smiling.png",
+      "props": [{ "asset": "story-second-cup.png", "x": 71, "y": 55, "width": 6 }]
+    }
+  },
+  "sheep": {
+    "guest": {
+      "label": "和羊女士交谈",
+      "art": { "asset": "story-sheep-seated.png", "x": 81, "y": 36, "width": 16 }
+    },
+    "map": {
+      "avatar": "story-sheep-avatar.png",
+      "label": "查看羊女士",
+      "nearby": "好几处引用都指向「{title}」。我沿着它们走到这儿了。要不要挑一页，我们从那里理起？",
+      "recalled": "我还记得我们挑的那一页。待会儿到屋里坐吧。",
+      "confirmed": "好，就从这一页开始。等你想歇歇了，到屋里找我。"
+    },
+    "dialogues": {
+      "invited": "visitor-asks-about-starting-page",
+      "reported": "visitor-remembers-report"
+    }
+  },
+  "partner": {
+    "guest": {
+      "label": "和旅伴交谈",
+      "art": { "asset": "story-partner-seated.png", "x": 25, "y": 48, "width": 17 }
+    },
+    "map": {
+      "avatar": "story-partner-avatar.png",
+      "label": "查看旅伴",
+      "nearby": "我走到「{title}」，才发现好几条路都从这儿岔开。挑一页吧，我陪你走一段。",
+      "recalled": "我们挑的路还在这儿。想歇脚的话，我在屋里。",
+      "confirmed": "好，我记住这条路了。你走到哪儿，回屋慢慢跟我说。"
+    },
+    "dialogues": {
+      "invited": "partner-asks-about-the-trail",
+      "reported": "partner-remembers-the-trail"
+    }
+  },
+  "dialogues": [
+    {
+      "id": "cafe-greeting",
+      "lines": [
+        { "id": "spare-seat", "text": "这边还有个空位。", "sprite": "story-regular-looking.png" }
+      ],
+      "choices": [
+        { "id": "stay", "label": "再坐一会儿", "kind": "open-dialogue", "target": "cafe-rain" }
+      ]
+    },
+    {
+      "id": "cafe-rain",
+      "lines": [
+        {
+          "id": "likes-rain",
+          "text": "我喜欢下雨的时候坐这儿。窗上的水会把路灯拉得很长。",
+          "sprite": "story-regular-quiet.png"
+        },
+        {
+          "id": "the-last-streetlight",
+          "text": "以前我总等到最后一盏灯灭了才走。今天……有人陪我等一会儿，也挺好的。",
+          "sprite": "story-regular-looking.png"
+        }
+      ],
+      "choices": [
+        {
+          "id": "wait",
+          "label": "那就再等一盏灯",
+          "kind": "remember-dialogue",
+          "target": "cafe-parting"
+        }
+      ]
+    },
+    {
+      "id": "cafe-parting",
+      "lines": [
+        {
+          "id": "keeps-the-seat",
+          "text": "嗯。下次你来，这个位子也留给你。",
+          "sprite": "story-regular-smiling.png"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "cafe-reunion",
+      "lines": [
+        { "id": "same-seat", "text": "还是坐这儿吗？", "sprite": "story-regular-smiling.png" },
+        {
+          "id": "second-cup",
+          "text": "我多拿了一个杯子。刚才在想，要是你正好来了呢。",
+          "sprite": "story-regular-looking.png"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "visitor-asks-about-starting-page",
+      "lines": [
+        { "id": "remembered-road", "text": "我把本子带进来了。外头那条路，我还记得。" },
+        { "id": "asks-about-page", "text": "我们挑的那一页，后来理得怎么样了？" }
+      ],
+      "choices": [
+        {
+          "id": "report",
+          "label": "我理好了",
+          "kind": "report-tidying",
+          "target": "visitor-hears-report"
+        }
+      ]
+    },
+    {
+      "id": "visitor-remembers-report",
+      "lines": [
+        {
+          "id": "remembers",
+          "text": "那一页我记得。今天先歇一会儿？我给你留了个位子。",
+          "sprite": "story-sheep-smiling.png"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "visitor-hears-report",
+      "lines": [
+        {
+          "id": "acknowledges",
+          "text": "理出来了呀。好，我把这页的书签夹好。来坐吧。",
+          "sprite": "story-sheep-smiling.png"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "partner-asks-about-the-trail",
+      "lines": [
+        { "id": "kept-place", "text": "你的位子还空着。我刚把椅子往炉边挪了一点。" },
+        { "id": "asks-about-the-fork", "text": "刚才那条岔路，走起来还顺吗？" }
+      ],
+      "choices": [
+        {
+          "id": "report",
+          "label": "我把那一页理顺了",
+          "kind": "report-tidying",
+          "target": "partner-hears-report"
+        },
+        {
+          "id": "rest",
+          "label": "我想先坐一会儿",
+          "kind": "open-dialogue",
+          "target": "partner-shares-a-quiet-seat"
+        }
+      ]
+    },
+    {
+      "id": "partner-hears-report",
+      "lines": [
+        {
+          "id": "acknowledges",
+          "text": "嗯，走过一段了。下次碰到岔路，我还跟你走。",
+          "sprite": "story-partner-looking.png"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "partner-shares-a-quiet-seat",
+      "lines": [{ "id": "stays", "text": "好。我坐旁边。等你想说的时候再说。" }],
+      "choices": []
+    },
+    {
+      "id": "partner-remembers-the-trail",
+      "lines": [
+        {
+          "id": "remembers",
+          "text": "刚才路过那一页，我想起你说已经理顺了。来，这边还暖着。",
+          "sprite": "story-partner-looking.png"
+        }
+      ],
+      "choices": []
+    }
+  ]
+}

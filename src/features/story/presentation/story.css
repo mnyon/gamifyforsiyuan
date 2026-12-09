@@ -1,0 +1,165 @@
+.story-lamp {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 2;
+  width: 46px;
+  height: 52px;
+  border: 2px solid #33221e;
+  border-radius: 3px;
+  background:
+    radial-gradient(ellipse at 37% 52%, #eaa16590, transparent 58%),
+    repeating-linear-gradient(#5a3e32 0 2px, transparent 2px 12px),
+    linear-gradient(90deg, #694839 0 74%, #34282a 74% 86%, #9f6e52 86% 94%, #34282a 94%);
+  box-shadow: 0 3px 10px #19131870;
+}
+.story-lamp::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 11px;
+  width: 17px;
+  height: 25px;
+  background: linear-gradient(
+    90deg,
+    #492e2b 18%,
+    #ffbd69 18% 45%,
+    #ffe0a2 45% 59%,
+    #e29155 59% 82%,
+    #492e2b 82%
+  );
+  border-block: 4px solid #492e2b;
+  clip-path: polygon(
+    25% 0,
+    75% 0,
+    75% 15%,
+    100% 15%,
+    100% 85%,
+    70% 85%,
+    70% 100%,
+    30% 100%,
+    30% 85%,
+    0 85%,
+    0 15%,
+    25% 15%
+  );
+}
+.story-lamp:hover {
+  filter: brightness(1.13);
+}
+.story-room {
+  width: min(760px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: auto;
+  color: #faebd0;
+  border: 3px solid #af805a;
+  border-radius: 4px;
+  background: #33282d;
+  box-shadow: 0 12px 60px #100e16aa;
+}
+.story-room::backdrop {
+  background: #16111ce8;
+}
+.story-room-scene {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #29202a;
+}
+.story-room-background,
+.story-prop {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.story-room-background {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.story-room button,
+.map-story-card button,
+.map-story-card select {
+  padding: 6px 11px;
+  border: 1px solid #ae805b;
+  border-radius: 3px;
+  color: #fff2d8;
+  background: #493733;
+}
+.story-room button:hover,
+.map-story-card button:hover {
+  background-color: #644737;
+}
+.story-room .story-room-exit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.story-room .story-guest {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+}
+.story-room .story-guest:hover {
+  background-color: transparent;
+  filter: brightness(1.08);
+}
+.story-guest-art {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+.story-dialogue {
+  padding: 12px 16px;
+  border-top: 1px solid #b08965;
+  background: #322631;
+}
+.story-dialogue p,
+.map-story-card p {
+  margin: 0 0 8px;
+}
+.story-dialogue-actions,
+.map-story-card form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.story-avatar {
+  position: relative;
+  display: block;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid #966347;
+  border-radius: 4px 4px 4px 0;
+  background: #3b312f;
+}
+.story-avatar:focus-visible {
+  outline: 2px solid #ffe0a2;
+  outline-offset: -4px;
+}
+.story-avatar-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.map-story-card {
+  position: relative;
+  z-index: 1;
+  padding: 10px;
+  margin-block: 6px;
+  background: #302730;
+  border: 1px solid #88694f;
+  border-radius: 4px;
+}
+.map-story-card p:only-child {
+  margin: 0;
+}
+.map-story-card select {
+  flex: 1 1 140px;
+  min-width: 0;
+}
