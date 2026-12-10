@@ -173,7 +173,15 @@ export class GamifyView {
       worldLayout,
       story,
     );
-    if (story) this.storyRoom = new StoryRoom(this.root, story);
+    if (story)
+      this.storyRoom = new StoryRoom(this.root, story, {
+        onReport: () => this.mapPanel.refreshStory(),
+        openNote: (pageId) => {
+          if (!this.openNote(pageId)) return false;
+          this.mapPanel.close();
+          return true;
+        },
+      });
     required(form, ':scope > .privacy').textContent =
       '凭据仅用于 Habitica，不上传笔记内容。未开启同步时仅保存在当前设备。';
     form.onsubmit = async (event) => {

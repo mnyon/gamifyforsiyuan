@@ -4,6 +4,7 @@ import { storyAssetUrl } from '../../src/features/story/presentation/StoryArt.js
 import { editDialogues } from './dialogues.js';
 import type { FormContext } from './form.js';
 import { Playtest } from './playtest.js';
+import { playtestPresets } from './playtestPresets.js';
 import { editMap, editScene } from './scene.js';
 
 function required<T extends HTMLElement>(selector: string): T {
@@ -56,7 +57,15 @@ function changed(): void {
   message('草稿有未保存的修改。');
   if (art.getAttribute('src') !== storyAssetUrl(draft.cafe.background))
     art.src = storyAssetUrl(draft.cafe.background);
+  refreshPresetOptions();
   if (required<HTMLDetailsElement>('.playtest details').open) showMap();
+}
+
+function refreshPresetOptions(): void {
+  const selectedPreset = preset.value;
+  const presets = playtestPresets(draft);
+  preset.replaceChildren(...Array.from(presets, ([key, { label }]) => new Option(label, key)));
+  preset.value = presets.has(selectedPreset) ? selectedPreset : 'fresh';
 }
 
 function render(): void {
@@ -113,9 +122,9 @@ async function save(): Promise<void> {
   }
 }
 
-async function resetPlaytest(): Promise<void> {
+function resetPlaytest(): void {
   try {
-    await playtest.reset(validated(), preset.value);
+    playtest.reset(validated(), preset.value);
     message('试玩已从所选状态重新开始。');
   } catch (error) {
     message(explain(error), true);
@@ -126,6 +135,7 @@ async function main(): Promise<void> {
   const source = await request<{ content: StoryContent; assets: string[]; revision: string }>();
   ({ content: draft, assets, revision } = source);
   art.src = storyAssetUrl(draft.cafe.background);
+  refreshPresetOptions();
   render();
   showMap();
   required('main').hidden = false;
@@ -155,8 +165,8 @@ async function main(): Promise<void> {
       message(explain(error), true);
     }
   };
-  required('#reset').onclick = () => void resetPlaytest();
-  preset.onchange = () => void resetPlaytest();
+  required('#reset').onclick = resetPlaytest;
+  preset.onchange = resetPlaytest;
   window.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();

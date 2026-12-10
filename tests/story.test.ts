@@ -42,31 +42,42 @@ test('the sheep appears at the strongest visible crossroads, with ties resolved 
   );
 });
 
-test('choosing a nearby page brings the sheep inside and preserves the anchor', async () => {
+test('the partner can greet players before a map encounter without writing progress', () => {
+  const storage = memoryStorage();
+  const story = new Story(new LocalStoryStore('workspace', storage), DEFAULT_STORY_CONTENT);
+  const guest = story.room().guests.find(({ id }) => id === 'trail-partner');
+  assert.equal(guest?.name, '旅伴');
+  assert.equal(story.talk('trail-partner')?.id, 'partner-by-the-stove');
+  assert.deepEqual(story.talk('trail-partner')?.choices, []);
+  const map = locations.map((location) => ({ ...location, childCount: 2 }));
+  const encounter = story.map(map).find(({ visitor }) => visitor === 'trail-partner');
+  assert.equal(encounter?.name, guest?.name);
+  assert.equal(encounter?.startingPage, undefined);
+  assert.equal(storage.writes, 0);
+});
+
+test('the sheep greets players indoors before choosing a page and remembers the map anchor', async () => {
   const storage = memoryStorage();
   const story = new Story(new LocalStoryStore('workspace', storage), DEFAULT_STORY_CONTENT);
   assert.deepEqual(
     story.room().guests.map((guest) => guest.id),
-    ['cafe-regular'],
+    ['cafe-regular', 'map-visitor', 'trail-partner'],
   );
-  assert.equal(story.talk('map-visitor'), undefined);
+  assert.equal(story.talk('map-visitor')?.id, 'visitor-by-the-table');
+  assert.equal(storage.writes, 0);
   const encounter = story.map(locations).find(({ visitor }) => visitor === 'map-visitor');
   assert.ok(encounter);
   assert.equal(encounter.anchor.pageId, 'b');
+  assert.equal(encounter.name, '羊女士');
+  assert.equal(encounter.agreement, DEFAULT_STORY_CONTENT.sheep.map.agreement);
   assert.deepEqual(
     encounter.pages.map((page) => page.pageId),
     ['b', 'd'],
   );
   await assert.rejects(story.select(encounter, 'a'));
-  assert.deepEqual(
-    story.room().guests.map((guest) => guest.id),
-    ['cafe-regular'],
-  );
+  assert.equal(story.talk('map-visitor')?.id, 'visitor-by-the-table');
   await story.select(encounter, 'd');
-  assert.deepEqual(
-    story.room().guests.map((guest) => guest.id),
-    ['cafe-regular', 'map-visitor'],
-  );
+  assert.equal(story.talk('map-visitor')?.id, 'visitor-asks-about-starting-page');
 
   const reopened = new Story(new LocalStoryStore('workspace', storage), DEFAULT_STORY_CONTENT);
   assert.equal(
@@ -87,13 +98,13 @@ test('choosing a nearby page brings the sheep inside and preserves the anchor', 
     reopened.map(changed).find(({ visitor }) => visitor === 'map-visitor')?.anchor.pageId,
     'b',
   );
-  assert.equal(
-    reopened.map(locations).find(({ visitor }) => visitor === 'map-visitor')?.selected,
-    true,
+  assert.deepEqual(
+    reopened.map(locations).find(({ visitor }) => visitor === 'map-visitor')?.startingPage,
+    { pageId: 'd', title: 'Fourth page' },
   );
   assert.equal(
-    new Story(new LocalStoryStore('other', storage), DEFAULT_STORY_CONTENT).talk('map-visitor'),
-    undefined,
+    new Story(new LocalStoryStore('other', storage), DEFAULT_STORY_CONTENT).talk('map-visitor')?.id,
+    'visitor-by-the-table',
   );
 });
 
@@ -139,8 +150,8 @@ test('leaving halfway preserves the greeting and completing the conversation cha
   assert.equal(reopened.room().props[0]?.asset, 'story-second-cup.png');
   assert.equal(reopened.room().guests[0]?.art?.asset, 'story-regular-smiling.png');
   assert.equal(
-    reopened.map(locations).find(({ visitor }) => visitor === 'map-visitor')?.selected,
-    false,
+    reopened.map(locations).find(({ visitor }) => visitor === 'map-visitor')?.startingPage,
+    undefined,
   );
   const encounter = reopened.map(locations).find(({ visitor }) => visitor === 'map-visitor');
   assert.ok(encounter);
@@ -235,13 +246,19 @@ test('a branch with a map report cannot be reached from either cafe regular gree
   }
 });
 
+test('a greeting before choosing a starting page cannot lead to a map report', () => {
+  const draft = structuredClone(DEFAULT_STORY_CONTENT);
+  draft.partner.dialogues.beforeStartingPage = draft.partner.dialogues.invited;
+  assert.throws(() => parseStoryContent(draft), /partner-asks-about-the-trail.*选定起点前/);
+});
+
 test('an unknown record version stays intact when the story tries to update it', async () => {
   const storage = memoryStorage();
-  storage.setItem('workspace:story', '{"version":4}');
+  storage.setItem('workspace:story', '{"version":5}');
   const story = new Story(new LocalStoryStore('workspace', storage), DEFAULT_STORY_CONTENT);
   assert.throws(() => story.room());
   await assert.rejects(story.choose('map-visitor', 'visitor-asks-about-starting-page', 'report'));
-  assert.equal(storage.getItem('workspace:story'), '{"version":4}');
+  assert.equal(storage.getItem('workspace:story'), '{"version":5}');
 });
 
 test('the partner follows note hierarchy and keeps progress independent of a v2 sheep encounter', async () => {
@@ -265,13 +282,14 @@ test('the partner follows note hierarchy and keeps progress independent of a v2 
   assert.equal(partner.visitor, 'trail-partner');
   assert.equal(partner.anchor.pageId, 'b');
   assert.equal(sheep.anchor.pageId, partner.anchor.pageId);
-  assert.equal(sheep.selected, true);
-  assert.equal(partner.selected, false);
+  assert.equal(sheep.startingPage?.pageId, startingPage.pageId);
+  assert.equal(partner.startingPage, undefined);
+  assert.equal(partner.agreement, DEFAULT_STORY_CONTENT.partner.map.agreement);
   assert.match(partner.introduction, /「Second page」.*岔开/);
-  assert.equal(story.talk('trail-partner'), undefined);
+  assert.equal(story.talk('trail-partner')?.id, 'partner-by-the-stove');
   await assert.rejects(story.choose('trail-partner', 'partner-asks-about-the-trail', 'report'));
-  await story.select(partner, 'b');
-  await story.select(partner, 'b');
+  await story.select(partner, 'd');
+  await story.select(partner, 'd');
   await story.choose('trail-partner', 'partner-asks-about-the-trail', 'rest');
   assert.equal(story.talk('trail-partner')?.id, 'partner-asks-about-the-trail');
   await story.choose('trail-partner', 'partner-asks-about-the-trail', 'report');
@@ -282,7 +300,7 @@ test('the partner follows note hierarchy and keeps progress independent of a v2 
   const reopened = new Story(store, DEFAULT_STORY_CONTENT);
   assert.deepEqual(store.read().encounters, {
     'map-visitor': startingPage,
-    'trail-partner': { anchorPageId: 'b', pageId: 'b', reported: true },
+    'trail-partner': { anchorPageId: 'b', pageId: 'd', reported: true },
   });
   assert.deepEqual(
     reopened.room().guests.map(({ id }) => id),
@@ -290,9 +308,95 @@ test('the partner follows note hierarchy and keeps progress independent of a v2 
   );
   assert.equal(reopened.talk('cafe-regular')?.id, 'cafe-reunion');
   assert.equal(reopened.talk('map-visitor')?.id, 'visitor-asks-about-starting-page');
-  assert.equal(reopened.talk('trail-partner')?.id, 'partner-remembers-the-trail');
-  assert.deepEqual(reopened.map(combined.filter(({ pageId }) => pageId !== 'b')), []);
-  assert.equal(reopened.map(locations)[1]?.anchor.pageId, 'b');
+  assert.equal(reopened.talk('trail-partner')?.id, 'partner-points-to-the-map');
+});
+
+test('a completed v3 agreement makes the next map invitation available without rewriting the save', async () => {
+  const storage = memoryStorage();
+  const first = { anchorPageId: 'b', pageId: 'd', reported: true };
+  storage.setItem(
+    'workspace:story',
+    JSON.stringify({
+      version: 3,
+      encounters: { 'trail-partner': first },
+      completedConversations: ['cafe-rain'],
+    }),
+  );
+  const store = new LocalStoryStore('workspace', storage);
+  const story = new Story(store, DEFAULT_STORY_CONTENT);
+  const partnerEncounter = (story: Story, visible = locations) => {
+    const encounter = story.map(visible).find(({ visitor }) => visitor === 'trail-partner');
+    assert.ok(encounter);
+    return encounter;
+  };
+  const offer = partnerEncounter(story);
+  const followUpId = 'an-open-question';
+  assert.equal(offer.followUpId, followUpId);
+  assert.equal(offer.startingPage, undefined);
+  assert.equal(offer.anchor.pageId, 'a');
+  assert.equal(partnerEncounter(story, locations.slice().reverse()).anchor.pageId, 'a');
+  assert.equal(
+    partnerEncounter(
+      story,
+      locations.filter(({ pageId }) => pageId === 'd'),
+    ).anchor.pageId,
+    'd',
+  );
+  assert.equal(story.talk('trail-partner')?.id, 'partner-points-to-the-map');
+  assert.equal(storage.writes, 1);
+  await assert.rejects(
+    story.choose('trail-partner', 'partner-asks-about-the-question', 'report', followUpId),
+  );
+  await assert.rejects(story.select(offer, 'd'));
+  await story.select(offer, 'c');
+  await story.select(offer, 'c');
+
+  const reopened = new Story(store, DEFAULT_STORY_CONTENT);
+  const pending = partnerEncounter(reopened);
+  assert.equal(pending.anchor.pageId, 'a');
+  assert.deepEqual(pending.startingPage, { pageId: 'c', title: 'Third page' });
+  const withoutPage = locations.filter(({ pageId }) => pageId !== 'c');
+  assert.equal(partnerEncounter(reopened, withoutPage).startingPage?.pageId, 'c');
+  assert.equal(partnerEncounter(reopened, withoutPage).startingPage?.title, undefined);
+  const dialogue = reopened.talk('trail-partner');
+  assert.equal(dialogue?.id, 'partner-asks-about-the-question');
+  assert.equal(dialogue.followUpId, followUpId);
+  await reopened.choose('trail-partner', dialogue.id, 'rest', dialogue.followUpId);
+  await reopened.choose('trail-partner', 'partner-asks-about-the-trail', 'report');
+  await assert.rejects(reopened.choose('trail-partner', dialogue.id, 'report'));
+  assert.equal(storage.writes, 2);
+  assert.equal(reopened.talk('trail-partner')?.id, dialogue.id);
+  await reopened.choose('trail-partner', dialogue.id, 'report', dialogue.followUpId);
+  await reopened.choose('trail-partner', dialogue.id, 'report', dialogue.followUpId);
+  assert.equal(storage.writes, 3);
+  assert.equal(JSON.parse(storage.getItem('workspace:story') ?? '{}').version, 4);
+  assert.deepEqual(store.read().encounters['trail-partner'], {
+    ...first,
+    followUps: { [followUpId]: { anchorPageId: 'a', pageId: 'c', reported: true } },
+  });
+  const finished = new Story(store, DEFAULT_STORY_CONTENT);
+  assert.ok(partnerEncounter(finished).completed);
+  assert.equal(finished.talk('trail-partner')?.id, 'partner-remembers-the-question');
+  assert.equal(finished.talk('cafe-regular')?.id, 'cafe-reunion');
+});
+
+test('authored follow-ups must have a reachable report and an independent ID', () => {
+  const draft = structuredClone(DEFAULT_STORY_CONTENT);
+  const followUps = draft.partner.followUps;
+  assert.ok(followUps);
+  const [followUp] = followUps;
+  followUps.push(structuredClone(followUp));
+  assert.throws(() => parseStoryContent(draft), /followUps.*编号重复/);
+  followUps.pop();
+  const firstInvited = draft.partner.dialogues.invited;
+  draft.partner.dialogues.invited = draft.partner.dialogues.reported;
+  assert.throws(() => parseStoryContent(draft), /partner.dialogues.invited.*需要能走到/);
+  draft.partner.dialogues.invited = firstInvited;
+  followUp.dialogues.available = followUp.dialogues.invited;
+  assert.throws(() => parseStoryContent(draft), /等候再次选页.*不能使用/);
+  followUp.dialogues.available = followUp.dialogues.reported;
+  followUp.dialogues.invited = followUp.dialogues.reported;
+  assert.throws(() => parseStoryContent(draft), /dialogues.invited.*需要能走到/);
 });
 
 function memoryStorage() {

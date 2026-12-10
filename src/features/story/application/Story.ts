@@ -2,20 +2,27 @@ import {
   chooseStartingPage,
   completeConversation,
   findEncounter,
+  followUpProgress,
   mapVisitorIds,
+  recordEncounter,
   reportTidying,
   visitorStage,
   type StoryEncounter,
   type StoryLocation,
+  type MapEncounterProgress,
   type MapVisitorId,
+  type MapVisitorProgress,
   type StoryProgress,
 } from '../domain/StoryProgress.js';
-import type {
-  MapVisitorContent,
-  StoryContent,
-  StoryDialogue,
-  StoryGuest,
-  StoryRoomView,
+import {
+  reachableDialogues,
+  type MapVisitorContent,
+  type StoryContent,
+  type StoryConversation,
+  type StoryDialogue,
+  type StoryFollowUp,
+  type StoryGuest,
+  type StoryRoomView,
 } from './StoryContent.js';
 
 export interface StoryStore {
@@ -23,34 +30,77 @@ export interface StoryStore {
   update(change: (current: StoryProgress) => StoryProgress): Promise<void>;
 }
 
+export interface StoryStartingPage {
+  pageId: string;
+  title?: string;
+}
+
 export interface StoryMapEncounter extends StoryEncounter {
-  selected: boolean;
+  startingPage?: StoryStartingPage;
+  agreement?: string;
+  completed?: string;
   avatar: string;
   label: string;
+  name?: string;
   introduction: string;
   recalled: string;
   confirmed: string;
 }
 
+function currentFollowUp(content: MapVisitorContent, progress: MapVisitorProgress | undefined) {
+  if (!progress?.reported) return undefined;
+  let previous: MapEncounterProgress = progress;
+  let current:
+    | { content: StoryFollowUp; progress?: MapEncounterProgress; previous: MapEncounterProgress }
+    | undefined;
+  for (const followUp of content.followUps ?? []) {
+    const next = followUpProgress(progress, followUp.id);
+    current = { content: followUp, progress: next, previous };
+    if (!next?.reported) return current;
+    previous = next;
+  }
+  return current;
+}
+
 export class Story {
+  private readonly dialogues: ReadonlyMap<string, StoryDialogue>;
+
   constructor(
     private readonly store: StoryStore,
     private readonly content: StoryContent,
-  ) {}
+  ) {
+    this.dialogues = new Map(content.dialogues.map((dialogue) => [dialogue.id, dialogue]));
+  }
 
   map(locations: readonly StoryLocation[]): StoryMapEncounter[] {
     const { encounters } = this.store.read();
     const result: StoryMapEncounter[] = [];
     for (const visitor of mapVisitorIds) {
-      const progress = encounters[visitor];
-      const encounter = findEncounter(visitor, locations, progress);
+      const visitorProgress = encounters[visitor];
+      const content = this.mapVisitor(visitor);
+      const followUp = currentFollowUp(content, visitorProgress);
+      const progress = followUp ? followUp.progress : visitorProgress;
+      const encounter = findEncounter(
+        visitor,
+        locations,
+        progress,
+        followUp && { id: followUp.content.id, previous: followUp.previous },
+      );
       if (!encounter) continue;
-      const { avatar, label, nearby, recalled, confirmed } = this.mapVisitor(visitor).map;
+      const { avatar, label } = content.map;
+      const { nearby, recalled, confirmed, agreement, completed } =
+        followUp?.content.map ?? content.map;
       result.push({
         ...encounter,
-        selected: !!progress,
+        startingPage: progress && {
+          pageId: progress.pageId,
+          title: locations.find(({ pageId }) => pageId === progress.pageId)?.title,
+        },
+        agreement,
+        completed: progress?.reported ? completed : undefined,
         avatar,
         label,
+        name: content.guest.name,
         introduction: nearby.replaceAll('{title}', () => encounter.anchor.title || '这篇笔记'),
         recalled,
         confirmed,
@@ -61,11 +111,20 @@ export class Story {
 
   select(encounter: StoryEncounter, pageId: string): Promise<void> {
     return this.store.update((current) => {
-      const previous = current.encounters[encounter.visitor];
-      const next = chooseStartingPage(previous, encounter, pageId);
-      return next === previous
-        ? current
-        : { ...current, encounters: { ...current.encounters, [encounter.visitor]: next } };
+      const visitor = current.encounters[encounter.visitor];
+      const { followUpId } = encounter;
+      const previous = followUpId ? followUpProgress(visitor, followUpId) : visitor;
+      if (
+        !previous &&
+        followUpId !== currentFollowUp(this.mapVisitor(encounter.visitor), visitor)?.content.id
+      )
+        throw new Error('这次约定暂时不可用。');
+      return recordEncounter(
+        current,
+        encounter.visitor,
+        chooseStartingPage(previous, encounter, pageId),
+        followUpId,
+      );
     });
   }
 
@@ -78,53 +137,103 @@ export class Story {
       reunion ? { ...regular, art: { ...regular.art, asset: reunion.sprite } } : regular,
     ];
     for (const id of mapVisitorIds) {
-      if (progress.encounters[id]) guests.push({ ...this.mapVisitor(id).guest, id });
+      const visitor = this.mapVisitor(id);
+      if (this.visitorGreeting(visitor, progress.encounters[id]))
+        guests.push({ ...visitor.guest, id });
     }
     return { background: cafe.background, guests, props: reunion?.props ?? [] };
   }
 
-  talk(guest: StoryGuest['id']): StoryDialogue | undefined {
+  talk(guest: StoryGuest['id']): StoryConversation | undefined {
     const progress = this.store.read();
     if (guest === 'cafe-regular')
       return this.dialogueById(
         this.cafeReunion(progress)?.dialogue ?? this.content.cafe.firstDialogue,
       );
-    const stage = visitorStage(progress.encounters[guest]);
-    return stage === 'empty'
-      ? undefined
-      : this.dialogueById(this.mapVisitor(guest).dialogues[stage]);
+    const visitor = this.mapVisitor(guest);
+    const visitorProgress = progress.encounters[guest];
+    const greeting = this.visitorGreeting(visitor, visitorProgress);
+    return (
+      greeting && {
+        ...this.dialogueById(greeting.id),
+        followUpId: greeting.followUpId,
+        agreement: this.pendingAgreement(visitor, visitorProgress, greeting.followUpId),
+      }
+    );
   }
 
   async choose(
     guest: StoryGuest['id'],
     dialogueId: string,
     choiceId: string,
-  ): Promise<StoryDialogue> {
+    followUpId?: string,
+  ): Promise<StoryConversation> {
     const choice = this.dialogueById(dialogueId).choices.find((entry) => entry.id === choiceId);
     if (!choice) throw new Error('找不到这条交谈选项。');
     const response = this.dialogueById(choice.target);
+    const agreement =
+      choice.kind !== 'report-tidying' && guest !== 'cafe-regular'
+        ? this.pendingAgreement(
+            this.mapVisitor(guest),
+            this.store.read().encounters[guest],
+            followUpId,
+          )
+        : undefined;
     if (choice.kind === 'remember-dialogue') {
       await this.store.update((progress) => completeConversation(progress, dialogueId));
     }
     if (choice.kind === 'report-tidying') {
       if (guest === 'cafe-regular') throw new Error('请向一起选起点的伙伴回报。');
+      const visitor = this.mapVisitor(guest);
+      const invited = followUpId
+        ? visitor.followUps?.find((followUp) => followUp.id === followUpId)?.dialogues.invited
+        : visitor.dialogues.invited;
+      if (!invited || !reachableDialogues([invited], this.dialogues, true).has(dialogueId))
+        throw new Error('请在对应约定的交谈中回报。');
       await this.store.update((progress) => {
-        const previous = progress.encounters[guest];
-        const encounter = reportTidying(previous);
-        return encounter === previous
-          ? progress
-          : { ...progress, encounters: { ...progress.encounters, [guest]: encounter } };
+        const visitorProgress = progress.encounters[guest];
+        const previous = followUpId
+          ? followUpProgress(visitorProgress, followUpId)
+          : visitorProgress;
+        return recordEncounter(progress, guest, reportTidying(previous), followUpId);
       });
     }
-    return response;
+    return { ...response, followUpId, agreement };
   }
 
   private mapVisitor(visitor: MapVisitorId): MapVisitorContent {
     return visitor === 'map-visitor' ? this.content.sheep : this.content.partner;
   }
 
+  private pendingAgreement(
+    visitor: MapVisitorContent,
+    progress: MapVisitorProgress | undefined,
+    followUpId?: string,
+  ): StoryConversation['agreement'] {
+    const selected = followUpId ? followUpProgress(progress, followUpId) : progress;
+    if (!selected || selected.reported) return undefined;
+    const mapCopy = followUpId
+      ? visitor.followUps?.find(({ id }) => id === followUpId)?.map
+      : visitor.map;
+    return mapCopy && { pageId: selected.pageId, text: mapCopy.agreement };
+  }
+
+  private visitorGreeting(content: MapVisitorContent, progress: MapVisitorProgress | undefined) {
+    const followUp = currentFollowUp(content, progress);
+    if (followUp) {
+      const stage = visitorStage(followUp.progress);
+      return {
+        id: followUp.content.dialogues[stage === 'empty' ? 'available' : stage],
+        followUpId: followUp.content.id,
+      };
+    }
+    const stage = visitorStage(progress);
+    const id = stage === 'empty' ? content.dialogues.beforeStartingPage : content.dialogues[stage];
+    return id ? { id, followUpId: undefined } : undefined;
+  }
+
   private dialogueById(id: string): StoryDialogue {
-    const dialogue = this.content.dialogues.find((candidate) => candidate.id === id);
+    const dialogue = this.dialogues.get(id);
     if (!dialogue) throw new Error('找不到这段交谈。');
     return dialogue;
   }

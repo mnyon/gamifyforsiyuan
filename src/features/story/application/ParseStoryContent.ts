@@ -1,9 +1,11 @@
 import {
+  reachableDialogues,
   storyChoiceKinds,
   type MapVisitorContent,
   type StoryCharacter,
   type StoryContent,
   type StoryDialogue,
+  type StoryFollowUp,
   type StoryLayer,
 } from './StoryContent.js';
 
@@ -69,7 +71,11 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
 
   function character(value: unknown, path: string): StoryCharacter {
     const guest = record(value, path);
-    return { label: text(guest.label, path + '.label'), art: layer(guest.art, path + '.art') };
+    return {
+      label: text(guest.label, path + '.label'),
+      ...(guest.name !== undefined && { name: text(guest.name, path + '.name') }),
+      art: layer(guest.art, path + '.art'),
+    };
   }
 
   function dialogue(value: unknown, index: number): StoryDialogue {
@@ -125,24 +131,65 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
   if (!byId.get(reunionTrigger)?.choices.some((choice) => choice.kind === 'remember-dialogue'))
     invalid('cafe.reunion.afterDialogue', '触发重逢的对话需要有「记住交谈」选项');
 
-  // Follow each branch as the same speaker, visiting each dialogue only once even in a loop.
-  const regularDialogues = new Set([firstDialogue, reunionDialogue]);
-  for (const key of regularDialogues) {
-    for (const choice of byId.get(key)?.choices ?? []) {
-      if (choice.kind === 'report-tidying')
-        invalid(
-          `对话「${key}」的选项「${choice.id}」`,
-          '窗边常客的对话不能使用「回报整理后继续」。请改用其他动作，或将整理回报留在羊女士或旅伴的分支中。',
-        );
-      regularDialogues.add(choice.target);
+  function checkForReportChoices(roots: readonly string[], context: string): void {
+    for (const key of reachableDialogues(roots, byId)) {
+      for (const choice of byId.get(key)?.choices ?? []) {
+        if (choice.kind === 'report-tidying')
+          invalid(`对话「${key}」的选项「${choice.id}」`, context + '不能使用「回报整理后继续」。');
+      }
     }
   }
+  checkForReportChoices([firstDialogue, reunionDialogue], '窗边常客的对话');
 
-  function visitor(value: unknown, path: string): MapVisitorContent {
+  function requireReportChoice(invited: string, path: string): void {
+    for (const key of reachableDialogues([invited], byId, true)) {
+      if (byId.get(key)?.choices.some((choice) => choice.kind === 'report-tidying')) return;
+    }
+    invalid(path, '选页后的对话需要能走到「回报整理后继续」选项');
+  }
+
+  function followUp(value: unknown, path: string, name: string): StoryFollowUp {
     const entry = record(value, path);
     const map = record(entry.map, path + '.map');
     const visits = record(entry.dialogues, path + '.dialogues');
+    const available = dialogueId(visits.available, path + '.dialogues.available');
+    const invited = dialogueId(visits.invited, path + '.dialogues.invited');
+    const reported = dialogueId(visits.reported, path + '.dialogues.reported');
+    checkForReportChoices([available, reported], name + '等候再次选页或已回报的对话');
+    requireReportChoice(invited, path + '.dialogues.invited');
     return {
+      id: id(entry.id, path + '.id'),
+      map: {
+        nearby: text(map.nearby, path + '.map.nearby'),
+        recalled: text(map.recalled, path + '.map.recalled'),
+        confirmed: text(map.confirmed, path + '.map.confirmed'),
+        agreement: text(map.agreement, path + '.map.agreement'),
+        completed: text(map.completed, path + '.map.completed'),
+      },
+      dialogues: { available, invited, reported },
+    };
+  }
+
+  function visitor(value: unknown, path: string, name: string): MapVisitorContent {
+    const entry = record(value, path);
+    const map = record(entry.map, path + '.map');
+    const visits = record(entry.dialogues, path + '.dialogues');
+    const beforeStartingPage =
+      visits.beforeStartingPage === undefined
+        ? undefined
+        : dialogueId(visits.beforeStartingPage, path + '.dialogues.beforeStartingPage');
+    if (beforeStartingPage) checkForReportChoices([beforeStartingPage], name + '选定起点前的对话');
+    const followUps =
+      entry.followUps === undefined
+        ? undefined
+        : list(entry.followUps, path + '.followUps').map((value, index) =>
+            followUp(value, `${path}.followUps[${index}]`, name),
+          );
+    if (followUps) unique(followUps, path + '.followUps');
+    const invited = dialogueId(visits.invited, path + '.dialogues.invited');
+    if (followUps?.length) requireReportChoice(invited, path + '.dialogues.invited');
+    return {
+      ...(followUps && { followUps }),
       guest: character(entry.guest, path + '.guest'),
       map: {
         avatar: asset(map.avatar, path + '.map.avatar'),
@@ -150,9 +197,16 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
         nearby: text(map.nearby, path + '.map.nearby'),
         recalled: text(map.recalled, path + '.map.recalled'),
         confirmed: text(map.confirmed, path + '.map.confirmed'),
+        ...(map.agreement !== undefined && {
+          agreement: text(map.agreement, path + '.map.agreement'),
+        }),
+        ...(map.completed !== undefined && {
+          completed: text(map.completed, path + '.map.completed'),
+        }),
       },
       dialogues: {
-        invited: dialogueId(visits.invited, path + '.dialogues.invited'),
+        ...(beforeStartingPage && { beforeStartingPage }),
+        invited,
         reported: dialogueId(visits.reported, path + '.dialogues.reported'),
       },
     };
@@ -172,8 +226,8 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
         ),
       },
     },
-    sheep: visitor(root.sheep, 'sheep'),
-    partner: visitor(root.partner, 'partner'),
+    sheep: visitor(root.sheep, 'sheep', '羊女士'),
+    partner: visitor(root.partner, 'partner', '旅伴'),
     dialogues,
   };
 }

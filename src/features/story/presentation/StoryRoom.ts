@@ -1,6 +1,6 @@
 import type { Story } from '../application/Story.js';
 import type {
-  StoryDialogue,
+  StoryConversation,
   StoryGuest,
   StoryLayer,
   StoryRoomView,
@@ -27,6 +27,11 @@ interface EditorFocus {
   range?: Range;
 }
 
+interface StoryRoomActions {
+  onReport?: () => void;
+  openNote?: (pageId: string) => boolean;
+}
+
 function captureEditorFocus(): EditorFocus | undefined {
   const element = document.activeElement;
   if (!(element instanceof HTMLElement) || !element.closest('.protyle-wysiwyg')) return undefined;
@@ -48,15 +53,18 @@ export class StoryRoom {
   private readonly closeRoom: HTMLButtonElement;
   private speaker?: {
     id: StoryGuest['id'];
+    name?: string;
     control: HTMLButtonElement;
     sprite: HTMLImageElement;
     idleArt: string;
   };
   private editorFocus?: EditorFocus;
+  private noteToOpen?: { pageId: string; control: HTMLButtonElement; status: HTMLElement };
 
   constructor(
     root: ShadowRoot,
     private readonly story: Story,
+    private readonly actions: StoryRoomActions = {},
   ) {
     this.lamp = button('', 'story-lamp', () => this.open());
     this.lamp.setAttribute('aria-label', '进入咖啡屋');
@@ -84,6 +92,17 @@ export class StoryRoom {
       else this.room.close();
     };
     this.room.onclose = () => {
+      const note = this.noteToOpen;
+      this.noteToOpen = undefined;
+      if (note) {
+        if (!this.openStartingPage(note.pageId)) {
+          this.room.showModal();
+          note.status.textContent = '暂时无法打开这篇笔记。';
+          note.control.focus({ preventScroll: true });
+          return;
+        }
+        this.editorFocus = undefined;
+      }
       this.closeDialogue(false);
       const focus = this.editorFocus;
       this.editorFocus = undefined;
@@ -99,13 +118,14 @@ export class StoryRoom {
   }
 
   destroy(): void {
+    this.noteToOpen = undefined;
     if (this.room.open) this.room.close();
     this.room.remove();
     this.lamp.remove();
   }
 
   open(): void {
-    if (this.room.open) return;
+    if (this.room.open || this.noteToOpen) return;
     this.editorFocus ??= captureEditorFocus();
     this.room.showModal();
     this.closeRoom.focus({ preventScroll: true });
@@ -137,7 +157,7 @@ export class StoryRoom {
 
   private talk(guest: StoryGuest, control: HTMLButtonElement, sprite: HTMLImageElement): void {
     this.closeDialogue(false);
-    this.speaker = { id: guest.id, control, sprite, idleArt: guest.art.asset };
+    this.speaker = { id: guest.id, name: guest.name, control, sprite, idleArt: guest.art.asset };
     try {
       const dialogue = this.story.talk(guest.id);
       if (dialogue) this.showDialogue(dialogue, 0);
@@ -166,7 +186,7 @@ export class StoryRoom {
     if (restoreFocus) (speaker?.control ?? this.closeRoom).focus({ preventScroll: true });
   }
 
-  private showDialogue(dialogue: StoryDialogue, index: number): void {
+  private showDialogue(dialogue: StoryConversation, index: number): void {
     const line = document.createElement('p');
     line.setAttribute('aria-live', 'polite');
     const beat = dialogue.lines[index];
@@ -181,34 +201,70 @@ export class StoryRoom {
       for (const choice of dialogue.choices) {
         const control = button(choice.label, '', () => {
           if (!speaker) return;
-          const choices = actions.querySelectorAll<HTMLButtonElement>('.story-choice');
-          for (const option of choices) option.disabled = true;
-          void this.answer(speaker.id, dialogue.id, choice.id, control, line, choices);
+          const pendingControls = actions.querySelectorAll<HTMLButtonElement>(
+            '.story-choice, .story-starting-note',
+          );
+          for (const option of pendingControls) option.disabled = true;
+          void this.answer(speaker.id, dialogue, choice, control, line, pendingControls);
         });
         control.className = 'story-choice';
         actions.append(control);
       }
     }
+    this.dialogue.replaceChildren(line);
+    if (dialogue.agreement?.text) {
+      const agreement = document.createElement('p');
+      agreement.className = 'story-agreement';
+      agreement.textContent = dialogue.agreement.text;
+      this.dialogue.append(agreement);
+    }
+    this.dialogue.append(actions);
+    const pageId = dialogue.agreement?.pageId;
+    if (pageId && this.actions.openNote) {
+      const status = document.createElement('div');
+      status.setAttribute('role', 'status');
+      const openNote = button('打开起点笔记', 'story-starting-note', () => {
+        this.noteToOpen = { pageId, control: openNote, status };
+        this.room.close();
+      });
+      actions.append(openNote);
+      actions.after(status);
+    }
     actions.append(button('收起对话', '', () => this.closeDialogue()));
-    this.dialogue.replaceChildren(line, actions);
+    if (speaker?.name) {
+      const name = document.createElement('p');
+      name.className = 'story-speaker';
+      name.textContent = speaker.name;
+      this.dialogue.prepend(name);
+    }
     this.dialogue.hidden = false;
     actions.querySelector('button')?.focus({ preventScroll: true });
   }
 
+  private openStartingPage(pageId: string): boolean {
+    try {
+      return this.actions.openNote?.(pageId) ?? false;
+    } catch {
+      return false;
+    }
+  }
+
   private async answer(
     guest: StoryGuest['id'],
-    dialogueId: string,
-    choiceId: string,
+    dialogue: StoryConversation,
+    choice: StoryConversation['choices'][number],
     control: HTMLButtonElement,
     line: HTMLElement,
-    choices: NodeListOf<HTMLButtonElement>,
+    pendingControls: NodeListOf<HTMLButtonElement>,
   ): Promise<void> {
     try {
-      const response = await this.story.choose(guest, dialogueId, choiceId);
+      const response = await this.story.choose(guest, dialogue.id, choice.id, dialogue.followUpId);
       if (this.room.open && this.dialogue.contains(control)) this.showDialogue(response, 0);
     } catch {
       line.textContent = '刚才的话没能记下来。可以再试一次。';
-      for (const option of choices) option.disabled = false;
+      for (const option of pendingControls) option.disabled = false;
+      return;
     }
+    if (choice.kind === 'report-tidying') this.actions.onReport?.();
   }
 }

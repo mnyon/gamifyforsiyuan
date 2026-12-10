@@ -4,15 +4,27 @@ export interface MapEncounterProgress {
   reported: boolean;
 }
 
+export interface MapVisitorProgress extends MapEncounterProgress {
+  followUps?: Partial<Record<string, MapEncounterProgress>>;
+}
+
 export const mapVisitorIds = ['map-visitor', 'trail-partner'] as const;
 export type MapVisitorId = (typeof mapVisitorIds)[number];
 
 export interface StoryProgress {
-  encounters: Partial<Record<MapVisitorId, MapEncounterProgress>>;
+  encounters: Partial<Record<MapVisitorId, MapVisitorProgress>>;
   completedConversations: readonly string[];
 }
 
 export const EMPTY_STORY_PROGRESS: StoryProgress = { encounters: {}, completedConversations: [] };
+
+export function followUpProgress(
+  progress: MapVisitorProgress | undefined,
+  id: string,
+): MapEncounterProgress | undefined {
+  const records = progress?.followUps;
+  return records && Object.hasOwn(records, id) ? records[id] : undefined;
+}
 
 export function completeConversation(
   progress: StoryProgress,
@@ -35,6 +47,7 @@ export interface StoryLocation {
 
 export interface StoryEncounter {
   visitor: MapVisitorId;
+  followUpId?: string;
   anchor: StoryLocation;
   pages: readonly StoryLocation[];
 }
@@ -58,6 +71,7 @@ export function findEncounter(
   visitor: MapVisitorId,
   visibleLocations: readonly StoryLocation[],
   progress: MapEncounterProgress | undefined,
+  followUp?: { id: string; previous: MapEncounterProgress },
 ): StoryEncounter | undefined {
   const signal = locationSignals[visitor];
   const ordered = [...visibleLocations].sort((a, b) =>
@@ -65,16 +79,62 @@ export function findEncounter(
   );
   const anchor = progress
     ? ordered.find((location) => location.pageId === progress.anchorPageId)
-    : ordered.filter((location) => location[signal] >= 2).sort((a, b) => b[signal] - a[signal])[0];
+    : followUp
+      ? nearbyFollowUp(ordered, followUp.previous, signal)
+      : ordered
+          .filter((location) => location[signal] >= 2)
+          .sort((a, b) => b[signal] - a[signal])[0];
   if (!anchor) return undefined;
   return {
     visitor,
+    followUpId: followUp?.id,
     anchor,
     pages: [
       anchor,
-      ...ordered.filter((location) => location !== anchor && location.regionId === anchor.regionId),
+      ...ordered.filter(
+        (location) =>
+          location !== anchor &&
+          location.regionId === anchor.regionId &&
+          location.pageId !== followUp?.previous.pageId,
+      ),
     ],
   };
+}
+
+function nearbyFollowUp(
+  locations: readonly StoryLocation[],
+  previous: MapEncounterProgress,
+  signal: (typeof locationSignals)[MapVisitorId],
+): StoryLocation | undefined {
+  const lastPage = locations.find((location) => location.pageId === previous.pageId);
+  const lastRegion =
+    lastPage?.regionId ??
+    locations.find((location) => location.pageId === previous.anchorPageId)?.regionId;
+  const unvisitedPages = locations.filter(
+    (location) => location.pageId !== previous.pageId && location.pageId !== previous.anchorPageId,
+  );
+  return (
+    unvisitedPages.find((location) => location.regionId === lastRegion) ??
+    unvisitedPages.sort((a, b) => b[signal] - a[signal])[0] ??
+    locations.find((location) => location.pageId === previous.anchorPageId) ??
+    lastPage
+  );
+}
+
+export function recordEncounter(
+  progress: StoryProgress,
+  visitor: MapVisitorId,
+  encounter: MapEncounterProgress,
+  followUpId?: string,
+): StoryProgress {
+  const previous = progress.encounters[visitor];
+  let next: MapVisitorProgress = encounter;
+  if (followUpId) {
+    if (!previous?.reported) throw new Error('请先回报前一次约定。');
+    if (followUpProgress(previous, followUpId) === encounter) return progress;
+    next = { ...previous, followUps: { ...previous.followUps, [followUpId]: encounter } };
+  } else if (previous === encounter) return progress;
+  return { ...progress, encounters: { ...progress.encounters, [visitor]: next } };
 }
 
 export function chooseStartingPage(

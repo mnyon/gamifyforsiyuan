@@ -122,6 +122,10 @@
 .map-story-card p {
   margin: 0 0 8px;
 }
+.story-speaker {
+  color: #ffdca7;
+  font-weight: 700;
+}
 .story-dialogue-actions,
 .map-story-card form {
   display: flex;
@@ -148,6 +152,38 @@
   height: 100%;
   image-rendering: pixelated;
 }
+.story-avatar-named,
+.story-avatar-invitation {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: 88px;
+  padding-inline-end: 4px;
+  color: #fff2d8;
+}
+.story-avatar-invitation {
+  max-width: 146px;
+}
+.story-avatar-named .story-avatar-art,
+.story-avatar-invitation .story-avatar-art {
+  flex: 0 0 26px;
+  width: 26px;
+}
+.story-avatar-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.story-invitation-label {
+  color: #ffe0a2;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
 .map-story-card {
   position: relative;
   z-index: 1;
@@ -163,4 +199,14 @@
 .map-story-card select {
   flex: 1 1 140px;
   min-width: 0;
+}
+.story-agreement {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid #ae805b;
+  color: #faebd0;
+  overflow-wrap: anywhere;
+}
+.map-story-card .story-open-note {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }

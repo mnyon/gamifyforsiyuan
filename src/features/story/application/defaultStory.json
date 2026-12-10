@@ -17,6 +17,7 @@
   "sheep": {
     "guest": {
       "label": "和羊女士交谈",
+      "name": "羊女士",
       "art": { "asset": "story-sheep-seated.png", "x": 81, "y": 36, "width": 16 }
     },
     "map": {
@@ -24,9 +25,12 @@
       "label": "查看羊女士",
       "nearby": "好几处引用都指向「{title}」。我沿着它们走到这儿了。要不要挑一页，我们从那里理起？",
       "recalled": "我还记得我们挑的那一页。待会儿到屋里坐吧。",
-      "confirmed": "好，就从这一页开始。等你想歇歇了，到屋里找我。"
+      "confirmed": "好，就从这一页开始。等你想歇歇了，到屋里找我。",
+      "agreement": "挑一小段，把它理顺。可以添个小标题，也可以调换两句的顺序。",
+      "completed": "这段我们理过了。下次翻到这里，应该容易接得上。"
     },
     "dialogues": {
+      "beforeStartingPage": "visitor-by-the-table",
       "invited": "visitor-asks-about-starting-page",
       "reported": "visitor-remembers-report"
     }
@@ -34,19 +38,39 @@
   "partner": {
     "guest": {
       "label": "和旅伴交谈",
+      "name": "旅伴",
       "art": { "asset": "story-partner-seated.png", "x": 25, "y": 48, "width": 17 }
     },
     "map": {
       "avatar": "story-partner-avatar.png",
       "label": "查看旅伴",
-      "nearby": "我走到「{title}」，才发现好几条路都从这儿岔开。挑一页吧，我陪你走一段。",
+      "nearby": "我走到「{title}」，才发现好几条路都从这儿岔开。挑一页吧，我陪你走一段。想歇脚的话，我常坐在咖啡屋的炉边。",
       "recalled": "我们挑的路还在这儿。想歇脚的话，我在屋里。",
-      "confirmed": "好，我记住这条路了。你走到哪儿，回屋慢慢跟我说。"
+      "confirmed": "好，我记住这条路了。等你留好那句话，回屋慢慢跟我说。",
+      "agreement": "在选好的那页写一句续读提示，例如「下次从第二节的例子接着看」。"
     },
     "dialogues": {
+      "beforeStartingPage": "partner-by-the-stove",
       "invited": "partner-asks-about-the-trail",
       "reported": "partner-remembers-the-trail"
-    }
+    },
+    "followUps": [
+      {
+        "id": "an-open-question",
+        "map": {
+          "nearby": "我在「{title}」停了一会儿。读到一半时，总有些问题值得下次再想。要不要挑一页？",
+          "agreement": "在选好的那页记下一个你还想弄明白的问题。",
+          "confirmed": "好，就把问题留在这一页。等你愿意说了，炉边见。",
+          "recalled": "我们挑的那一页还在。想好了，就回炉边告诉我。",
+          "completed": "那个问题已经记在这儿了。哪天想接着走，就从这里出发。"
+        },
+        "dialogues": {
+          "available": "partner-points-to-the-map",
+          "invited": "partner-asks-about-the-question",
+          "reported": "partner-remembers-the-question"
+        }
+      }
+    ]
   },
   "dialogues": [
     {
@@ -105,10 +129,20 @@
       "choices": []
     },
     {
+      "id": "visitor-by-the-table",
+      "lines": [
+        {
+          "id": "folded-napkins",
+          "text": "我在叠餐巾。你坐这边，桌上有空。要是在旅人地图册里碰见我，就过来打个招呼。"
+        }
+      ],
+      "choices": []
+    },
+    {
       "id": "visitor-asks-about-starting-page",
       "lines": [
         { "id": "remembered-road", "text": "我把本子带进来了。外头那条路，我还记得。" },
-        { "id": "asks-about-page", "text": "我们挑的那一页，后来理得怎么样了？" }
+        { "id": "asks-about-page", "text": "我们挑的那一页，有没有哪一小段现在读起来顺了些？" }
       ],
       "choices": [
         {
@@ -116,8 +150,19 @@
           "label": "我理好了",
           "kind": "report-tidying",
           "target": "visitor-hears-report"
+        },
+        {
+          "id": "rest",
+          "label": "我想先坐一会儿",
+          "kind": "open-dialogue",
+          "target": "visitor-shares-a-quiet-seat"
         }
       ]
+    },
+    {
+      "id": "visitor-shares-a-quiet-seat",
+      "lines": [{ "id": "pauses", "text": "好，先坐。我也正想把手上的活儿放一放。" }],
+      "choices": []
     },
     {
       "id": "visitor-remembers-report",
@@ -142,15 +187,26 @@
       "choices": []
     },
     {
+      "id": "partner-by-the-stove",
+      "lines": [
+        {
+          "id": "offers-seat",
+          "text": "这边暖一点。我把椅子挪过来了，来坐吧。",
+          "sprite": "story-partner-looking.png"
+        }
+      ],
+      "choices": []
+    },
+    {
       "id": "partner-asks-about-the-trail",
       "lines": [
         { "id": "kept-place", "text": "你的位子还空着。我刚把椅子往炉边挪了一点。" },
-        { "id": "asks-about-the-fork", "text": "刚才那条岔路，走起来还顺吗？" }
+        { "id": "asks-about-the-fork", "text": "我们挑的那一页，你留好下次接着看的那句话了吗？" }
       ],
       "choices": [
         {
           "id": "report",
-          "label": "我把那一页理顺了",
+          "label": "我留好那句话了",
           "kind": "report-tidying",
           "target": "partner-hears-report"
         },
@@ -167,7 +223,7 @@
       "lines": [
         {
           "id": "acknowledges",
-          "text": "嗯，走过一段了。下次碰到岔路，我还跟你走。",
+          "text": "那句话就留在那里。还想走一段的话，到旅人地图册点我的头像，我有个新主意。",
           "sprite": "story-partner-looking.png"
         }
       ],
@@ -184,6 +240,46 @@
         {
           "id": "remembers",
           "text": "刚才路过那一页，我想起你说已经理顺了。来，这边还暖着。",
+          "sprite": "story-partner-looking.png"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "partner-points-to-the-map",
+      "lines": [
+        {
+          "id": "another-walk",
+          "text": "上次那一页，我还记得。想接着走的话，到旅人地图册找我的头像。",
+          "sprite": "story-partner-looking.png"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "partner-asks-about-the-question",
+      "lines": [{ "id": "asks", "text": "我们后来挑的那一页，有想留到下次的问题吗？" }],
+      "choices": [
+        {
+          "id": "report",
+          "label": "我把问题记下了",
+          "kind": "report-tidying",
+          "target": "partner-remembers-the-question"
+        },
+        {
+          "id": "rest",
+          "label": "我想先坐一会儿",
+          "kind": "open-dialogue",
+          "target": "partner-shares-a-quiet-seat"
+        }
+      ]
+    },
+    {
+      "id": "partner-remembers-the-question",
+      "lines": [
+        {
+          "id": "remembers",
+          "text": "问题也可以是路标。下次想起来，再沿着它走。今天先坐会儿吧。",
           "sprite": "story-partner-looking.png"
         }
       ],

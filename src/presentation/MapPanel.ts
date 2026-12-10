@@ -78,18 +78,20 @@ export class MapPanel {
     this.semanticMap = new SemanticMapFlow(worldLayoutStore);
     this.trigger = required(root, '.map-toggle');
     this.panel = required(root, '.map-panel');
-    if (story) this.storyMap = new MapStory(this.panel, story);
     const filters = required(this.panel, '.map-filters');
     this.mapViewport = new MapViewport(this.panel, {
       openNote: (pageId) => this.view.openNote(pageId),
       say: (message) => this.say(message),
     });
+    if (story)
+      this.storyMap = new MapStory(this.panel, story, (pageId) => {
+        if (!this.view.openNote(pageId)) return false;
+        if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
+        return true;
+      });
     this.result = new MapResultView(this.panel, this.mapViewport, (svg) => {
       this.lastSvg = svg;
-      this.storyMap?.show(
-        this.mapViewport.stageElement,
-        this.isOpen ? this.storySemantics : undefined,
-      );
+      this.refreshStory();
     });
     this.exporter = new MapExporter({
       say: (message) => this.say(message),
@@ -207,6 +209,13 @@ export class MapPanel {
       },
       getMapMode: () => this.semanticMap.mode,
     });
+  }
+
+  refreshStory(): void {
+    this.storyMap?.show(
+      this.mapViewport.stageElement,
+      this.isOpen ? this.storySemantics : undefined,
+    );
   }
 
   get isOpen(): boolean {

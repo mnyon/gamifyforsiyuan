@@ -9,6 +9,7 @@ import { storyImage } from '../../src/features/story/presentation/StoryArt.js';
 import { StoryRoom } from '../../src/features/story/presentation/StoryRoom.js';
 import roomStyles from '../../src/features/story/presentation/story.css';
 import { action, element } from './form.js';
+import { playtestProgress } from './playtestPresets.js';
 
 const locations = [
   {
@@ -46,39 +47,17 @@ export class Playtest {
     this.map = map;
   }
 
-  async reset(content: StoryContent, preset: string): Promise<void> {
-    this.progress = EMPTY_STORY_PROGRESS;
-    if (preset === 'reunion') {
-      this.progress = {
-        ...this.progress,
-        completedConversations: [content.cafe.reunion.afterDialogue],
-      };
-    }
-    const story = new Story(this.store, content);
-    for (const encounter of story.map(locations)) {
-      const selected =
-        preset === 'all' ||
-        (encounter.visitor === 'map-visitor' && (preset === 'met' || preset === 'reported')) ||
-        (encounter.visitor === 'trail-partner' &&
-          (preset === 'partner-met' || preset === 'partner-reported'));
-      if (!selected) continue;
-      await story.select(encounter, encounter.anchor.pageId);
-      const progress = this.progress.encounters[encounter.visitor];
-      if (progress && (preset === 'reported' || preset === 'partner-reported'))
-        this.progress = {
-          ...this.progress,
-          encounters: {
-            ...this.progress.encounters,
-            [encounter.visitor]: { ...progress, reported: true },
-          },
-        };
-    }
+  reset(content: StoryContent, preset: string): void {
+    this.room?.destroy();
+    this.progress = playtestProgress(content, locations, preset);
     this.showMap(content);
   }
 
   open(content: StoryContent): void {
     this.room?.destroy();
-    this.room = new StoryRoom(this.root, new Story(this.store, content));
+    this.room = new StoryRoom(this.root, new Story(this.store, content), {
+      onReport: () => this.showMap(content),
+    });
     this.room.open();
   }
 
@@ -95,22 +74,39 @@ export class Playtest {
   private showEncounter(story: Story, content: StoryContent, encounter: StoryMapEncounter): void {
     const group = element('section');
     group.setAttribute('aria-label', encounter.label);
-    const line = element('p', encounter.selected ? encounter.recalled : encounter.introduction);
-    group.append(storyImage(encounter.avatar, ''), line);
+    const line = element(
+      'p',
+      encounter.startingPage ? (encounter.completed ?? encounter.recalled) : encounter.introduction,
+    );
+    group.append(storyImage(encounter.avatar, ''));
+    if (encounter.name) group.append(element('strong', encounter.name));
+    const invitation =
+      encounter.followUpId && !encounter.startingPage ? element('p', '新约定') : undefined;
+    if (invitation) group.append(invitation);
+    group.append(line);
+    if (encounter.agreement) group.append(element('p', encounter.agreement));
     this.map.append(group);
-    if (encounter.selected) return;
+    const showStartingPage = (title: string) => group.append(element('p', `起点笔记「${title}」`));
+    if (encounter.startingPage) {
+      showStartingPage(encounter.startingPage.title || '未命名笔记');
+      return;
+    }
     const label = element('label', '选一篇起点笔记');
     const notes = element('select');
     for (const note of encounter.pages) notes.add(new Option(note.title, note.pageId));
     label.append(notes);
     const confirm = action('就从这页开始', () => {
+      const page = encounter.pages.find(({ pageId }) => pageId === notes.value);
+      if (!page) return;
       confirm.disabled = true;
       void story
-        .select(encounter, notes.value)
+        .select(encounter, page.pageId)
         .then(() => {
           line.textContent = encounter.confirmed;
+          invitation?.remove();
           label.remove();
           confirm.remove();
+          showStartingPage(page.title);
         })
         .catch(() => this.showMap(content));
     });

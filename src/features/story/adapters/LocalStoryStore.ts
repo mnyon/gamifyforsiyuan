@@ -3,6 +3,7 @@ import {
   EMPTY_STORY_PROGRESS,
   mapVisitorIds,
   type MapEncounterProgress,
+  type MapVisitorProgress,
   type StoryProgress,
 } from '../domain/StoryProgress.js';
 
@@ -18,6 +19,21 @@ function isEncounter(value: unknown): value is MapEncounterProgress {
     !!value.pageId &&
     'reported' in value &&
     typeof value.reported === 'boolean'
+  );
+}
+
+function isVisitorProgress(value: unknown): value is MapVisitorProgress {
+  if (!isEncounter(value)) return false;
+  if (!('followUps' in value)) return true;
+  const { followUps } = value;
+  return (
+    value.reported &&
+    !!followUps &&
+    typeof followUps === 'object' &&
+    !Array.isArray(followUps) &&
+    Object.entries(followUps).every(
+      ([id, encounter]) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && isEncounter(encounter),
+    )
   );
 }
 
@@ -53,7 +69,7 @@ export class LocalStoryStore implements StoryStore {
       !value ||
       typeof value !== 'object' ||
       !('version' in value) ||
-      (value.version !== 2 && value.version !== 3) ||
+      (value.version !== 2 && value.version !== 3 && value.version !== 4) ||
       !('completedConversations' in value) ||
       !Array.isArray(value.completedConversations) ||
       !value.completedConversations.every((id: unknown) => typeof id === 'string' && !!id)
@@ -65,7 +81,7 @@ export class LocalStoryStore implements StoryStore {
       if (isEncounter(value.encounter))
         return { encounters: { 'map-visitor': value.encounter }, completedConversations };
     }
-    if (value.version === 3 && 'encounters' in value) {
+    if ((value.version === 3 || value.version === 4) && 'encounters' in value) {
       const { encounters } = value;
       if (
         encounters &&
@@ -73,7 +89,7 @@ export class LocalStoryStore implements StoryStore {
         !Array.isArray(encounters) &&
         Object.entries(encounters).every(
           ([id, encounter]) =>
-            mapVisitorIds.some((visitor) => visitor === id) && isEncounter(encounter),
+            mapVisitorIds.some((visitor) => visitor === id) && isVisitorProgress(encounter),
         )
       )
         return { encounters, completedConversations };
@@ -85,7 +101,7 @@ export class LocalStoryStore implements StoryStore {
     const write = () => {
       const current = this.read();
       const next = change(current);
-      if (current !== next) this.storage.setItem(this.key, JSON.stringify({ version: 3, ...next }));
+      if (current !== next) this.storage.setItem(this.key, JSON.stringify({ version: 4, ...next }));
     };
     if (this.locks) await this.locks.request(this.key, write);
     else write();

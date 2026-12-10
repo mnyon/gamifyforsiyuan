@@ -69,6 +69,14 @@ try {
       await action.selectOption('open-dialogue');
       await page.getByRole('button', { name: '咖啡屋', exact: true }).click();
       await page.getByLabel('左边距 %').first().fill('40');
+      const partnerScene = page.getByRole('group', { name: '旅伴' });
+      await partnerScene.getByLabel('显示名称（可留空）').fill('炉边旅伴');
+      await partnerScene.getByLabel('选定起点前的屋内招呼').selectOption('verify-tea');
+      await openRoom.click();
+      await partner.click();
+      await room.getByText('你来得正好。').waitFor();
+      assert.equal(await room.locator('.story-speaker').textContent(), '炉边旅伴');
+      await leaveRoom.click();
       await page.getByRole('button', { name: '地图气泡', exact: true }).click();
       const sheepFields = page.getByRole('group', { name: '羊女士' });
       const partnerFields = page.getByRole('group', { name: '旅伴' });
@@ -76,20 +84,32 @@ try {
       await partnerFields
         .getByLabel('现身时的招呼', { exact: false })
         .fill('在「{title}」会合吧。');
+      const agreement = '在笔记开头留一句下次从哪继续。';
+      await partnerFields.getByLabel('笔记约定（可留空）').fill(agreement);
+      const followUp = partnerFields.getByRole('group', { name: '后续约定 1' });
+      const followUpAgreement = '把今天还想追问的一个问题留下来。';
+      await followUp.getByLabel('约定内容').fill(followUpAgreement);
       await page.getByText('试玩地图气泡', { exact: true }).click();
       await page.getByText('我在「雨天读书笔记」等你。').waitFor();
       await page.getByText('在「待整理的书摘」会合吧。').waitFor();
+      const partnerPreview = page.getByRole('region', { name: '查看旅伴' });
+      await partnerPreview.getByText('炉边旅伴').waitFor();
+      await partnerPreview.getByText(agreement).waitFor();
       for (const name of ['查看旅伴', '查看羊女士'])
         await page
           .getByRole('region', { name })
           .getByRole('button', { name: '就从这页开始' })
           .click();
+      await partnerPreview.getByText('起点笔记「待整理的书摘」').waitFor();
+      await partnerPreview.getByText(agreement).waitFor();
       await openRoom.click();
       await sheep.waitFor();
       await partner.click();
+      await room.getByText(agreement).waitFor();
       await room.getByRole('button', { name: '继续' }).click();
       await room.getByRole('button', { name: '我想先坐一会儿' }).click();
       await room.getByText('好。我坐旁边。等你想说的时候再说。').waitFor();
+      await room.getByText(agreement).waitFor();
       await regular.click();
       assert.equal(await regular.evaluate((button: HTMLButtonElement) => button.style.left), '40%');
       await room.getByRole('button', { name: '喝杯茶' }).click();
@@ -118,10 +138,71 @@ try {
       await leaveRoom.click();
 
       await page.getByLabel('起始状态').selectOption('partner-reported');
+      await partnerPreview.getByText('新约定').waitFor();
+      await partnerPreview.getByText(followUpAgreement).waitFor();
       await openRoom.click();
       await partner.click();
-      await room.getByText('刚才路过那一页', { exact: false }).waitFor();
-      assert.equal(await sheep.count(), 0);
+      await room.getByText('上次那一页，我还记得。', { exact: false }).waitFor();
+      await sheep.click();
+      await room.getByText('我在叠餐巾。', { exact: false }).waitFor();
+      await leaveRoom.click();
+      await partnerPreview.getByRole('button', { name: '就从这页开始' }).click();
+      await openRoom.click();
+      await partner.click();
+      await room.getByRole('button', { name: '我把问题记下了' }).click();
+      await room.getByText('问题也可以是路标。', { exact: false }).waitFor();
+      await leaveRoom.click();
+      await partnerPreview.getByText('那个问题已经记在这儿了。', { exact: false }).waitFor();
+
+      await page.getByRole('button', { name: '对话', exact: true }).click();
+      await page.getByLabel('新对话编号', { exact: false }).fill('verify-sheep-subtitle');
+      await page.getByRole('button', { name: '新建对话' }).click();
+      const sheepPrompt = '那几句已经有自己的小标题了吗？';
+      await page.getByLabel('第 1 句台词').fill(sheepPrompt);
+      await page.getByRole('button', { name: '添加选项' }).click();
+      await page.getByLabel('第 1 个选项文字').fill('我给它加了标题');
+      await page.getByLabel('选项动作').selectOption('report-tidying');
+      await page.getByLabel('目标对话').selectOption('visitor-hears-report');
+      await page.getByRole('button', { name: '地图气泡', exact: true }).click();
+      await sheepFields.getByRole('button', { name: '添加后续约定' }).click();
+      const sheepFollowUp = sheepFields.getByRole('group', { name: '后续约定 1' });
+      const details = [
+        ['约定编号', 'verify-subtitle'],
+        ['再次相遇的招呼', '从「{title}」挑一段吧。'],
+        ['约定内容', '给挑中的一段添一个小标题。'],
+        ['再次选定起点后的回应', '这一段值得有自己的标题。'],
+        ['回看这次约定时的招呼', '还记得要给这一段添标题吗？'],
+        ['完成后回看时的招呼', '现在一眼就能找到这一段了。'],
+      ];
+      for (const [field, value] of details)
+        await sheepFollowUp.getByLabel(field, { exact: field !== '再次相遇的招呼' }).fill(value);
+      await sheepFollowUp.getByLabel('可再次赴约时的屋内招呼').selectOption('visitor-by-the-table');
+      await sheepFollowUp
+        .getByLabel('选定新起点后的屋内对话')
+        .selectOption('verify-sheep-subtitle');
+      await sheepFollowUp
+        .getByLabel('回报此次约定后的屋内招呼')
+        .selectOption('visitor-remembers-report');
+
+      const preset = page.getByLabel('起始状态');
+      const sheepPreview = page.getByRole('region', { name: '查看羊女士' });
+      await preset.selectOption({ label: '羊女士 · 第 2 轮 · 待选起点' });
+      await sheepPreview.getByText('新约定').waitFor();
+      await sheepPreview.getByText('给挑中的一段添一个小标题。').waitFor();
+      await preset.selectOption({ label: '羊女士 · 第 2 轮 · 已选起点' });
+      await sheepPreview.getByText('还记得要给这一段添标题吗？').waitFor();
+      await openRoom.click();
+      await sheep.click();
+      await room.getByText(sheepPrompt).waitFor();
+      await room.getByRole('button', { name: '我给它加了标题' }).click();
+      await room.getByText('理出来了呀。', { exact: false }).waitFor();
+      await leaveRoom.click();
+      await sheepPreview.getByText('现在一眼就能找到这一段了。').waitFor();
+      await preset.selectOption({ label: '羊女士 · 第 2 轮 · 已回报' });
+      await sheepPreview.getByText('现在一眼就能找到这一段了。').waitFor();
+      await openRoom.click();
+      await sheep.click();
+      await room.getByText('那一页我记得', { exact: false }).waitFor();
       await leaveRoom.click();
 
       await page.getByRole('button', { name: '校验草稿' }).click();
@@ -137,7 +218,12 @@ try {
       );
       assert.equal(published.cafe.regular.art.x, 40);
       assert.equal(published.sheep.map.nearby, '我在「{title}」等你。');
+      assert.equal(published.sheep.followUps?.[0].dialogues.invited, 'verify-sheep-subtitle');
       assert.equal(published.partner.map.nearby, '在「{title}」会合吧。');
+      assert.equal(published.partner.map.agreement, agreement);
+      assert.equal(published.partner.followUps?.[0].map.agreement, followUpAgreement);
+      assert.equal(published.partner.guest.name, '炉边旅伴');
+      assert.equal(published.partner.dialogues.beforeStartingPage, 'verify-tea');
       assert.equal(
         published.dialogues.find(({ id }) => id === 'verify-tea')?.lines[0].text,
         '你来得正好。',
