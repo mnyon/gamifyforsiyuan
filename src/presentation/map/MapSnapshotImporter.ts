@@ -87,7 +87,6 @@ export class MapSnapshotImporter {
       });
       options.show(svg, pages, references, timings, false, summary, chronicle);
       mapDebug('snapshot-import', {
-        seed: snapshot.command.seed,
         pages,
         references,
       });

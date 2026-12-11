@@ -347,6 +347,25 @@ try {
     partnerAnchor,
     previewDirectory: path.join(root, 'dist/dev'),
   });
+  const mapLog = await page.evaluate(
+    () => (window as unknown as { __gamifyMapLog?: string[] }).__gamifyMapLog?.join('\n') ?? '',
+  );
+  assert.ok(mapLog.length > 0);
+  for (const privateValue of [
+    ...notebooks,
+    ...pages.flatMap((page) => [page.id, page.title, page.title.split(' ')[0]]),
+  ]) {
+    assert.equal(
+      mapLog.includes(privateValue),
+      false,
+      'Map debug log exposed fictional notebook, page or title data',
+    );
+  }
+  assert.doesNotMatch(
+    mapLog,
+    /"(?:pageId|title|meta|message|error|seed|digest)":/,
+    'Map debug log exposed a non-whitelisted field',
+  );
 
   assert.deepEqual(errors, []);
   const switchedMode = await page.evaluate(() => {

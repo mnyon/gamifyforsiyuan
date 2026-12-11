@@ -47,8 +47,8 @@ export function installMapDevApi(options: MapDevApiControllerOptions): MapDevApi
         return;
       }
       mapDebug('dev:set-filters', {
-        notebooks: [...(notebooks ?? atlas.notebooks.map((notebook) => notebook.id))],
-        tags: [...(tags ?? [])],
+        notebooks: notebooks?.length ?? atlas.notebooks.length,
+        tags: tags?.length ?? 0,
       });
       options.filters.set(atlas, notebooks, tags);
     },

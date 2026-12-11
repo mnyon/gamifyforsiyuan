@@ -42,6 +42,7 @@ export class MapResultView {
       references,
       cached,
       hitTargets: this.panel.querySelectorAll('.map-canvas [data-page-id]').length,
+      durationMs: Math.round(timings.draw ?? 0),
     });
     this.say(
       summary ??

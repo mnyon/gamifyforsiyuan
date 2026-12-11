@@ -1,5 +1,6 @@
 import type { WorldSeedStore } from '../../features/world/application/world/WorldSeed.js';
 import { mapDebug } from '../MapDebug.js';
+import { mapErrorKind } from '../MapError.js';
 
 export interface MapWorldSeedState {
   enabled: boolean;
@@ -46,7 +47,7 @@ export class MapWorldSeed {
         await this.store.write(seed);
       } catch (error) {
         mapDebug('world-seed-write-failed', {
-          error: error instanceof Error ? error.name : 'unknown',
+          errorKind: mapErrorKind(error),
         });
         this.seedValue = undefined;
         return { enabled: false };
@@ -54,7 +55,7 @@ export class MapWorldSeed {
       return { enabled: true, seed };
     } catch (error) {
       mapDebug('world-seed-read-failed', {
-        error: error instanceof Error ? error.name : 'unknown',
+        errorKind: mapErrorKind(error),
       });
       return { enabled: false };
     }

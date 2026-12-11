@@ -137,7 +137,7 @@ export class MapFilterRunner {
           if ((error as Error).name === 'AbortError') throw error;
           report('references', referencesStarted, 'failed', { kind: mapErrorKind(error) });
           mapDebug('filter-references-failed', {
-            message: error instanceof Error ? error.message : String(error),
+            errorKind: mapErrorKind(error),
           });
         }
       }

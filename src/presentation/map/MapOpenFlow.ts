@@ -168,7 +168,7 @@ export class MapOpenFlow {
         if ((error as Error).name === 'AbortError') throw error;
         report('fingerprint', fingerprintStarted, 'failed', { kind: mapErrorKind(error) });
         mapDebug('fingerprint-failed', {
-          message: error instanceof Error ? error.message : String(error),
+          errorKind: mapErrorKind(error),
         });
       }
       if (!active()) return;

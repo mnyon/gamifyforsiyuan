@@ -1,5 +1,5 @@
 import { required } from '../elements.js';
-import { mapDebug } from '../MapDebug.js';
+import { mapDebug, type MapDebugTargetKind } from '../MapDebug.js';
 
 export interface MapViewportOptions {
   openNote(pageId: string): boolean;
@@ -29,7 +29,7 @@ export class MapViewport {
     moved: boolean;
   };
   private suppressClick = false;
-  private lastHit?: string;
+  private lastHit?: Element;
   private mapSize?: { width: number; height: number };
   private observer?: ResizeObserver;
   private immersive = false;
@@ -298,17 +298,17 @@ export class MapViewport {
       }
       const target = (event.target as Element | null)?.closest?.('[data-page-id]');
       const pageId = target?.getAttribute('data-page-id');
+      const openStarted = Date.now();
       mapDebug('click', {
-        target: (event.target as Element | null)?.tagName ?? null,
-        pageId: pageId ?? null,
-        title: target?.getAttribute('data-title') ?? null,
+        hit: Boolean(target),
+        targetKind: targetKind(event.target),
       });
       if (event.detail > 1) return;
       if (!pageId) return;
       this.clickTimer = window.setTimeout(() => {
         this.clickTimer = undefined;
         const opened = this.options.openNote(pageId);
-        mapDebug('open-note', { pageId, opened });
+        mapDebug('open-note', { opened, durationMs: Date.now() - openStarted });
         if (!opened) this.options.say('无法打开对应笔记，请检查思源版本。');
       }, 220);
     });
@@ -326,7 +326,8 @@ export class MapViewport {
       const rect = target.getBoundingClientRect();
       this.focusAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 2.5);
       mapDebug('focus', {
-        title: target.getAttribute('data-title'),
+        hit: true,
+        targetKind: targetKind(target),
         zoom: 2.5,
       });
       event.preventDefault();
@@ -345,14 +346,11 @@ export class MapViewport {
         this.hideTooltip();
         return;
       }
-      const hit = target.getAttribute('data-page-id') + '|' + target.getAttribute('data-title');
-      if (hit !== this.lastHit) {
-        this.lastHit = hit;
+      if (target !== this.lastHit) {
+        this.lastHit = target;
         mapDebug('hit', {
-          tag: target.tagName,
-          pageId: target.getAttribute('data-page-id'),
-          title: target.getAttribute('data-title'),
-          meta: target.getAttribute('data-meta'),
+          hit: true,
+          targetKind: targetKind(target),
         });
       }
       this.showTooltip(target, event.clientX, event.clientY);
@@ -372,4 +370,13 @@ export class MapViewport {
       }
     });
   }
+}
+
+function targetKind(target: EventTarget | null): MapDebugTargetKind {
+  const element = target instanceof Element ? target : null;
+  if (element?.closest('.map-zoom')) return 'zoom';
+  if (element?.closest('.map-story-marker')) return 'story';
+  if (element?.closest('[data-page-id]')) return 'page';
+  if (element?.closest('svg')) return 'map';
+  return 'other';
 }

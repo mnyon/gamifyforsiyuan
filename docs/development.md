@@ -92,8 +92,8 @@ npm run deploy -- --to "<工作空间>/data/plugins/gamify-for-siyuan"
 地图交互的示例实现：
 
 ```ts
-mapDebug('click', { target, pageId, title });
-mapDebug('open-note', { pageId, opened });
+mapDebug('click', { hit: true, targetKind: 'page' });
+mapDebug('open-note', { opened: true, durationMs: 238 });
 ```
 
 日志保存在：
@@ -113,10 +113,14 @@ copy(JSON.stringify(window.__gamifyMapLog, null, 2))
 然后把结果贴回来。这样能同时看到：
 
 - 事件是否触发
-- 命中元素是什么
-- 页面 ID/标题是否存在
+- 命中的是页面、故事标记、缩放控件还是地图背景
+- 笔记本、标签、页面和引用的数量
 - 打开笔记是否返回成功
 - 是否走了缓存或后台任务
+- 失败的错误类别和耗时
+
+`mapDebug()` 只接受源码中列出的脱敏字段，并在写入前再次按白名单过滤。不要传入
+页面 ID、块 ID、笔记标题、正文、标签原文、筛选 ID、种子或原始错误文本。
 
 ### 适用场景
 

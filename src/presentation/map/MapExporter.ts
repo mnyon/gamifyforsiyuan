@@ -119,7 +119,7 @@ export class MapExporter {
       new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }),
       'note-world.snapshot.json',
     );
-    mapDebug('snapshot-export', { seed: command.seed });
+    mapDebug('snapshot-export');
     this.options.say('已导出快照（seed + semantics + options）。');
   }
 
@@ -153,7 +153,7 @@ export class MapExporter {
 </html>`);
     win.document.close();
     win.focus();
-    mapDebug('print', { title: rawTitle });
+    mapDebug('print');
     setTimeout(() => win.print(), 300);
     this.options.say('已打开打印视图。');
   }
