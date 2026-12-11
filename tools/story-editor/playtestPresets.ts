@@ -9,6 +9,23 @@ import {
   type StoryLocation,
 } from '../../src/features/story/domain/StoryProgress.js';
 
+export const playtestLocations: readonly StoryLocation[] = [
+  {
+    pageId: 'sample-1',
+    regionId: 'sample',
+    title: '雨天读书笔记',
+    incomingReferences: 4,
+    childCount: 0,
+  },
+  {
+    pageId: 'sample-2',
+    regionId: 'sample',
+    title: '待整理的书摘',
+    incomingReferences: 1,
+    childCount: 3,
+  },
+];
+
 const stages = [
   ['available', '待选起点'],
   ['invited', '已选起点'],

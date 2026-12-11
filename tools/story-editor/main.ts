@@ -4,6 +4,7 @@ import {
   type StoryContent,
 } from '../../src/features/story/application/StoryContent.js';
 import { storyAssetUrl } from '../../src/features/story/presentation/StoryArt.js';
+import { dialogueRoutePanel } from './dialogueRoutes.js';
 import { editDialogues } from './dialogues.js';
 import type { FormContext } from './form.js';
 import { Playtest } from './playtest.js';
@@ -20,6 +21,7 @@ const fields = required('#fields');
 const status = required('#status');
 const saveButton = required<HTMLButtonElement>('#save');
 const validateButton = required<HTMLButtonElement>('#validate');
+const exportButton = required<HTMLButtonElement>('#export-draft');
 const art = required<HTMLImageElement>('#room-art');
 const preset = required<HTMLSelectElement>('#preset');
 const playtest = new Playtest(required('#room'), required('#map-preview'));
@@ -32,6 +34,7 @@ let saved = 0;
 let saving = false;
 let page = 'dialogues';
 let selected = '';
+let routes: ReturnType<typeof dialogueRoutePanel> | undefined;
 
 function message(text: string, error = false): void {
   status.textContent = text;
@@ -61,6 +64,7 @@ function changed(): void {
   if (art.getAttribute('src') !== storyAssetUrl(draft.cafe.background))
     art.src = storyAssetUrl(draft.cafe.background);
   refreshPresetOptions();
+  routes?.refresh();
   if (required<HTMLDetailsElement>('.playtest details').open) showMap();
 }
 
@@ -75,21 +79,60 @@ function render(): void {
   const context: FormContext = { assets, changed, render };
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-page]'))
     button.setAttribute('aria-pressed', String(button.dataset.page === page));
-  if (page === 'scene') fields.replaceChildren(...editScene(draft, context));
-  else if (page === 'map') fields.replaceChildren(...editMap(draft, context));
-  else
-    fields.replaceChildren(
-      ...editDialogues(
-        draft,
-        selected,
-        (id) => {
-          selected = id;
-          render();
-        },
-        context,
-        (error) => message(error, true),
-      ),
+  const routesOpen = routes?.panel.open ?? false;
+  routes = undefined;
+  if (page === 'scene') {
+    fields.replaceChildren(...editScene(draft, context));
+    return;
+  }
+  if (page === 'map') {
+    fields.replaceChildren(...editMap(draft, context));
+    return;
+  }
+  const select = (id: string) => {
+    selected = id;
+    render();
+  };
+  const current = draft.dialogues.find(({ id }) => id === selected) ?? draft.dialogues[0];
+  if (current) {
+    routes = dialogueRoutePanel(
+      draft,
+      current.id,
+      routesOpen,
+      ({ preset: start, completion }) => {
+        try {
+          const content = validated();
+          playtest.reset(content, start);
+          preset.value = start;
+          for (const type of storyGuildCompletions)
+            guildCheckbox(type).checked = type === completion;
+          playtest.open(content, completion ? [completion] : []);
+        } catch (error) {
+          message(explain(error), true);
+        }
+      },
+      select,
     );
+  }
+  fields.replaceChildren(
+    ...editDialogues(draft, selected, select, routes?.panel, context, (error) =>
+      message(error, true),
+    ),
+  );
+}
+
+function guildCheckbox(type: (typeof storyGuildCompletions)[number]): HTMLInputElement {
+  return required<HTMLInputElement>(`#guild-${type}`);
+}
+
+function exportDraft(): void {
+  const blob = new Blob([JSON.stringify(draft, null, 2) + '\n'], { type: 'application/json' });
+  const href = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = 'story-draft.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(href), 0);
 }
 
 async function request<T>(options?: RequestInit): Promise<T> {
@@ -143,6 +186,8 @@ async function main(): Promise<void> {
   showMap();
   required('main').hidden = false;
   validateButton.disabled = false;
+  exportButton.disabled = false;
+  exportButton.onclick = exportDraft;
   message('已载入故事源码。');
 
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-page]')) {
@@ -164,7 +209,7 @@ async function main(): Promise<void> {
   required('#preview').onclick = () => {
     try {
       const guildCompletedTypes = storyGuildCompletions.filter(
-        (type) => required<HTMLInputElement>(`#guild-${type}`).checked,
+        (type) => guildCheckbox(type).checked,
       );
       playtest.open(validated(), guildCompletedTypes);
     } catch (error) {

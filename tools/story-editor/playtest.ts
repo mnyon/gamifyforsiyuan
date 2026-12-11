@@ -12,24 +12,7 @@ import { storyImage } from '../../src/features/story/presentation/StoryArt.js';
 import { StoryRoom } from '../../src/features/story/presentation/StoryRoom.js';
 import roomStyles from '../../src/features/story/presentation/story.css';
 import { action, element } from './form.js';
-import { playtestProgress } from './playtestPresets.js';
-
-const locations = [
-  {
-    pageId: 'sample-1',
-    regionId: 'sample',
-    title: '雨天读书笔记',
-    incomingReferences: 4,
-    childCount: 0,
-  },
-  {
-    pageId: 'sample-2',
-    regionId: 'sample',
-    title: '待整理的书摘',
-    incomingReferences: 1,
-    childCount: 3,
-  },
-];
+import { playtestLocations as locations, playtestProgress } from './playtestPresets.js';
 
 /** Reuses the running story and cafe, with fictional locations and an in-memory store. */
 export class Playtest {

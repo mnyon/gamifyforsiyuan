@@ -28,6 +28,7 @@ export function editDialogues(
   content: StoryContent,
   selected: string,
   select: (id: string) => void,
+  routes: HTMLElement | undefined,
   context: FormContext,
   showError: (message: string) => void,
 ): HTMLElement[] {
@@ -173,5 +174,5 @@ export function editDialogues(
   });
   const footer = element('div', '', 'actions');
   footer.append(removeDialogue);
-  return [title, add, picker, lineList, choices, footer];
+  return [title, add, picker, ...(routes ? [routes] : []), lineList, choices, footer];
 }

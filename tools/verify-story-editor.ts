@@ -41,6 +41,11 @@ try {
       await page.getByLabel('新对话编号', { exact: false }).fill('verify-tea');
       await page.getByRole('button', { name: '新建对话' }).click();
       await page.getByLabel('第 1 句台词').fill('茶已经沏好了。');
+      const routes = page.locator('.dialogue-routes');
+      const routeSummary = routes.getByText('对话入口与试玩', { exact: true });
+      await routeSummary.click();
+      await routes.getByText('从当前咖啡屋配置还走不到这段对话。', { exact: false }).waitFor();
+      await routeSummary.click();
       await page.getByRole('button', { name: '添加台词' }).click();
       await page.getByLabel('第 2 句台词').fill('你来得正好。');
       await page
@@ -67,6 +72,18 @@ try {
       assert.equal(await readFile(target, 'utf8'), original);
       await page.getByLabel('第 2 个选项文字').fill('喝杯茶');
       await action.selectOption('open-dialogue');
+      await picker.selectOption('verify-tea');
+      await routeSummary.click();
+      await routes.getByText('和窗边的常客交谈 → 喝杯茶', { exact: true }).waitFor();
+      const sourceDialogue = routes.getByRole('button', { name: 'cafe-greeting', exact: true });
+      await sourceDialogue.click();
+      assert.equal(await picker.inputValue(), 'cafe-greeting');
+      await picker.selectOption('verify-tea');
+      await routes.getByRole('button', { name: '从此入口试玩' }).click();
+      await regular.click();
+      await room.getByRole('button', { name: '喝杯茶' }).click();
+      await room.getByText('你来得正好。').waitFor();
+      await leaveRoom.click();
       await page.getByRole('button', { name: '咖啡屋', exact: true }).click();
       await page.getByLabel('左边距 %').first().fill('40');
       const noteFields = page.getByRole('group', { name: '协会委托便笺' });
@@ -101,6 +118,18 @@ try {
       assert.equal(await todoTopic.evaluate((control) => control.matches(':focus')), true);
       await leaveRoom.click();
       await completedCommission.uncheck();
+      await page.getByRole('button', { name: '对话', exact: true }).click();
+      await picker.selectOption('guild-todo-by-the-stove');
+      await routeSummary.click();
+      await routes.getByText('刚到咖啡屋 · 待办印记').waitFor();
+      await routes.getByRole('button', { name: '从此入口试玩' }).click();
+      await partner.click();
+      await todoTopic.click();
+      await room.getByText('办完一件就能放下一件。来，炉边还暖着。').waitFor();
+      await leaveRoom.click();
+      assert.equal(await completedCommission.isChecked(), true);
+      await completedCommission.uncheck();
+      await page.getByRole('button', { name: '咖啡屋', exact: true }).click();
       const partnerScene = page.getByRole('group', { name: '旅伴' });
       await partnerScene.getByLabel('显示名称（可留空）').fill('炉边旅伴');
       await partnerScene.getByLabel('选定起点前的屋内招呼').selectOption('verify-tea');
@@ -231,6 +260,14 @@ try {
 
       const preset = page.getByLabel('起始状态');
       const sheepPreview = page.getByRole('region', { name: '查看羊女士' });
+      await page.getByRole('button', { name: '对话', exact: true }).click();
+      await picker.selectOption('verify-sheep-subtitle');
+      await routeSummary.click();
+      await routes.getByText('羊女士 · 第 2 轮 · 已选起点').waitFor();
+      await routes.getByRole('button', { name: '从此入口试玩' }).click();
+      await sheep.click();
+      await room.getByText(sheepPrompt).waitFor();
+      await leaveRoom.click();
       await preset.selectOption({ label: '羊女士 · 第 2 轮 · 待选起点' });
       await sheepPreview.getByText('新约定').waitFor();
       await sheepPreview.getByText('给挑中的一段添一个小标题。').waitFor();
@@ -281,6 +318,18 @@ try {
       await stale.getByRole('button', { name: '保存到源码' }).click();
       await stale.getByText('源码已在别处修改', { exact: false }).waitFor();
       assert.deepEqual(readStorySource(target).content, published);
+      const downloadPromise = stale.waitForEvent('download');
+      await stale.getByRole('button', { name: '下载草稿' }).click();
+      const download = await downloadPromise;
+      assert.equal(download.suggestedFilename(), 'story-draft.json');
+      const exported = JSON.parse(
+        await readFile(await download.path(), 'utf8'),
+      ) as typeof published;
+      assert.equal(
+        exported.dialogues.find(({ id }) => id === 'cafe-greeting')?.lines[0].text,
+        '这份稿子已经过期。',
+      );
+      assert.deepEqual(readStorySource(target).content, published);
 
       await page.reload();
       await picker.selectOption('verify-tea');
@@ -291,7 +340,9 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: 'dist/dev/story-editor-narrow.png', fullPage: true });
       assert.deepEqual(errors, []);
-      console.log('Story editor passed (draft, branches, save, conflict, and narrow layout)');
+      console.log(
+        'Story editor passed (routes, staged playtest, draft export, save, conflict, and narrow layout)',
+      );
     } finally {
       await browser.close();
     }

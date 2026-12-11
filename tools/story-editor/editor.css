@@ -206,6 +206,20 @@ details {
 summary {
   cursor: pointer;
 }
+.dialogue-routes > .stack {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.dialogue-routes ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dialogue-routes li > button {
+  justify-self: start;
+}
 #map-preview {
   display: grid;
   gap: 8px;
