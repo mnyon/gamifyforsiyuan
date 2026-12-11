@@ -203,25 +203,25 @@ export class WriterFlow {
       );
       host.timer = setInterval(() => {
         const elapsed = Date.now() - (host.lastScan || 0);
+        const run = (host.engine.state as TaskRewardProgress).taskRun;
+        const watchingGuildPage = run?.objective.kind === 'page-text-delta' && !run.completion;
         host.editing?.prefetch();
         if (
           ((Object.keys(host.engine.state.pending).length ||
-            (host.engine.state as TaskRewardProgress).taskRun?.pendingTodos?.length) &&
+            run?.pendingTodos?.length ||
+            watchingGuildPage) &&
             elapsed >= (host.testMode ? 1000 : 5000)) ||
           elapsed > 60000
         )
           host.scan();
       }, 1000);
       host.startQueueTimer();
-      trace.advance('connect');
-      let connectKind: DiagnosticErrorKind | undefined;
-      if (!host.testMode && host.credentials.userId && host.credentials.token)
-        await host.connect(host.credentials).catch((error) => {
-          connectKind = diagnosticErrorKind(error);
-          host.report(error, 'connection.connect');
-        });
-      trace.complete(connectKind ? 'failed' : 'ok', connectKind, true);
       trace.ready();
+      host.render();
+      if (!host.testMode && !host.disposed && host.credentials.userId && host.credentials.token)
+        void host.connect(host.credentials).catch((error) => {
+          if (!host.disposed) host.report(error, 'connection.connect');
+        });
     } catch (error) {
       trace.fail(error);
       throw error;

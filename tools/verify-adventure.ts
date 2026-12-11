@@ -90,6 +90,7 @@ try {
           onConnect: async () => {},
           onSound: () => {},
           onAdventureLoad: async () => {},
+          onGuildCommand: async () => {},
           onAdventureAction: async (kind, key) => {
             actions++;
             await new Promise<void>((r) => setTimeout(r, 80));
@@ -522,6 +523,65 @@ try {
     });
     assert.equal(await shadow.locator('.rays').isVisible(), false);
     await shadow.locator('.opening [data-dismiss]').click();
+    await page.evaluate(() => {
+      const guild = { day: '2026-12-11', busy: false, enabled: true, localOnly: true };
+      demo.view.update({ state: demo.state, adventure: { guild } });
+    });
+    const guildEntry = shadow.getByRole('button', { name: '冒险家协会' });
+    await guildEntry.click();
+    const localGuildPanel = shadow.getByRole('region', { name: '任务委托' });
+    await localGuildPanel.getByRole('button', { name: '抽取今日委托' }).waitFor();
+    assert.equal(
+      await localGuildPanel.getByText('从思源笔记和未完成的待办中抽取今日委托。').isVisible(),
+      true,
+    );
+    assert.equal(
+      await localGuildPanel.getByRole('group', { name: '下次抽卡的任务类型' }).isVisible(),
+      false,
+    );
+    assert.equal(await shadow.locator('.settings').isVisible(), false);
+    const history = localGuildPanel.locator('.guild-history');
+    assert.equal(await history.isVisible(), false);
+    const marks = localGuildPanel.getByRole('region', { name: '协会印记' });
+    assert.equal(await marks.getByText('未获得', { exact: true }).count(), 3);
+    assert.equal(await marks.getByText('已获得', { exact: true }).count(), 0);
+    await page.evaluate(() => {
+      const guild = {
+        day: '2026-12-12',
+        busy: false,
+        enabled: true,
+        localOnly: true,
+        completedTypes: ['todo', 'write'] as const,
+        history: [
+          { type: 'write' as const },
+          { type: 'todo' as const, completedAt: Date.UTC(2026, 11, 11, 12) },
+        ],
+      };
+      demo.view.update({ state: demo.state, adventure: { guild } });
+    });
+    await history.getByText('近期已完成的委托', { exact: true }).click();
+    assert.equal(await marks.getByText('已获得', { exact: true }).count(), 2);
+    assert.match(
+      await marks.getByRole('listitem').filter({ hasText: '未获得' }).innerText(),
+      /整理/,
+    );
+    const rows = history.getByRole('listitem');
+    assert.match(await rows.nth(0).innerText(), /待办委托/);
+    assert.equal(
+      await rows.nth(0).locator('time').getAttribute('datetime'),
+      '2026-12-11T12:00:00.000Z',
+    );
+    assert.equal(await rows.nth(1).innerText(), '写作委托');
+    assert.ok(
+      await page.evaluate(() => demo.view.card.scrollWidth - demo.view.card.clientWidth <= 1),
+    );
+    assert.equal(
+      await localGuildPanel.getByRole('button', { name: '抽取今日委托' }).isVisible(),
+      true,
+    );
+    await localGuildPanel.getByRole('button', { name: '返回' }).click();
+    assert.equal(await guildEntry.isVisible(), true);
+    assert.equal(await localGuildPanel.isVisible(), false);
     await page.evaluate(() => demo.view.destroy());
     assert.equal(await page.locator('#gamify-for-siyuan-view').count(), 0);
     assert.equal(apiCalls, 0);

@@ -2,86 +2,29 @@
  * Guild round rules: candidate cards, daily draw/reroll, preferences and
  * reward previews. This module is deterministic and has no DOM or host APIs.
  */
+import { guildTypes, type GuildHistoryEntry, type GuildType } from '../domain/GuildProgress.js';
 import type { TaskRun } from '../domain/objectives.js';
-import type { RewardSpec, TaskCompletion } from '../domain/rewards.js';
+import type { RewardSpecs } from '../domain/rewards.js';
 import { validateRewardSpecs } from '../domain/rewards.js';
 import type { PageCandidate, TodoItem } from '../domain/types.js';
+import { legacyGuildOffers } from './legacyGuildOffers.js';
 import type { TaskOffer } from './taskBoard.js';
 
 const score = { kind: 'habitica-score', count: 1 } as const;
-const editingBonus = {
-  kind: 'timed-bonus-score',
-  appliesTo: ['text-edit'],
-  durationMs: 30 * 60 * 1000,
-  maxBonusScores: 3,
-} as const satisfies RewardSpec;
-
-const pools: readonly (readonly TaskOffer[])[] = [
-  [1, 2, 3].map((count): TaskOffer => ({
-    id: `todo-${count}`,
-    title: '清理积压待办',
-    description: `领取后完成任意 ${count} 条未完成 Todo。`,
-    definition: {
-      id: `todo-${count}`,
-      objective: {
-        kind: 'complete-todos',
-        count,
-        target: { kind: 'eligible-todos' },
-      },
-      rewards: [score],
-    },
-  })),
-  [120, 160, 200].map((count): TaskOffer => ({
-    id: `write-${count}`,
-    title: '续写笔记',
-    description: `在笔记中累计新增 ${count} 字。`,
-    definition: {
-      id: `write-${count}`,
-      objective: {
-        kind: 'change-characters',
-        count,
-        metric: 'inserted',
-        target: { kind: 'workspace' },
-      },
-      rewards: [editingBonus],
-    },
-  })),
-  [40, 60, 80].map((count): TaskOffer => ({
-    id: `tidy-${count}`,
-    title: '整理笔记',
-    description: `编辑 2 个不同的块，并累计删除 ${count} 字。`,
-    definition: {
-      id: `tidy-${count}`,
-      objective: {
-        kind: 'all',
-        items: [
-          { kind: 'edit-blocks', count: 2, target: { kind: 'workspace' } },
-          { kind: 'change-characters', count, metric: 'deleted', target: { kind: 'workspace' } },
-        ],
-      },
-      rewards: [score],
-    },
-  })),
-];
 
 export interface GuildRound {
   id: string;
   day: string;
   offerIds: readonly string[];
   cards?: readonly GuildCard[];
+  local?: true;
   skipped: readonly string[];
   rerolled: boolean;
 }
 
-export const guildTypes = ['todo', 'write', 'tidy'] as const;
-export type GuildType = (typeof guildTypes)[number];
 export type GuildPreferences = Readonly<Partial<Record<GuildType, boolean>>>;
-export interface GuildHistoryEntry {
-  id: string;
-  type: GuildType;
-}
-export const guildHistoryLimit = 12;
-
+export const localGuildPreferences: GuildPreferences = { todo: true, write: true, tidy: true };
+export const minimumLocalTidyCharacters = 400;
 export interface GuildTodo {
   id: string;
   text: string;
@@ -96,7 +39,7 @@ export interface GuildCard {
   before?: string;
   page?: { id: string; title: string };
   todos?: readonly GuildTodo[];
-  rewards?: TaskCompletion['rewards'];
+  rewards?: RewardSpecs;
 }
 
 export type GuildCommand =
@@ -131,7 +74,7 @@ export function guildHistoryEntry(round: GuildRound, id: string): GuildHistoryEn
   return type ? { id, type } : undefined;
 }
 
-export function cardRewards(card: GuildCard): TaskCompletion['rewards'] {
+export function cardRewards(card: GuildCard): RewardSpecs {
   const extra = Math.min(3, card.age + (card.difficulty === 'challenge' ? 1 : 0));
   return extra
     ? [
@@ -147,20 +90,24 @@ export function cardRewards(card: GuildCard): TaskCompletion['rewards'] {
 }
 
 export function guildOffer(id: string, round?: GuildRound): TaskOffer | undefined {
-  if (!round?.cards) return pools.flat().find((offer) => offer.id === id);
+  if (!round?.cards) return legacyGuildOffers.flat().find((offer) => offer.id === id);
   const card = guildCard(round, id);
   if (!card) return;
   const { type, page, count, before, blocks = 2, age } = card;
   const ageDays = age === 2 ? 180 : 60;
   const title = page
-    ? `${type === 'write' ? '补全' : '精简'}《${page.title}》`
+    ? `${type === 'write' ? (round.local ? '续写' : '补全') : '精简'}《${page.title}》`
     : type === 'write'
       ? '续写笔记'
       : type === 'tidy'
         ? '整理笔记'
-        : '清理积压待办';
+        : round.local && !before
+          ? '完成待办'
+          : '清理积压待办';
   const description = page
-    ? `让这篇笔记的正文净${type === 'write' ? '增加' : '减少'} ${count} 字。`
+    ? round.local
+      ? `领取后在这篇笔记的正文净${type === 'write' ? '增' : '减'} ${count} 字。`
+      : `让这篇笔记的正文净${type === 'write' ? '增加' : '减少'} ${count} 字。`
     : type === 'todo'
       ? `领取后完成任意 ${count} 条${before ? `已积压至少 ${ageDays} 天的` : ''}未完成 Todo。`
       : type === 'write'
@@ -193,7 +140,7 @@ export function guildOffer(id: string, round?: GuildRound): TaskOffer | undefine
     id,
     title,
     description,
-    definition: { id, objective, rewards: card.rewards ?? cardRewards(card) },
+    definition: { id, objective, rewards: round.local ? [] : (card.rewards ?? cardRewards(card)) },
   };
 }
 
@@ -232,6 +179,7 @@ export function guildCandidates(
   preferences: GuildPreferences | undefined,
   todos: readonly TodoItem[],
   pages: readonly PageCandidate[],
+  { local }: { local?: true } = {},
 ): GuildCard[] {
   const cards: GuildCard[] = [];
   const enabled = guildTypesEnabled(preferences);
@@ -261,6 +209,7 @@ export function guildCandidates(
       }
       continue;
     }
+    if (local) continue;
     const counts = type === 'write' ? [80, 100, 140, 160, 220, 260] : [30, 40, 55, 65, 100, 120];
     counts.forEach((count, index) =>
       cards.push({
@@ -276,6 +225,18 @@ export function guildCandidates(
     const path = page.path ?? page.title ?? '';
     if (/模板|索引|导航|归档|(?:^|[\s/])(?:template|index|moc|archive)(?:$|[\s/])/i.test(path))
       continue;
+    const target = { id: page.id, title: (page.title || '无标题笔记').slice(0, 120) };
+    if (local) {
+      if (enabled.includes('write'))
+        cards.push({ type: 'write', page: target, difficulty: 'light', count: 40, age: 0 });
+      if (
+        enabled.includes('tidy') &&
+        page.textOnly &&
+        page.characterCount >= minimumLocalTidyCharacters
+      )
+        cards.push({ type: 'tidy', page: target, difficulty: 'light', count: 40, age: 0 });
+      continue;
+    }
     const age =
       page.updated && /^\d{14}$/.test(page.updated)
         ? page.updated <= oldest
@@ -284,7 +245,6 @@ export function guildCandidates(
             ? 1
             : 0
         : 0;
-    const target = { id: page.id, title: (page.title || '无标题笔记').slice(0, 120) };
     if (
       enabled.includes('write') &&
       page.textOnly &&
@@ -308,22 +268,35 @@ export function drawGuildRound(
   random: () => number,
   options: {
     candidates: readonly GuildCard[];
+    local?: true;
     history?: readonly GuildHistoryEntry[];
     previous?: GuildRound;
   },
 ): GuildRound {
-  const { candidates, history = [], previous } = options;
-  if (!candidates.length) throw new Error('没有符合偏好的委托，请开启其他任务类型后再试');
-  // Keep the same targeted note and the same exact template from occupying two slots.
+  const { candidates, history = [], previous, local } = options;
+  if (!candidates.length)
+    throw new Error(
+      local
+        ? '暂时没有可用于委托的笔记或未完成的待办。可以新建一篇笔记后再抽。'
+        : '没有符合偏好的委托，请开启其他任务类型后再试',
+    );
+  // A local note can offer both writing and trimming since only one card can be claimed.
   const chosen: GuildCard[] = [];
   for (const difficulty of ['light', 'challenge', 'preference'] as const) {
     let available = candidates.filter(
       (card) =>
         !chosen.some(
           (item) =>
-            cardId(item) === cardId(card) || (!!card.page && card.page.id === item.page?.id),
+            cardId(item) === cardId(card) ||
+            (!!card.page && card.page.id === item.page?.id && (!local || card.type === item.type)),
         ),
     );
+    if (local) {
+      const otherTypes = available.filter(
+        (card) => !chosen.some((item) => card.type === item.type),
+      );
+      if (otherTypes.length) available = otherTypes;
+    }
     if (difficulty !== 'preference') {
       const tier = available.filter((card) => card.difficulty === difficulty);
       if (tier.length) available = tier;
@@ -366,7 +339,8 @@ export function drawGuildRound(
   return {
     id,
     day,
-    cards: chosen.map((card) => ({ ...card, rewards: cardRewards(card) })),
+    ...(local ? { local } : {}),
+    cards: local ? chosen : chosen.map((card) => ({ ...card, rewards: cardRewards(card) })),
     offerIds,
     skipped: [],
     rerolled: !!previous,
@@ -383,6 +357,7 @@ export function validateGuildRound(value: unknown): asserts value is GuildRound 
     !round ||
     typeof round.id !== 'string' ||
     !round.id ||
+    (round.local !== undefined && round.local !== true) ||
     typeof round.day !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(round.day) ||
     typeof round.rerolled !== 'boolean' ||
@@ -397,25 +372,37 @@ export function validateGuildRound(value: unknown): asserts value is GuildRound 
     throw new Error('进度文件格式不正确（guildRound）');
   if (round.cards === undefined) {
     if (
-      round.offerIds.length !== pools.length ||
-      !pools.every((pool, i) => pool.some((offer) => offer.id === round.offerIds?.[i]))
+      round.local ||
+      round.offerIds.length !== legacyGuildOffers.length ||
+      !legacyGuildOffers.every((pool, i) => pool.some((offer) => offer.id === round.offerIds?.[i]))
     )
       throw new Error('进度文件格式不正确（guildRound.offerIds）');
   } else if (
     !Array.isArray(round.cards) ||
     round.cards.length !== round.offerIds.length ||
-    !round.cards.every((card, i) => validCard(card) && cardId(card) === round.offerIds?.[i])
+    !round.cards.every(
+      (card, i) => validCard(card, round.local) && cardId(card) === round.offerIds?.[i],
+    )
   ) {
     throw new Error('进度文件格式不正确（guildRound.cards）');
   }
 }
 
-function validCard(card: GuildCard): boolean {
-  if (!Array.isArray(card?.rewards)) return false;
-  try {
-    validateRewardSpecs(card.rewards);
-  } catch {
-    return false;
+function validCard(card: GuildCard, local?: true): boolean {
+  if (local) {
+    if (
+      !card ||
+      card.rewards !== undefined ||
+      (card.type !== 'todo' && (!card.page || card.blocks !== undefined))
+    )
+      return false;
+  } else {
+    if (!Array.isArray(card?.rewards)) return false;
+    try {
+      validateRewardSpecs(card.rewards);
+    } catch {
+      return false;
+    }
   }
   return (
     !!card &&

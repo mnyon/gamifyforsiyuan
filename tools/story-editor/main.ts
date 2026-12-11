@@ -1,5 +1,8 @@
 import { parseStoryContent } from '../../src/features/story/application/ParseStoryContent.js';
-import type { StoryContent } from '../../src/features/story/application/StoryContent.js';
+import {
+  storyGuildCompletions,
+  type StoryContent,
+} from '../../src/features/story/application/StoryContent.js';
 import { storyAssetUrl } from '../../src/features/story/presentation/StoryArt.js';
 import { editDialogues } from './dialogues.js';
 import type { FormContext } from './form.js';
@@ -160,7 +163,10 @@ async function main(): Promise<void> {
   required<HTMLDetailsElement>('.playtest details').ontoggle = showMap;
   required('#preview').onclick = () => {
     try {
-      playtest.open(validated());
+      const guildCompletedTypes = storyGuildCompletions.filter(
+        (type) => required<HTMLInputElement>(`#guild-${type}`).checked,
+      );
+      playtest.open(validated(), guildCompletedTypes);
     } catch (error) {
       message(explain(error), true);
     }

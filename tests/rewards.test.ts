@@ -106,6 +106,18 @@ test('invalid dedicated habit and disposed workflow never send a score', async (
   assert.deepEqual(disposed.events, []);
 });
 
+test('a lost connection during the pre-score save leaves an unsent reward queued', async () => {
+  const { ports, reward, events } = fixture();
+  let connected = true;
+  ports.shouldStop = () => !connected;
+  ports.save = async () => {
+    events.push(reward.status);
+    connected = false;
+  };
+  await settleRewards(ports);
+  assert.deepEqual(events, ['sending', 'queued']);
+});
+
 test('reconciliation uses historical evidence across midnight and confirms only once', async () => {
   const { ports, state, reward } = fixture();
   Object.assign(reward, {

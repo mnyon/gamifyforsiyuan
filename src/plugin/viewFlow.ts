@@ -1,4 +1,3 @@
-import type { HabiticaClient } from '../adapters/habitica/HabiticaClient.js';
 import type {
   ActionStatus,
   CompanionContent,
@@ -8,9 +7,9 @@ import type {
   AdventurePage,
   AdventureSnapshot,
 } from '../features/companion/presentation/AdventureView.js';
-import type { Credentials } from '../features/connection/domain/credentials.js';
 import { calendarDay, type TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import type { ActivityLedgerSnapshot } from '../features/progress/domain/ActivityLedger.js';
+import type { GuildType } from '../features/task/domain/GuildProgress.js';
 import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
 import type { ActivityLedgerFlow } from './activityLedgerFlow.js';
@@ -24,28 +23,35 @@ export interface ViewHost {
   engine: TodoProgress;
   activityLedger?: ActivityLedgerSnapshot;
   activityLedgerFlow: ActivityLedgerFlow;
-  client: HabiticaClient | null;
   user: CompanionUser | null;
   content: CompanionContent | null;
   shops: AdventureSnapshot['shops'];
   guildBusy: boolean;
   active: boolean;
+  writerReady: boolean;
+  readonly guildRewardAccount: string | null;
+  readonly savedGuildHistory: TaskRewardProgress['guildHistory'];
+  readonly savedGuildCompletedTypes: readonly GuildType[];
   storageFailed: boolean;
   adventureBusy: boolean;
   sending: boolean;
   adventureUncertain: ActionStatus;
   reconcileButton?: HTMLButtonElement;
-  credentials: Credentials;
   switchingMode: boolean;
   refreshing: boolean;
   message: string;
-  connect(value: Credentials): Promise<void>;
-  restoreSharedConnection(): Promise<boolean>;
-  resolveRewards(retry?: boolean): Promise<void>;
+  status: string;
+  refreshHabitica(): Promise<void>;
   scan(): Promise<void>;
   loadAdventure(page: AdventurePage): Promise<void>;
   report(error: unknown, operation?: DiagnosticOperation): void;
 }
+
+const connectionNotices: Partial<Record<string, string>> = {
+  unavailable: 'Habitica 暂时离线。重新连接后继续结算账号奖励。',
+  'credentials-rejected': 'Habitica 凭据已失效，请在连接设置中更新。',
+  'different-account': '此工作空间的账号奖励属于原 Habitica 账号，请在连接设置中检查。',
+};
 
 /** Main card rendering, opening and the manual refresh transaction. */
 export class ViewFlow {
@@ -56,32 +62,35 @@ export class ViewFlow {
     const light = Number(globalThis.siyuan?.config?.appearance?.mode) === 0;
     host.view.host.dataset.theme = light ? 'light' : 'dark';
     host.view.open(entry);
-    if (!host.testMode && !host.credentials.token) host.view.settings(true);
     this.render();
     void host.activityLedgerFlow.refresh();
-    if (!host.testMode && host.client)
+    if (!host.testMode && host.user)
       host.loadAdventure('home').catch((error) => host.report(error, 'adventure.load'));
   }
 
   render(): void {
     const host = this.host;
     if (!host.view || !host.engine || host.disposed) return;
+    const state = host.engine.state as TaskRewardProgress;
     host.view.update({
-      state: host.engine.state,
+      state,
       user: host.testMode ? null : host.user,
       testMode: host.testMode,
-      message: host.message,
+      message: (host.storageFailed ? '' : connectionNotices[host.status]) || host.message,
       activity: host.activityLedger,
       adventure: {
         content: host.content,
         shops: host.shops,
         guild: {
           day: calendarDay(),
-          round: (host.engine.state as TaskRewardProgress).guildRound,
-          run: (host.engine.state as TaskRewardProgress).taskRun,
-          preferences: (host.engine.state as TaskRewardProgress).guildPreferences,
+          round: state.guildRound,
+          run: state.taskRun,
+          preferences: state.guildPreferences,
+          history: host.savedGuildHistory?.map(({ type, completedAt }) => ({ type, completedAt })),
+          completedTypes: host.savedGuildCompletedTypes,
           busy: host.guildBusy,
-          enabled: !!host.client && host.active && !host.storageFailed,
+          enabled: host.active && host.writerReady && !host.storageFailed && !host.switchingMode,
+          localOnly: host.guildRewardAccount === null,
         },
         busy: !!host.adventureBusy || !!host.sending,
         blocked: host.adventureUncertain
@@ -107,35 +116,23 @@ export class ViewFlow {
 
   async refresh(): Promise<void> {
     const host = this.host;
-    if (host.switchingMode || host.refreshing || host.adventureBusy) return;
+    if (host.switchingMode || host.refreshing) return;
     if (host.testMode) {
       await host.scan();
       return;
     }
     host.refreshing = true;
     try {
-      const previousAccount = host.credentials.userId,
-        previousToken = host.credentials.token;
-      await host.restoreSharedConnection();
-      if (
-        host.client &&
-        (previousAccount !== host.credentials.userId || previousToken !== host.credentials.token)
-      ) {
-        host.client = null;
-        host.user = null;
-      }
-      if (host.client) {
-        host.user = await host.client.user({ refresh: true });
-        await host.resolveRewards();
-      } else if (host.credentials.userId) await host.connect(host.credentials);
       await host.scan();
+      if (host.adventureBusy) return;
+      await host.refreshHabitica();
       const page = host.view.adventure?.page;
-      await host.loadAdventure(page === 'guild' ? 'home' : page);
-      this.render();
+      if (host.user) await host.loadAdventure(page === 'guild' ? 'home' : page);
     } catch (error) {
       host.report(error, 'view.refresh');
     } finally {
       host.refreshing = false;
+      this.render();
     }
   }
 }

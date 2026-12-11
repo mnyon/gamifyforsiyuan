@@ -54,7 +54,7 @@ export type ObjectiveProgress =
     };
 
 export interface TaskRun {
-  accountId: string;
+  accountId: string | null;
   id: string;
   definitionId: string;
   startedAt: number;
@@ -64,6 +64,14 @@ export interface TaskRun {
   editEventIds: readonly string[];
   pendingTodos?: readonly { id: string; since: number }[];
   completion?: TaskCompletion;
+}
+
+export function isLocalTaskObjective(objective: Objective | ObjectiveProgress): boolean {
+  if (objective.kind === 'page-text-delta') return true;
+  if (objective.kind !== 'complete-todos') return false;
+  return 'target' in objective
+    ? objective.target.kind === 'eligible-todos'
+    : objective.by === 'workspace';
 }
 
 export type TaskObservation =

@@ -39,6 +39,51 @@
   color: var(--purple);
   text-decoration: none;
 }
+.connection-guide {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings .connection-guide a {
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.connection-help summary {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+.connection-help summary::-webkit-details-marker {
+  display: none;
+}
+.connection-help summary:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+.connection-tip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  top: calc(100% + 5px);
+  left: 0;
+  width: min(265px, 100%);
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 4px 16px #0005;
+  font-size: 11px;
+}
 .sound {
   display: flex;
   align-items: center;
@@ -74,6 +119,9 @@
   font-size: 11px;
   color: var(--mint);
   margin-top: 12px;
+}
+.form-status[data-error] {
+  color: var(--ink);
 }
 .toast {
   position: fixed;

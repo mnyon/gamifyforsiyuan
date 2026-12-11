@@ -6,6 +6,8 @@
 
 广袤的内陆帝国，或许会偶遇？
 
+> 咖啡屋、笔记地图、本地写作反馈和协会的待办、续写和精简委托无需账号。想带上自己的 Habitica 角色并领取账号奖励时，再填写 User ID 和 API Token。
+
 ![角色停在笔记旁](images/01-companion.png)
 
 ![完成一件事，也留下一点回应](images/02-complete.png)
@@ -29,8 +31,6 @@
 ![每个职业，都有自己的微光](images/11-caret.png)
 
 截图为演示数据。
-
-> 完整能力需要 Habitica 账户和 API Token。未连接时，也可以先写。
 
 [使用说明](docs/Document.md)
 

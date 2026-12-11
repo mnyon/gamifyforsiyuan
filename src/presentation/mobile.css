@@ -35,8 +35,13 @@
   padding: 12px;
 }
 :host(.mobile) .primary,
+:host(.mobile) .habitica-entry,
 :host(.mobile) .test-actions button {
   min-height: 44px;
+}
+:host(.mobile) .connection-help summary {
+  width: 44px;
+  height: 44px;
 }
 :host(.mobile) .toast {
   right: calc(12px + env(safe-area-inset-right));
@@ -44,7 +49,20 @@
   max-width: calc(100vw - 24px);
 }
 :host(.mobile) .story-lamp {
-  right: max(16px, env(safe-area-inset-right));
+  display: none;
+}
+:host(.mobile) .cafe-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+:host(.mobile) .cafe-lamp-icon {
+  display: block;
+  flex: 0 0 12px;
+  height: 16px;
+  border: 2px solid #70432d;
+  border-block-width: 3px;
+  background: linear-gradient(90deg, #e59a53 25%, #ffe5a6 25% 75%, #e59a53 75%);
 }
 @keyframes mobile-rise {
   from {

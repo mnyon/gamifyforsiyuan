@@ -225,6 +225,71 @@
   display: none;
 }
 
+.guild-marks {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.guild-marks h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.guild-marks ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.guild-marks li {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px 2px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.guild-marks li[data-earned='true'] {
+  border-color: color-mix(in srgb, var(--mint) 58%, var(--line));
+  border-style: solid;
+  background: color-mix(in srgb, var(--mint) 9%, var(--panel));
+  color: var(--mint);
+}
+.guild-mark-icon {
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.guild-history {
+  margin-top: 12px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.guild-history summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-block: 13px;
+  cursor: pointer;
+}
+.guild-history ul {
+  margin: 0 0 8px;
+  padding-inline-start: 16px;
+}
+.guild-history li + li {
+  margin-top: 5px;
+}
+.guild-history time {
+  margin-inline-start: 8px;
+  color: var(--muted);
+}
+
 .guild-preferences fieldset {
   margin: 12px 0 0;
   padding: 7px 9px 8px;

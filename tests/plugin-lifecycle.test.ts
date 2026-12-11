@@ -11,6 +11,34 @@ test('SiYuan kernel property cannot shadow the plugin HTTP method', () => {
   assert.equal(typeof p.requestSiYuan, 'function');
 });
 
+test('browser clients open a commission block through the matching SiYuan editor API', () => {
+  const id = '20261211090000-abcdefg';
+  for (const frontend of ['browser-desktop', 'browser-mobile']) {
+    const app = {};
+    const calls: string[] = [];
+    const p = plugin(false, {
+      require: () => ({
+        Plugin: class {
+          app = app;
+        },
+        getFrontend: () => frontend,
+        openTab: (options: { app: object; doc: { id: string; action: string[] } }) => {
+          assert.equal(options.app, app);
+          assert.equal(options.doc.action[0], 'cb-get-hl');
+          calls.push(`browser-desktop:${options.doc.id}`);
+        },
+        openMobileFileById: async (hostApp: object, blockId: string) => {
+          assert.equal(hostApp, app);
+          calls.push(`browser-mobile:${blockId}`);
+          return true;
+        },
+      }),
+    });
+    assert.equal(p.openNote(id), true);
+    assert.deepEqual(calls, [`${frontend}:${id}`]);
+  }
+});
+
 test('save failures retain the kernel explanation and pause scoring', async () => {
   const p = plugin();
   Reflect.deleteProperty(p, 'persist');
@@ -121,7 +149,7 @@ test('corrupt persisted progress stops writer initialization before observations
   assert.equal(p.writerFailureCode, 'GM-WRITER-PROGRESS-SCHEMA');
 });
 
-test('plugin checkbox observation resolves the explicit progress preview import', async () => {
+test('plugin checkbox observation is ready while the startup Habitica connection is pending', async () => {
   let observed!: (records: Array<{ target: object; oldValue: string }>) => void,
     feedback:
       | (import('../src/presentation/types.js').FeedbackContext & {
@@ -150,13 +178,20 @@ test('plugin checkbox observation resolves the explicit progress preview import'
   });
   p.name = 'gamify-for-siyuan';
   p.testMode = false;
-  p.credentials = {};
+  p.credentials = { userId: 'fictional-account', token: 'fictional-token' };
+  let finishConnection: (() => void) | undefined;
+  p.connect = () =>
+    new Promise<void>((resolve) => {
+      finishConnection = resolve;
+    });
   p.restoreSharedConnection = async () => false;
   p.scan = async () => {};
   p.scheduleScan = () => {};
   p.eventBus = invalidFixture({ on() {} });
   p.view.completeTodo = (value) => (feedback = value);
   await p.initializeWriter();
+  assert.equal(p.writerReady, true);
+  assert.ok(finishConnection);
   const block = {
     dataset: { nodeId: '20261101000000-aaaaaaa' },
     matches: () => true,
@@ -167,5 +202,6 @@ test('plugin checkbox observation resolves the explicit progress preview import'
   assert.equal(feedback!.progress, 1);
   assert.equal(feedback!.target, 1);
   assert.equal(p.localDirty, true);
+  finishConnection();
   p.editing!.stop();
 });

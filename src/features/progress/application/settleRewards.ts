@@ -17,6 +17,7 @@ export async function settleRewards(ports: SettlementPorts): Promise<void> {
     const task = await gateway.readTask(alias);
     assertDedicatedHabit(task);
     const playerBefore = await gateway.readPlayer();
+    if (shouldStop()) break;
     reward.goldBefore = playerBefore.stats?.gp;
     reward.before = task.counterUp || 0;
     reward.historyBefore = scoredHistory(task);
@@ -24,6 +25,11 @@ export async function settleRewards(ports: SettlementPorts): Promise<void> {
     reward.attempted = now();
     // A durable before-counter MUST precede the non-idempotent remote mutation.
     await save();
+    if (shouldStop()) {
+      reward.status = 'queued';
+      await save();
+      break;
+    }
     try {
       const stats = await gateway.score(alias);
       reward.gold = earnedGold(reward.goldBefore, stats.gp);

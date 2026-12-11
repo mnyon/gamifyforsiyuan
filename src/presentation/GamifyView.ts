@@ -4,7 +4,8 @@
  * Builds the character card, settings, scene entries and feature slots, then
  * exposes narrow update methods consumed by the plugin composition root.
  */
-import { required, input, errorMessage } from './elements.js';
+import { required } from './elements.js';
+import { ConnectionSettings } from './ConnectionSettings.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { ProgressState } from '../features/progress/domain/types.js';
 import type { CompanionUser } from '../features/companion/domain/types.js';
@@ -63,6 +64,7 @@ export class GamifyView {
   effects: RewardEffects;
   flow: SilkWaves;
   private readonly coinSkinSettings: CoinSkinSettings;
+  private readonly connectionSettings: ConnectionSettings;
   private readonly mapPanel: MapPanel;
   private readonly onOpenNote?: (pageId: string) => boolean | void;
   private readonly onDiagnostic?: (event: ViewDiagnosticEvent) => void;
@@ -104,14 +106,20 @@ export class GamifyView {
     this.root = this.host.attachShadow({ mode: 'open' });
     this.root.innerHTML = `<style>${css}</style>
       <section class="card" aria-label="Gamify for SiYuan" hidden>
-        <header><div class="brand">${STAR_ICON}<span>GAMIFY <b>for SiYuan</b></span></div><div class="tools"><button type="button" class="icon coin-skin-toggle" aria-label="金币外观" title="金币外观" aria-expanded="false" aria-controls="coin-skin-settings">◈</button><button class="icon settings-toggle" aria-label="连接设置" title="连接设置">⚙</button><button class="icon close" aria-label="收起卡片">×</button></div></header>
+        <header><div class="brand">${STAR_ICON}<span>GAMIFY <b>for SiYuan</b></span></div><div class="tools"><button type="button" class="icon coin-skin-toggle" aria-label="金币外观" title="金币外观" aria-expanded="false" aria-controls="coin-skin-settings">◈</button><button type="button" class="icon settings-toggle" aria-label="连接设置" title="连接设置" aria-expanded="false" aria-controls="connection-settings">⚙</button><button class="icon close" aria-label="收起卡片">×</button></div></header>
         <div class="dashboard">
           <div class="scene"><div class="sky-day" aria-hidden="true"></div><div class="sky-dusk" aria-hidden="true"></div><div class="orbit"></div><div class="star-field" aria-hidden="true"><i class="star s1">✦</i><i class="star s2">✧</i><i class="star s3">·</i><i class="star s4">✦</i></div><div class="moon-halo"></div><div class="moon" aria-hidden="true"><svg viewBox="-12 -12 24 24"><circle class="moon-base" r="10"></circle><path class="moon-lit"></path><circle class="moon-edge" r="10"></circle></svg></div><div class="sun" aria-hidden="true"></div><div class="hill back"></div><div class="hill front"></div><div class="pedestal"></div><i class="mote-ambient m1"></i><i class="mote-ambient m2"></i><i class="mote-ambient m3"></i><i class="mote-ambient m4"></i><div class="ground-glow"></div><div class="avatar" role="img" aria-label="Habitica 角色"><span class="placeholder">✧</span></div><div class="pet-bubble" role="note" hidden><span class="pet-bubble-text"></span></div><button type="button" class="scene-entry map-entry map-toggle" aria-label="展开旅人地图册" title="旅人地图册" aria-expanded="false" aria-controls="map-panel"><span class="scene-window">${MAP_ART}<span class="scene-stars">✧</span></span><span class="scene-plaque">旅人地图册 ›</span></button></div>
-          <div class="identity"><span class="eyebrow player-caption">YOUR ADVENTURE</span><h2 class="player-name">冒险，从这里开始</h2><div class="player-meta">连接你的 Habitica 角色</div></div>
+          <div class="identity">
+            <span class="eyebrow player-caption">YOUR ADVENTURE</span><h2 class="player-name">冒险，从这里开始</h2><div class="player-meta" hidden></div>
+            <div class="dashboard-actions">
+              <button type="button" class="primary cafe-entry" aria-haspopup="dialog" hidden><span class="cafe-lamp-icon" aria-hidden="true"></span>去咖啡屋</button>
+              <button type="button" class="habitica-entry" aria-controls="connection-settings">Habitica 角色 ›</button>
+            </div>
+          </div>
           <div class="vitals" hidden><div class="flow-vitals"><div class="bar-label"><span>活跃强度</span><span class="flow-state"></span></div><div class="flow-band" role="img" aria-label="活跃强度：静水"><canvas class="flow-canvas" aria-hidden="true"></canvas></div></div><div class="coins"><span>◈ <b class="gold">0</b> <span class="gold-label">金币</span></span><span class="level"></span></div></div>
           <div class="notice" role="status"></div>
         </div>
-        <form class="settings" hidden autocomplete="off"><span class="eyebrow">连接你的冒险</span><h2>与 Habitica 同行</h2><p>完成笔记里的小事，也让角色向前一步。</p><label>User ID<input name="userId" required spellcheck="false" autocomplete="off" placeholder="Habitica 用户 ID"></label><label>API Token<input name="token" type="password" required autocomplete="off" placeholder="Habitica API Token"></label><a href="https://habitica.com/user/settings/api" target="_blank" rel="noopener noreferrer">在 Habitica 中查看连接信息 ↗</a><label class="sound"><input name="sound" type="checkbox" checked> 完成音效<span>轻巧、短促的回应</span></label><button class="primary" type="submit">连接并保存</button><p class="privacy">凭据仅保存在当前设备；不上传笔记内容。连接时会创建一个最低难度的专用正向习惯。</p><div class="form-status" role="status"></div></form>
+        <form class="settings" id="connection-settings" hidden autocomplete="off"></form>
         <section class="coin-skin-settings" id="coin-skin-settings" aria-labelledby="coin-skin-heading" hidden></section>
         <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden><div class="map-head"><h3 id="map-heading">旅人地图册</h3><div class="map-head-actions"><button type="button" class="secondary" data-export-image aria-label="导出大图 SVG">导出图片</button><button type="button" class="secondary" data-fullscreen aria-label="全屏查看地图">全屏</button><button type="button" class="secondary" data-close>返回</button></div></div><div class="map-stage" role="img" tabindex="0" aria-label="由思源笔记生成的奇幻地图"><div class="map-viewport"></div><div class="map-zoom" role="group" aria-label="地图缩放"><button type="button" data-zoom-out aria-label="缩小地图">−</button><button type="button" data-zoom-in aria-label="放大地图">＋</button></div></div><details class="map-legend" hidden><summary>图例</summary><div class="map-legend-content"></div></details><div class="map-tooltip" role="tooltip" hidden></div><div class="map-filters" hidden></div><details class="map-chronicle" hidden><summary><span class="map-chronicle-kicker">世界志</span><span class="map-chronicle-summary"></span></summary><div class="map-chronicle-body"></div></details><p class="map-status" role="status"></p></section>
       </section><div class="toast" role="status" hidden>${STAR_ICON}<span></span></div><div class="particles" aria-hidden="true"></div><div class="line-effects" aria-hidden="true"></div><div class="announcer" role="status"></div>`;
@@ -120,14 +128,6 @@ export class GamifyView {
     this.effectTimers = new Set();
     this.chat = new PetChat(this);
     this.sky = new SceneSky(this);
-    required(this.root, '.settings > p').textContent = '连接你的 Habitica 角色。';
-    if (onExportDiagnostics) {
-      const exportButton = document.createElement('button');
-      exportButton.type = 'button';
-      exportButton.textContent = '导出诊断日志';
-      exportButton.onclick = onExportDiagnostics;
-      required(this.root, '.form-status').before(exportButton);
-    }
     document.body.append(this.host);
     this.card = required(this.root, '.card');
     this.flow = new SilkWaves(
@@ -138,12 +138,12 @@ export class GamifyView {
     this.scene = new SceneFeedback(this);
     required(this.root, '.close').onclick = () => this.close();
     required(this.root, '.settings-toggle').onclick = () => this.settings(!this.isSettings);
-    const form = required(this.root, 'form');
-    const sharing = document.createElement('div');
-    sharing.className = 'connection-sharing';
-    sharing.innerHTML =
-      '<label class="sound"><input name="syncCredentials" type="checkbox"> 随思源同步连接信息</label><p class="privacy">默认关闭。开启后，User ID 和 API Token 将明文保存在工作空间插件文件中，随思源数据同步；手机同步后可直接连接。</p>';
-    required(form, '.primary').before(sharing);
+    required(this.root, '.habitica-entry').onclick = () => this.settings(true);
+    this.connectionSettings = new ConnectionSettings(required(this.root, 'form'), {
+      onConnect,
+      onSound,
+      onExportDiagnostics,
+    });
     this.coinSkinSettings = new CoinSkinSettings(
       this.root,
       coinSkinPreferences,
@@ -173,7 +173,7 @@ export class GamifyView {
       worldLayout,
       story,
     );
-    if (story)
+    if (story) {
       this.storyRoom = new StoryRoom(this.root, story, {
         onReport: () => this.mapPanel.refreshStory(),
         openNote: (pageId) => {
@@ -182,29 +182,10 @@ export class GamifyView {
           return true;
         },
       });
-    required(form, ':scope > .privacy').textContent =
-      '凭据仅用于 Habitica，不上传笔记内容。未开启同步时仅保存在当前设备。';
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      const button = required(form, '.primary');
-      button.disabled = true;
-      this.formStatus('正在连接……');
-      try {
-        await onConnect({
-          userId: input(form, 'userId').value.trim(),
-          token: input(form, 'token').value.trim(),
-          sound: input(form, 'sound').checked,
-          syncCredentials: input(form, 'syncCredentials').checked,
-        });
-        this.formStatus('连接成功');
-        this.settings(false);
-      } catch (e) {
-        this.formStatus(errorMessage(e));
-      } finally {
-        button.disabled = false;
-      }
-    };
-    input(form, 'sound').onchange = () => onSound(input(form, 'sound').checked);
+      const cafe = required(this.root, '.cafe-entry');
+      cafe.hidden = false;
+      cafe.onclick = () => this.storyRoom?.open();
+    }
     this.adventure = new AdventureView(this, {
       onLoad: onAdventureLoad,
       onGuildCommand,
@@ -231,19 +212,12 @@ export class GamifyView {
     document.addEventListener('pointerdown', this.outside);
     document.addEventListener('keydown', this.escape);
   }
-  formStatus(message: string) {
-    required(this.root, '.form-status').textContent = message;
-  }
   restoreCoinSkin() {
     return this.coinSkinSettings.restore();
   }
   credentials(value: Credentials) {
-    const form = required(this.root, 'form');
-    input(form, 'userId').value = value.userId || '';
-    input(form, 'token').value = value.token || '';
-    input(form, 'sound').checked = value.sound !== false;
+    this.connectionSettings.fill(value);
     this.soundEnabled = value.sound !== false;
-    input(form, 'syncCredentials').checked = value.syncCredentials === true;
   }
   settings(show: boolean) {
     if (show) this.mapPanel.close();
@@ -252,7 +226,7 @@ export class GamifyView {
     this.renderCardSection(this.coinSkinSettings.isOpen);
     // .mobile is the platform projection (see plugin/platform.ts); skip
     // autofocus on mobile so the keyboard does not pop uninvited.
-    if (show && !this.host.classList.contains('mobile')) required(this.root, 'input').focus();
+    if (show && !this.host.classList.contains('mobile')) this.connectionSettings.focusGuide();
   }
 
   openNote(pageId: string): boolean {
@@ -260,7 +234,8 @@ export class GamifyView {
     return this.onOpenNote(pageId) !== false;
   }
   private renderCardSection(appearanceOpen: boolean, mapOpen = this.mapPanel?.isOpen ?? false) {
-    required(this.root, '.settings').hidden = !this.isSettings;
+    this.connectionSettings.setVisible(this.isSettings);
+    required(this.root, '.settings-toggle').setAttribute('aria-expanded', String(this.isSettings));
     required(this.root, '.dashboard').hidden = this.isSettings || appearanceOpen || mapOpen;
     required(this.root, '.map-panel').hidden = !mapOpen;
   }
@@ -296,12 +271,17 @@ export class GamifyView {
       required(this.root, selector).textContent = String(value);
     };
     text('.notice', message);
+    const actions = required(this.root, '.dashboard-actions');
+    actions.classList.toggle('is-connected', !!user);
+    actions.hidden = !!user && !this.storyRoom;
+    required(this.root, '.habitica-entry').hidden = !!user;
+    required(this.root, '.player-meta').hidden = !user;
+    required(this.root, '.avatar').setAttribute('aria-hidden', String(!user));
     required(this.root, '.vitals').hidden = !user;
     this.flow.setEnabled(!!user);
     this.flow.update(state, activity);
     if (!user) {
       text('.player-name', '冒险，从这里开始');
-      text('.player-meta', '连接你的 Habitica 角色');
       this.avatarKey = null;
       required(this.root, '.avatar').innerHTML = '<span class="placeholder">✧</span>';
       this.chat.setPet(false, false);

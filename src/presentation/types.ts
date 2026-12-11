@@ -85,7 +85,7 @@ export interface CaretFollower {
 }
 export interface ViewOptions {
   css: string;
-  onConnect: (value: Credentials) => Promise<void>;
+  onConnect: (value: Credentials) => Promise<string | void>;
   onSound: (sound: boolean) => void;
   onExportDiagnostics?: () => void;
   onDiagnostic?: (event: ViewDiagnosticEvent) => void;

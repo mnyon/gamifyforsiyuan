@@ -2,6 +2,7 @@
 declare module 'siyuan' {
   export class Plugin {
     name: string;
+    app: object;
     setting: { open(): void };
     eventBus: {
       on(name: 'ws-main', listener: (event: CustomEvent<{ cmd?: string }>) => void): void;
@@ -34,6 +35,11 @@ declare module 'siyuan' {
   }
   export function getFrontend(): string;
   export function openTabById(id: string): void;
+  export function openTab(options: {
+    app: Plugin['app'];
+    doc: { id: string; action: string[] };
+  }): void;
+  export function openMobileFileById(app: Plugin['app'], id: string): Promise<boolean>;
   export function toggleRightDock(show: boolean): void;
 }
 declare var siyuan:

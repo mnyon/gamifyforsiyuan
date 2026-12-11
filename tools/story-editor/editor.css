@@ -194,6 +194,11 @@ fieldset {
 .playtest-body p {
   font-size: 14px;
 }
+.playtest-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 details {
   padding-top: 8px;
   border-top: 1px solid var(--line);

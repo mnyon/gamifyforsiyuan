@@ -1,6 +1,6 @@
 import type { HabiticaRewardClient } from '../../features/progress/adapters/HabiticaRewardGateway.js';
 import type { HabiticaCompanionClient } from '../../features/companion/adapters/HabiticaCompanionGateway.js';
-import { HabiticaError } from './HabiticaError.js';
+import { HabiticaError, type HabiticaConnectionIssue } from './HabiticaError.js';
 import * as schema from './schema.js';
 import type { Decoder } from './schema.js';
 import type { CompanionUser } from '../../features/companion/domain/types.js';
@@ -42,6 +42,7 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
   reads: Map<string, Promise<unknown>>;
   blockedUntil: number;
   failures: number;
+  onConnectionIssue?: (issue: HabiticaConnectionIssue) => void;
   private decode<T>(value: unknown, decoder: Decoder<T>, mutating = false): T {
     try {
       return decoder(value);
@@ -67,6 +68,7 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
   }
   async request(path: string, method = 'GET', body?: object): Promise<unknown> {
     const mutating = method !== 'GET';
+    const authenticated = !path.startsWith('/content?');
     if (this.now() < this.blockedUntil)
       throw new HabiticaError(
         `请求暂缓，请在 ${Math.ceil((this.blockedUntil - this.now()) / 1000)} 秒后重试`,
@@ -98,7 +100,9 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
       outcome = transportOutcome(error);
       this.blockedUntil = this.now() + Math.min(60000, 5000 * 2 ** Math.min(this.failures++, 4));
       finish(outcome);
-      throw new HabiticaError('暂时无法连接 Habitica，请稍后重试', mutating);
+      const issue = authenticated ? 'unavailable' : undefined;
+      if (issue) this.onConnectionIssue?.(issue);
+      throw new HabiticaError('暂时无法连接 Habitica，请稍后重试', mutating, issue);
     }
     if (!response.ok) {
       outcome = 'http';
@@ -120,6 +124,14 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
             : Math.min(300000, 30000 * 2 ** Math.min(this.failures++, 3)));
       }
       finish(outcome, { status });
+      const issue = authenticated
+        ? response.status === 401
+          ? 'credentials-rejected'
+          : response.status >= 500
+            ? 'unavailable'
+            : undefined
+        : undefined;
+      if (issue) this.onConnectionIssue?.(issue);
       throw new HabiticaError(
         response.status === 401
           ? 'User ID 或 API Token 不正确'
@@ -129,6 +141,7 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
               ? detail.slice(0, 240)
               : `Habitica 暂时不可用（${response.status}）`,
         mutating && response.status >= 500,
+        issue,
       );
     }
     let result;

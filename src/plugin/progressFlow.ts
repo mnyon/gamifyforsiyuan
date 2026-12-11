@@ -10,6 +10,7 @@ import {
 import type { BlockEdit, TaskRow } from '../features/progress/domain/types.js';
 import type { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
 import { observeGuildTodos } from '../features/task/application/observeGuildTodos.js';
+import { completedGuildTypes, type GuildType } from '../features/task/domain/GuildProgress.js';
 import type { TaskObservation } from '../features/task/domain/objectives.js';
 import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
 import type { FeedbackContext } from '../presentation/types.js';
@@ -28,6 +29,8 @@ export interface ProgressHost {
   disposed: boolean;
   storageFailed: boolean;
   switchingMode: boolean;
+  connecting: boolean;
+  refreshing: boolean;
   testMode: boolean;
   active: boolean;
   scanning: boolean;
@@ -61,7 +64,31 @@ export interface ProgressHost {
 
 /** Todo scanning, local click reconciliation and durable progress writes. */
 export class ProgressFlow {
+  private guildCompletionSaved = false;
+  private guildHistorySaved: TaskRewardProgress['guildHistory'];
+  private guildCompletedTypesSaved: readonly GuildType[] = [];
+
   constructor(private readonly host: ProgressHost) {}
+
+  get savedGuildCommissionCompleted(): boolean {
+    return this.guildCompletionSaved;
+  }
+
+  get savedGuildHistory(): TaskRewardProgress['guildHistory'] {
+    return this.guildHistorySaved;
+  }
+
+  get savedGuildCompletedTypes(): readonly GuildType[] {
+    return this.guildCompletedTypesSaved;
+  }
+
+  acceptSavedProgress(state: TaskRewardProgress): void {
+    this.guildHistorySaved = state.guildHistory;
+    this.guildCompletedTypesSaved = completedGuildTypes(state);
+    this.guildCompletionSaved = !!(
+      this.guildCompletedTypesSaved.length || state.taskRun?.completion
+    );
+  }
 
   async requestSiYuan(path: string, body: object) {
     return queryRows(path, body);
@@ -224,7 +251,7 @@ export class ProgressFlow {
       stage = 'render';
       host.render();
       stage = 'flush';
-      await host.flushRewards();
+      if (!host.connecting && !host.refreshing) await host.flushRewards();
       host.lastScanOutcome = 'ok';
       host.lastScanDurationMs = Date.now() - startedAt;
       host.lastScanRows = rows.length;
@@ -252,13 +279,15 @@ export class ProgressFlow {
     const host = this.host;
     if (host.testMode) {
       localStorage.setItem(host.storeKey + ':testProgress', JSON.stringify(host.engine.state));
+      this.acceptSavedProgress(host.engine.state);
       return;
     }
     host.progressWriter ||= new ProgressWriter({
-      write: (snapshot) =>
-        host.progressStorage
-          ? host.progressStorage.write(snapshot)
-          : Promise.reject(new Error('进度尚未初始化')),
+      write: async (snapshot) => {
+        if (!host.progressStorage) throw new Error('进度尚未初始化');
+        await host.progressStorage.write(snapshot);
+        this.acceptSavedProgress(snapshot);
+      },
     });
     if (host.storageFailed) host.progressWriter.stop();
     try {

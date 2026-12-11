@@ -1,9 +1,13 @@
-import type {
-  StoryCharacter,
-  StoryContent,
-  StoryLayer,
-  StoryFollowUp,
-  MapVisitorContent,
+import {
+  storyGuestIds,
+  storyGuildCompletions,
+  type StoryCharacter,
+  type StoryContent,
+  type StoryLayer,
+  type StoryPlacement,
+  type StoryFollowUp,
+  type MapVisitorContent,
+  type MapInvitationCopy,
 } from '../../src/features/story/application/StoryContent.js';
 import { dialogueOptions } from './dialogues.js';
 import {
@@ -17,7 +21,7 @@ import {
   type FormContext,
 } from './form.js';
 
-function layerFields(layer: StoryLayer, context: FormContext): HTMLElement[] {
+function placementFields(layer: StoryPlacement, context: FormContext): HTMLElement {
   const placement = element('div', '', 'row');
   for (const [key, label] of [
     ['x', '左边距 %'],
@@ -30,11 +34,15 @@ function layerFields(layer: StoryLayer, context: FormContext): HTMLElement[] {
         context.changed();
       }),
     );
+  return placement;
+}
+
+function layerFields(layer: StoryLayer, context: FormContext): HTMLElement[] {
   return [
     assetField('图层图片', layer.asset, context, (asset) => {
       layer.asset = asset;
     }),
-    placement,
+    placementFields(layer, context),
   ];
 }
 
@@ -124,7 +132,111 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
         context.render();
       }),
     ),
+    editGuildNote(cafe, context),
+    editGuildTopics(content, context),
   ];
+}
+
+function editGuildTopics(content: StoryContent, context: FormContext): HTMLElement {
+  const { cafe, sheep, partner } = content;
+  const labels = { todo: '待办', write: '写作', tidy: '整理' };
+  const names = {
+    'cafe-regular': cafe.regular.name ?? '窗边常客',
+    'map-visitor': sheep.guest.name ?? '羊女士',
+    'trail-partner': partner.guest.name ?? '旅伴',
+  };
+  return fieldset(
+    '协会委托话题',
+    ...storyGuildCompletions.map((type) => {
+      const topic = cafe.guildTopics?.[type];
+      const changeTopic = (next?: typeof topic) => {
+        if (next) (cafe.guildTopics ??= {})[type] = next;
+        else if (cafe.guildTopics) delete cafe.guildTopics[type];
+        context.changed();
+        context.render();
+      };
+      return fieldset(
+        `${labels[type]}印记`,
+        ...(topic
+          ? [
+              selectField(
+                '回应角色',
+                topic.guest,
+                storyGuestIds.map((id) => [id, names[id]]),
+                (value) => {
+                  const guest = storyGuestIds.find((id) => id === value);
+                  if (!guest) return;
+                  topic.guest = guest;
+                  context.changed();
+                },
+              ),
+              textField('话题按钮文字', topic.label, (value) => {
+                topic.label = value;
+                context.changed();
+              }),
+              selectField('回应对话', topic.dialogue, dialogueOptions(content), (value) => {
+                topic.dialogue = value;
+                context.changed();
+              }),
+              action('移除话题', () => changeTopic()),
+            ]
+          : [
+              action('添加话题', () =>
+                changeTopic({ guest: 'cafe-regular', label: '', dialogue: '' }),
+              ),
+            ]),
+      );
+    }),
+  );
+}
+
+function editGuildNote(cafe: StoryContent['cafe'], context: FormContext): HTMLElement {
+  const update = (next: StoryContent['cafe']['guildNote']) => {
+    if (next) cafe.guildNote = next;
+    else delete cafe.guildNote;
+    context.changed();
+    context.render();
+  };
+  const note = cafe.guildNote;
+  return fieldset(
+    '协会委托便笺',
+    ...(note
+      ? [
+          textField('便笺按钮名称', note.label, (value) => {
+            note.label = value;
+            context.changed();
+          }),
+          textField(
+            '便笺正文',
+            note.text,
+            (value) => {
+              note.text = value;
+              context.changed();
+            },
+            true,
+          ),
+          placementFields(note, context),
+          action('移除委托便笺', () => update(undefined)),
+        ]
+      : [
+          action('添加委托便笺', () =>
+            update({ label: '读桌上的便笺', text: '', x: 66, y: 62, width: 8 }),
+          ),
+        ]),
+  );
+}
+
+function editRevisit(copy: MapInvitationCopy, context: FormContext): HTMLElement {
+  return textField(
+    '重访起点时的台词（可留空，{title} 为起点标题）',
+    copy.revisit ?? '',
+    (value) => {
+      if (value.trim()) copy.revisit = value;
+      else delete copy.revisit;
+      context.changed();
+    },
+    true,
+  );
 }
 
 export function editMap(content: StoryContent, context: FormContext): HTMLElement[] {
@@ -172,6 +284,7 @@ export function editMap(content: StoryContent, context: FormContext): HTMLElemen
         },
         true,
       ),
+      editRevisit(visitor.map, context),
       ...editFollowUps(content, visitor, context),
     );
   return [
@@ -224,6 +337,7 @@ function editFollowUps(
           context.changed();
         }),
       ),
+      editRevisit(followUp.map, context),
       action('移除这条约定', () => {
         visitor.followUps?.splice(index, 1);
         context.changed();

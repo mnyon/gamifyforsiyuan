@@ -15,6 +15,7 @@
 | reward queue | 待发送奖励及其 `queued` / `sending` / `sent` / `uncertain` 状态。 |
 | timed bonus | 任务完成后限时生效的额外打分额度。 |
 | Guild / 冒险家协会 | 每日三选一任务委托面板。 |
+| 协会印记 | 首次完成某类协会委托后在工作空间永久保留的记录。 |
 | guild round | 当日候选、已跳过卡片和重抽状态。 |
 | offer | 一张可领取的委托卡。 |
 | task run | 已领取并正在推进的任务实例。 |

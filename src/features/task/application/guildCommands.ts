@@ -4,15 +4,13 @@ import {
   guildCandidates,
   guildOffer,
   guildTypesEnabled,
+  localGuildPreferences,
+  minimumLocalTidyCharacters,
 } from './guildRound.js';
-import type {
-  GuildCommand,
-  GuildHistoryEntry,
-  GuildPreferences,
-  GuildRound,
-} from './guildRound.js';
+import type { GuildCommand, GuildPreferences, GuildRound } from './guildRound.js';
 import type { TaskSource } from './ports.js';
 import { startTask } from './runTask.js';
+import type { GuildHistoryEntry } from '../domain/GuildProgress.js';
 import type { TaskRun } from '../domain/objectives.js';
 
 export async function prepareGuildCommand(
@@ -25,7 +23,7 @@ export async function prepareGuildCommand(
   },
   command: Exclude<GuildCommand, { kind: 'prefer' }>,
   context: {
-    accountId: string;
+    accountId: string | null;
     day: string;
     now: () => number;
     id: () => string;
@@ -35,7 +33,9 @@ export async function prepareGuildCommand(
   const { round, run, preferences, history } = snapshot;
   const { accountId, day, now, id, random } = context;
   const draw = async (previous?: GuildRound) => {
-    const types = guildTypesEnabled(preferences);
+    const local = previous ? previous.local : accountId === null ? true : undefined;
+    const drawPreferences = local ? localGuildPreferences : preferences;
+    const types = guildTypesEnabled(drawPreferences);
     const [todos, pages] = await Promise.all([
       types.includes('todo')
         ? source.findTodos({ status: 'open', limit: 10, order: 'oldest' })
@@ -44,7 +44,8 @@ export async function prepareGuildCommand(
     ]);
     return {
       round: drawGuildRound(id(), day, random, {
-        candidates: guildCandidates(day, preferences, todos, pages),
+        candidates: guildCandidates(day, drawPreferences, todos, pages, { local }),
+        local,
         previous,
         history,
       }),
@@ -61,6 +62,7 @@ export async function prepareGuildCommand(
   }
   if (round.id !== command.roundId || run || round.day !== day)
     throw new Error('委托已变更，请重新查看');
+  if (!round.local && accountId === null) throw new Error('请连接 Habitica 后领取或重抽本轮委托');
   if (command.kind === 'reroll') {
     if (round.rerolled) throw new Error('本轮免费重抽已用完');
     return draw(round);
@@ -69,11 +71,18 @@ export async function prepareGuildCommand(
   if (!offer || !round.offerIds.includes(offer.id) || round.skipped.includes(offer.id))
     throw new Error('此任务已不可领取');
   const started = await startTask(source, offer.definition, {
-    accountId,
+    accountId: round.local ? null : accountId,
     id: id(),
     startedAt: now(),
   });
-  if (!started) throw new Error('任务目标已不满足领取条件，请选择其他委托或重抽');
+  if (
+    !started ||
+    (round.local &&
+      started.objective.kind === 'page-text-delta' &&
+      started.objective.direction === 'decrease' &&
+      started.objective.baseline < minimumLocalTidyCharacters)
+  )
+    throw new Error('任务目标已不满足领取条件，请选择其他委托或重抽');
   const acceptedAt = Math.max(started.startedAt, now());
   return { round, run: { ...started, startedAt: acceptedAt, observedAt: acceptedAt } };
 }

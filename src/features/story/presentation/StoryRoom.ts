@@ -2,12 +2,13 @@ import type { Story } from '../application/Story.js';
 import type {
   StoryConversation,
   StoryGuest,
-  StoryLayer,
+  StoryPlacement,
+  StoryRoomNote,
   StoryRoomView,
 } from '../application/StoryContent.js';
 import { storyAssetUrl, storyImage } from './StoryArt.js';
 
-function place(element: HTMLElement, layer: StoryLayer): void {
+function place(element: HTMLElement, layer: StoryPlacement): void {
   element.style.left = layer.x + '%';
   element.style.top = layer.y + '%';
   element.style.width = layer.width + '%';
@@ -51,10 +52,10 @@ export class StoryRoom {
   private readonly scene = document.createElement('div');
   private readonly dialogue = document.createElement('section');
   private readonly closeRoom: HTMLButtonElement;
+  private dialogueOrigin?: HTMLButtonElement;
   private speaker?: {
     id: StoryGuest['id'];
     name?: string;
-    control: HTMLButtonElement;
     sprite: HTMLImageElement;
     idleArt: string;
   };
@@ -153,17 +154,39 @@ export class StoryRoom {
       control.append(sprite);
       this.scene.append(control);
     }
+    if (view.guildNote) {
+      const note = view.guildNote;
+      const control = button('', 'story-room-note', () => this.readRoomNote(note, control));
+      control.setAttribute('aria-label', note.label);
+      control.title = note.label;
+      place(control, note);
+      this.scene.append(control);
+    }
   }
 
   private talk(guest: StoryGuest, control: HTMLButtonElement, sprite: HTMLImageElement): void {
     this.closeDialogue(false);
-    this.speaker = { id: guest.id, name: guest.name, control, sprite, idleArt: guest.art.asset };
+    this.dialogueOrigin = control;
+    this.speaker = { id: guest.id, name: guest.name, sprite, idleArt: guest.art.asset };
     try {
       const dialogue = this.story.talk(guest.id);
       if (dialogue) this.showDialogue(dialogue, 0);
     } catch {
       this.showReadError();
     }
+  }
+
+  private readRoomNote(note: StoryRoomNote, control: HTMLButtonElement): void {
+    this.closeDialogue(false);
+    this.dialogueOrigin = control;
+    const text = document.createElement('p');
+    text.className = 'story-room-note-text';
+    text.textContent = note.text;
+    const close = button('放回便笺', '', () => this.closeDialogue());
+    this.dialogue.setAttribute('aria-label', note.label);
+    this.dialogue.replaceChildren(text, close);
+    this.dialogue.hidden = false;
+    close.focus({ preventScroll: true });
   }
 
   private showReadError(): void {
@@ -183,10 +206,13 @@ export class StoryRoom {
     const speaker = this.speaker;
     this.speaker = undefined;
     if (speaker) speaker.sprite.src = storyAssetUrl(speaker.idleArt);
-    if (restoreFocus) (speaker?.control ?? this.closeRoom).focus({ preventScroll: true });
+    const origin = this.dialogueOrigin;
+    this.dialogueOrigin = undefined;
+    if (restoreFocus) (origin ?? this.closeRoom).focus({ preventScroll: true });
   }
 
-  private showDialogue(dialogue: StoryConversation, index: number): void {
+  private showDialogue(dialogue: StoryConversation, index: number, returnTo?: () => void): void {
+    this.dialogue.setAttribute('aria-label', '交谈');
     const line = document.createElement('p');
     line.setAttribute('aria-live', 'polite');
     const beat = dialogue.lines[index];
@@ -196,19 +222,37 @@ export class StoryRoom {
     const actions = document.createElement('div');
     actions.className = 'story-dialogue-actions';
     if (index + 1 < dialogue.lines.length) {
-      actions.append(button('继续', '', () => this.showDialogue(dialogue, index + 1)));
+      actions.append(button('继续', '', () => this.showDialogue(dialogue, index + 1, returnTo)));
     } else {
       for (const choice of dialogue.choices) {
         const control = button(choice.label, '', () => {
           if (!speaker) return;
+          if (returnTo) {
+            const response = this.story.chooseGuildTopic(dialogue.id, choice.id);
+            this.showDialogue(response, 0, returnTo);
+            return;
+          }
           const pendingControls = actions.querySelectorAll<HTMLButtonElement>(
-            '.story-choice, .story-starting-note',
+            '.story-choice, .story-starting-note, .story-guild-topic',
           );
           for (const option of pendingControls) option.disabled = true;
           void this.answer(speaker.id, dialogue, choice, control, line, pendingControls);
         });
         control.className = 'story-choice';
         actions.append(control);
+      }
+      for (const [topicIndex, topic] of (dialogue.guildTopics ?? []).entries()) {
+        const back = () => {
+          this.showDialogue(dialogue, index);
+          this.dialogue
+            .querySelectorAll<HTMLButtonElement>('.story-guild-topic')
+            [topicIndex]?.focus({ preventScroll: true });
+        };
+        actions.append(
+          button(topic.label, 'story-guild-topic', () =>
+            this.showDialogue(topic.dialogue, 0, back),
+          ),
+        );
       }
     }
     this.dialogue.replaceChildren(line);
@@ -230,6 +274,7 @@ export class StoryRoom {
       actions.append(openNote);
       actions.after(status);
     }
+    if (returnTo) actions.append(button('返回交谈', '', returnTo));
     actions.append(button('收起对话', '', () => this.closeDialogue()));
     if (speaker?.name) {
       const name = document.createElement('p');

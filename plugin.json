@@ -22,8 +22,8 @@
     "zh-CN": "Gamify for SiYuan"
   },
   "description": {
-    "default": "Your Habitica companion, alongside your notes.",
-    "zh-CN": "用交互的方式感受内心知性的大海，开始冒险旅程。"
+    "default": "Explore a note map, visit the café, and take on daily commissions in SiYuan. Habitica is optional.",
+    "zh-CN": "在思源里探索笔记地图、到咖啡屋见旅伴，或领取每日委托。可选连接 Habitica。"
   },
   "readme": {
     "default": "README.md",

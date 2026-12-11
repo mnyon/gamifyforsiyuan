@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plugin } from './plugin-harness.js';
+import { parseProgress } from '../src/features/progress/adapters/progressSchema.js';
+import { plugin, progressStub, viewStub } from './plugin-harness.js';
 
 test('workspace connection is opt-in, reuses synced credentials, and never resaves unchanged secrets', async () => {
   let file: unknown = null,
@@ -77,4 +78,151 @@ test('failed shared connection save preserves plugin credentials and does not co
   );
   assert.equal(p.credentials, current);
   assert.equal(writes, 0);
+});
+
+function playableConnection() {
+  const old = {
+    userId: '11111111-1111-4111-8111-111111111111',
+    token: '22222222-2222-4222-8222-222222222222',
+  };
+  const rotated = { ...old, token: '33333333-3333-4333-8333-333333333333' };
+  let now = new Date(2026, 11, 11, 12).getTime();
+  const remote = { token: old.token, score: 0, dropFirstScoreResponse: false };
+  const events: string[] = [];
+  let message = '';
+  let saved = '';
+  const p = plugin(false, {
+    Date: class extends Date {
+      static override now() {
+        return now;
+      }
+    },
+    document: { querySelector: () => null },
+    fetch: async (url: string, init: RequestInit) => {
+      const path = url.replace('https://habitica.com/api/v3', '');
+      events.push(path);
+      if (new Headers(init.headers).get('x-api-key') !== remote.token)
+        return Response.json({ success: false }, { status: 401 });
+      const habit = {
+        alias: 'demo',
+        priority: 0.1,
+        type: 'habit',
+        up: true,
+        down: false,
+        counterUp: remote.score,
+      };
+      const ok = (data: unknown) => Response.json({ success: true, data });
+      if (path === '/user')
+        return ok({ profile: { name: '演示旅人' }, stats: { gp: remote.score } });
+      if (path === '/tasks/user?type=habits') return ok([habit]);
+      if (path === '/tasks/demo') return ok(habit);
+      if (path === '/tasks/demo/score/up') {
+        assert.equal(init.method, 'POST');
+        remote.score++;
+        if (remote.dropFirstScoreResponse && remote.score === 1) throw new TypeError('network');
+        return ok({ gp: remote.score });
+      }
+      assert.fail('Unexpected request: ' + path);
+    },
+  });
+  Reflect.deleteProperty(p, 'persist');
+  p.credentials = old;
+  p.active = p.writerReady = true;
+  p.engine.state.target = 1;
+  p.engine.state.account = old.userId;
+  const pending = p.engine.state.rewards.splice(0);
+  p.progressStorage = progressStub({
+    write: async (snapshot) => {
+      saved = JSON.stringify(parseProgress(snapshot));
+    },
+  });
+  p.view = viewStub({
+    credentials: () => {},
+    update: (snapshot) => {
+      message = snapshot.message ?? '';
+    },
+    rewardFeedback: () => {},
+  });
+  p.warmAdventure = () => {};
+  p.loadAdventure = async () => {};
+  p.scan = async () => {
+    events.push('local scan');
+  };
+  return {
+    p,
+    old,
+    rotated,
+    remote,
+    events,
+    advance: (ms: number) => {
+      now += ms;
+    },
+    message: () => message,
+    saved: () => parseProgress(JSON.parse(saved)),
+    enqueue: () => {
+      p.engine.state.rewards.push(...pending.splice(0));
+    },
+  };
+}
+
+test('expired credentials leave the local refresh usable and only the original account can settle', async () => {
+  const f = playableConnection();
+  const { p, old, rotated, remote, events } = f;
+  await p.connect(old);
+  f.enqueue();
+  remote.token = rotated.token;
+  f.advance(16_000);
+  events.length = 0;
+  await p.refresh();
+  assert.deepEqual(events, ['local scan', '/user']);
+  assert.equal(p.client, null);
+  assert.equal(p.user, null);
+  assert.equal(p.guildRewardAccount, null);
+  assert.equal(p.autoRetryBlocked, true);
+  assert.match(f.message(), /凭据已失效/);
+  assert.equal(p.engine.state.rewards[0].status, 'queued');
+
+  events.length = 0;
+  await p.drainQueue();
+  await p.refresh();
+  assert.deepEqual(events, ['local scan']);
+  await assert.rejects(p.connect({ userId: rotated.token, token: rotated.token }), /另一个/);
+  assert.deepEqual(events, ['local scan']);
+
+  await p.connect(rotated);
+  assert.equal(p.status, 'online');
+  assert.equal(p.autoRetryBlocked, false);
+  assert.equal(f.saved().account, old.userId);
+  assert.equal(f.saved().rewards[0].status, 'sent');
+  assert.equal(remote.score, 1);
+});
+
+test('saved credentials rejected on startup stop background connection attempts', async () => {
+  const { p, old, remote, rotated, events, enqueue } = playableConnection();
+  remote.token = rotated.token;
+  await assert.rejects(p.connect(old), /API Token 不正确/);
+  assert.equal(p.autoRetryBlocked, true);
+  enqueue();
+  await p.drainQueue();
+  assert.deepEqual(events, ['/user']);
+});
+
+test('reconnection reconciles a lost score response without resubmitting it', async () => {
+  const f = playableConnection();
+  const { p, old, remote, events } = f;
+  await p.connect(old);
+  f.enqueue();
+  remote.dropFirstScoreResponse = true;
+  await p.flushRewards();
+  assert.equal(p.status, 'unavailable');
+  assert.equal(p.client, null);
+  assert.equal(f.saved().rewards[0].status, 'uncertain');
+  await p.drainQueue();
+  assert.equal(p.client, null);
+  f.advance(60_000);
+  await p.drainQueue();
+  assert.equal(p.status, 'online');
+  assert.equal(f.saved().rewards[0].status, 'sent');
+  assert.equal(events.filter((path) => path.endsWith('/score/up')).length, 1);
+  assert.equal(remote.score, 1);
 });

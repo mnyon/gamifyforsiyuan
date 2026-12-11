@@ -5,6 +5,7 @@ import { Story } from '../src/features/story/application/Story.js';
 import { DEFAULT_STORY_CONTENT } from '../src/features/story/application/DefaultStoryContent.js';
 import { parseStoryContent } from '../src/features/story/application/ParseStoryContent.js';
 import { LocalStoryStore } from '../src/features/story/adapters/LocalStoryStore.js';
+import type { StoryGuildCompletion } from '../src/features/story/application/StoryContent.js';
 
 const locations = [
   { pageId: 'c', regionId: 'north', title: 'Third page', incomingReferences: 4, childCount: 0 },
@@ -12,6 +13,109 @@ const locations = [
   { pageId: 'b', regionId: 'south', title: 'Second page', incomingReferences: 4, childCount: 0 },
   { pageId: 'd', regionId: 'south', title: 'Fourth page', incomingReferences: 3, childCount: 0 },
 ];
+
+test('the cafe offers the authored note after a guild commission without changing story progress', () => {
+  const store = new LocalStoryStore('workspace', memoryStorage());
+  const initial = store.read();
+  let guildCommissionCompleted = false;
+  const facts = () => ({ guildCommissionCompleted, guildCompletedTypes: [] });
+  const story = new Story(store, DEFAULT_STORY_CONTENT, facts);
+  assert.equal(story.room().guildNote, undefined);
+  guildCommissionCompleted = true;
+  assert.ok(story.room().guildNote?.text);
+  assert.deepEqual(store.read(), initial);
+
+  const olderContent = structuredClone(DEFAULT_STORY_CONTENT);
+  delete olderContent.cafe.guildNote;
+  assert.equal(
+    new Story(store, parseStoryContent(olderContent), facts).room().guildNote,
+    undefined,
+  );
+  assert.throws(
+    () =>
+      parseStoryContent({
+        ...olderContent,
+        cafe: {
+          ...olderContent.cafe,
+          guildNote: { label: '读便笺', text: '你好', x: 98, y: 30, width: 5 },
+        },
+      }),
+    /cafe.guildNote.*画面内/,
+  );
+});
+
+test('guild topics match saved marks and keep the current map agreement intact', async () => {
+  const storage = memoryStorage();
+  const store = new LocalStoryStore('workspace', storage);
+  let guildCompletedTypes: StoryGuildCompletion[] = [];
+  const facts = () => ({
+    guildCommissionCompleted: guildCompletedTypes.length > 0,
+    guildCompletedTypes,
+  });
+  const story = new Story(store, DEFAULT_STORY_CONTENT, facts);
+  const partner = story.map(locations).find(({ visitor }) => visitor === 'trail-partner');
+  assert.ok(partner);
+  await story.select(partner, partner.anchor.pageId);
+  const pending = story.talk('trail-partner');
+  assert.ok(pending?.agreement);
+  assert.deepEqual(pending.guildTopics, []);
+
+  guildCompletedTypes = ['write', 'todo', 'tidy'];
+  const reopened = new Story(
+    new LocalStoryStore('workspace', storage),
+    DEFAULT_STORY_CONTENT,
+    facts,
+  );
+  const withTopic = reopened.talk('trail-partner');
+  assert.deepEqual(withTopic?.agreement, pending.agreement);
+  assert.deepEqual(withTopic?.choices, pending.choices);
+  assert.equal(withTopic?.guildTopics?.[0].dialogue.id, 'guild-todo-by-the-stove');
+  assert.deepEqual(
+    reopened.talk('cafe-regular')?.guildTopics?.map(({ dialogue }) => dialogue.id),
+    ['guild-writing-by-the-window'],
+  );
+  assert.deepEqual(
+    reopened.talk('map-visitor')?.guildTopics?.map(({ dialogue }) => dialogue.id),
+    ['guild-tidying-at-the-table'],
+  );
+  assert.equal(storage.writes, 1);
+
+  const olderContent = structuredClone(DEFAULT_STORY_CONTENT);
+  delete olderContent.cafe.guildTopics;
+  assert.deepEqual(
+    new Story(store, parseStoryContent(olderContent), facts).talk('trail-partner')?.guildTopics,
+    [],
+  );
+});
+
+test('guild topics require known completion types, guests and read-only dialogue branches', () => {
+  const content = structuredClone(DEFAULT_STORY_CONTENT);
+  assert.ok(content.cafe.guildTopics?.todo);
+  const topic = content.cafe.guildTopics.todo;
+  assert.throws(
+    () =>
+      parseStoryContent({
+        ...content,
+        cafe: { ...content.cafe, guildTopics: { unknown: topic } },
+      }),
+    /cafe.guildTopics.unknown/,
+  );
+  assert.throws(
+    () =>
+      parseStoryContent({
+        ...content,
+        cafe: { ...content.cafe, guildTopics: { todo: { ...topic, guest: 'unknown' } } },
+      }),
+    /cafe.guildTopics.todo.guest/,
+  );
+  topic.dialogue = 'missing';
+  assert.throws(() => parseStoryContent(content), /cafe.guildTopics.todo.dialogue.*missing/);
+  topic.dialogue = 'cafe-greeting';
+  assert.throws(
+    () => parseStoryContent(content),
+    /cafe.guildTopics.todo.dialogue.*cafe-rain.*只能使用/,
+  );
+});
 
 test('the sheep appears at the strongest visible crossroads, with ties resolved by ID', () => {
   const story = new Story(new LocalStoryStore('workspace', memoryStorage()), DEFAULT_STORY_CONTENT);
@@ -54,6 +158,41 @@ test('the partner can greet players before a map encounter without writing progr
   assert.equal(encounter?.name, guest?.name);
   assert.equal(encounter?.startingPage, undefined);
   assert.equal(storage.writes, 0);
+});
+
+test('the first partner encounter uses any visible page, preferring pages with children', async () => {
+  const storage = memoryStorage();
+  const story = new Story(new LocalStoryStore('workspace', storage), DEFAULT_STORY_CONTENT);
+  const onlyPage = { ...locations[1], incomingReferences: 0 };
+  const parent = { ...locations[0], childCount: 1 };
+  assert.deepEqual(story.map([]), []);
+  assert.equal(
+    story.map([onlyPage, parent]).find(({ visitor }) => visitor === 'trail-partner')?.anchor,
+    parent,
+  );
+  assert.equal(
+    story.map([locations[0], onlyPage]).find(({ visitor }) => visitor === 'trail-partner')?.anchor,
+    onlyPage,
+  );
+
+  const [encounter, ...others] = story.map([onlyPage]);
+  assert.equal(others.length, 0);
+  assert.ok(encounter);
+  assert.equal(encounter.visitor, 'trail-partner');
+  assert.deepEqual(encounter.pages, [onlyPage]);
+  await story.select(encounter, onlyPage.pageId);
+
+  const reopened = new Story(new LocalStoryStore('workspace', storage), DEFAULT_STORY_CONTENT);
+  assert.equal(
+    reopened
+      .map([onlyPage, { ...parent, childCount: 4 }])
+      .find(({ visitor }) => visitor === 'trail-partner')?.anchor,
+    onlyPage,
+  );
+  assert.equal(
+    reopened.map([parent]).find(({ visitor }) => visitor === 'trail-partner'),
+    undefined,
+  );
 });
 
 test('the sheep greets players indoors before choosing a page and remembers the map anchor', async () => {
@@ -146,9 +285,17 @@ test('leaving halfway preserves the greeting and completing the conversation cha
   await story.choose('cafe-regular', conversation.id, 'wait');
   assert.equal(storage.writes, 1);
   const reopened = new Story(new LocalStoryStore('workspace', storage), DEFAULT_STORY_CONTENT);
-  assert.equal(reopened.talk('cafe-regular')?.id, 'cafe-reunion');
+  const reunion = reopened.talk('cafe-regular');
+  assert.equal(reunion?.id, 'cafe-reunion');
   assert.equal(reopened.room().props[0]?.asset, 'story-second-cup.png');
   assert.equal(reopened.room().guests[0]?.art?.asset, 'story-regular-smiling.png');
+  const extraCup = await reopened.choose('cafe-regular', reunion.id, 'choice-1');
+  assert.equal(extraCup.id, 'cafe-the-extra-cup');
+  assert.deepEqual(
+    extraCup.lines.map(({ sprite }) => sprite),
+    ['story-regular-quiet.png', 'story-regular-smiling.png'],
+  );
+  assert.equal(storage.writes, 1);
   assert.equal(
     reopened.map(locations).find(({ visitor }) => visitor === 'map-visitor')?.startingPage,
     undefined,
@@ -285,7 +432,7 @@ test('the partner follows note hierarchy and keeps progress independent of a v2 
   assert.equal(sheep.startingPage?.pageId, startingPage.pageId);
   assert.equal(partner.startingPage, undefined);
   assert.equal(partner.agreement, DEFAULT_STORY_CONTENT.partner.map.agreement);
-  assert.match(partner.introduction, /「Second page」.*岔开/);
+  assert.match(partner.introduction, /「Second page」/);
   assert.equal(story.talk('trail-partner')?.id, 'partner-by-the-stove');
   await assert.rejects(story.choose('trail-partner', 'partner-asks-about-the-trail', 'report'));
   await story.select(partner, 'd');
@@ -308,7 +455,7 @@ test('the partner follows note hierarchy and keeps progress independent of a v2 
   );
   assert.equal(reopened.talk('cafe-regular')?.id, 'cafe-reunion');
   assert.equal(reopened.talk('map-visitor')?.id, 'visitor-asks-about-starting-page');
-  assert.equal(reopened.talk('trail-partner')?.id, 'partner-points-to-the-map');
+  assert.equal(reopened.talk('trail-partner')?.id, 'partner-welcomes-back');
 });
 
 test('a completed v3 agreement makes the next map invitation available without rewriting the save', async () => {
@@ -342,7 +489,21 @@ test('a completed v3 agreement makes the next map invitation available without r
     ).anchor.pageId,
     'd',
   );
-  assert.equal(story.talk('trail-partner')?.id, 'partner-points-to-the-map');
+  const greeting = story.talk('trail-partner');
+  assert.equal(greeting?.id, 'partner-welcomes-back');
+  assert.equal(greeting.followUpId, followUpId);
+  const resting = await story.choose('trail-partner', greeting.id, 'rest', greeting.followUpId);
+  assert.equal(resting.id, 'partner-stays-by-the-stove');
+  assert.deepEqual(resting.choices, []);
+  const invitation = await story.choose(
+    'trail-partner',
+    greeting.id,
+    'another-walk',
+    greeting.followUpId,
+  );
+  assert.equal(invitation.id, 'partner-points-to-the-map');
+  assert.match(invitation.lines[0].text, /旅人地图册.*「新约定」/);
+  assert.deepEqual(partnerEncounter(story), offer);
   assert.equal(storage.writes, 1);
   await assert.rejects(
     story.choose('trail-partner', 'partner-asks-about-the-question', 'report', followUpId),

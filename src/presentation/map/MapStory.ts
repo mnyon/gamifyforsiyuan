@@ -1,6 +1,7 @@
 import type {
   Story,
   StoryMapEncounter,
+  StoryMapRevisit,
   StoryStartingPage,
 } from '../../features/story/application/Story.js';
 import { storyImage } from '../../features/story/presentation/StoryArt.js';
@@ -51,7 +52,7 @@ function placeMarker(
   return { pageId, x: horizontal[0], y: top, width };
 }
 
-/** Projects encounters onto rendered settlements, outside the exported map. */
+/** Projects encounters and revisits onto rendered settlements in the live map. */
 export class MapStory {
   private readonly card = document.createElement('section');
   private markers: SVGForeignObjectElement[] = [];
@@ -88,57 +89,39 @@ export class MapStory {
       if (id && circle) anchors.set(id, circle);
     }
     try {
-      const encounters = this.story.map(
-        semantics.settlements
-          .filter((settlement) => anchors.has(settlement.pageId))
-          .map(({ pageId, regionId, title, incomingReferences, childCount }) => ({
-            pageId,
-            regionId,
-            title,
-            incomingReferences,
-            childCount,
-          })),
-      );
+      const locations = semantics.settlements.filter(({ pageId }) => anchors.has(pageId));
       const placed: StoryMarkerBounds[] = [];
-      for (const encounter of encounters) {
+      for (const encounter of this.story.map(locations)) {
         const pageId = encounter.anchor.pageId;
         const anchor = anchors.get(pageId);
         if (!anchor) continue;
-        placed.push(this.addMarker(svg, anchor, encounter, placed));
+        placed.push(this.addEncounterMarker(svg, anchor, encounter, placed));
+      }
+      for (const revisit of this.story.mapRevisits(locations)) {
+        const anchor = anchors.get(revisit.page.pageId);
+        if (!anchor) continue;
+        placed.push(this.addRevisitMarker(svg, anchor, revisit, placed));
       }
     } catch {
       // An unavailable story record should leave the map usable.
     }
   }
 
-  private addMarker(
+  private addEncounterMarker(
     svg: SVGSVGElement,
     anchor: SVGCircleElement,
     encounter: StoryMapEncounter,
     placed: readonly StoryMarkerBounds[],
   ): StoryMarkerBounds {
-    const marker = document.createElementNS(
-      svg.namespaceURI,
-      'foreignObject',
-    ) as SVGForeignObjectElement;
-    marker.setAttribute('class', 'map-story-marker');
-    marker.setAttribute('data-anchor-page-id', encounter.anchor.pageId);
-    marker.setAttribute('data-story-visitor', encounter.visitor);
     const newInvitation = !!encounter.followUpId && !encounter.startingPage;
     const width = newInvitation ? 148 : encounter.name ? 90 : 32;
     const bounds = placeMarker(svg, anchor, encounter.anchor.pageId, width, placed);
-    marker.setAttribute('x', String(bounds.x));
-    marker.setAttribute('y', String(bounds.y));
-    marker.setAttribute('width', String(bounds.width));
-    marker.setAttribute('height', String(markerHeight));
     const trigger = document.createElement('button');
-    trigger.type = 'button';
     trigger.className = 'story-avatar';
     trigger.setAttribute(
       'aria-label',
       newInvitation ? encounter.label + ' · 新约定' : encounter.label,
     );
-    trigger.setAttribute('aria-expanded', 'false');
     trigger.append(storyImage(encounter.avatar, 'story-avatar-art'));
     if (encounter.name) {
       trigger.classList.add('story-avatar-named');
@@ -155,22 +138,64 @@ export class MapStory {
       trigger.append(badge);
     }
     let startingPage = encounter.startingPage;
+    const marker = this.addMarker(svg, bounds, trigger, () => {
+      const line = this.openCard(trigger, encounter.name);
+      this.openEncounter(encounter, startingPage, line, trigger, (page) => {
+        startingPage = page;
+        trigger.querySelector('.story-invitation-label')?.remove();
+        trigger.classList.remove('story-avatar-invitation');
+        trigger.setAttribute('aria-label', encounter.label);
+      });
+    });
+    marker.setAttribute('data-story-visitor', encounter.visitor);
+    return bounds;
+  }
+
+  private addRevisitMarker(
+    svg: SVGSVGElement,
+    anchor: SVGCircleElement,
+    { page, speaker, text }: StoryMapRevisit,
+    placed: readonly StoryMarkerBounds[],
+  ): StoryMarkerBounds {
+    const bounds = placeMarker(svg, anchor, page.pageId, 72, placed);
+    const trigger = document.createElement('button');
+    trigger.className = 'story-revisit';
+    trigger.textContent = '旧约定';
+    trigger.setAttribute('aria-label', `重访「${page.title || '未命名笔记'}」的旧约定`);
+    this.addMarker(svg, bounds, trigger, () => {
+      const line = this.openCard(trigger, speaker);
+      line.textContent = text;
+      this.addStartingPageButton(page, line);
+    });
+    return bounds;
+  }
+
+  private addMarker(
+    svg: SVGSVGElement,
+    bounds: StoryMarkerBounds,
+    trigger: HTMLButtonElement,
+    open: () => void,
+  ): SVGForeignObjectElement {
+    const marker = document.createElementNS(
+      svg.namespaceURI,
+      'foreignObject',
+    ) as SVGForeignObjectElement;
+    marker.setAttribute('class', 'map-story-marker');
+    marker.setAttribute('data-anchor-page-id', bounds.pageId);
+    for (const key of ['x', 'y', 'width'] as const) marker.setAttribute(key, String(bounds[key]));
+    marker.setAttribute('height', String(markerHeight));
+    trigger.type = 'button';
+    trigger.setAttribute('aria-expanded', 'false');
     trigger.onclick = (event) => {
       event.stopPropagation();
       const wasActive = this.activeTrigger === trigger;
       this.close();
-      if (!wasActive)
-        this.open(encounter, startingPage, trigger, (page) => {
-          startingPage = page;
-          trigger.querySelector('.story-invitation-label')?.remove();
-          trigger.classList.remove('story-avatar-invitation');
-          trigger.setAttribute('aria-label', encounter.label);
-        });
+      if (!wasActive) open();
     };
     marker.append(trigger);
     svg.append(marker);
     this.markers.push(marker);
-    return bounds;
+    return marker;
   }
 
   private close(): void {
@@ -179,24 +204,29 @@ export class MapStory {
     this.activeTrigger = undefined;
   }
 
-  private open(
-    encounter: StoryMapEncounter,
-    startingPage: StoryStartingPage | undefined,
-    trigger: HTMLButtonElement,
-    rememberPage: (page: StoryStartingPage) => void,
-  ): void {
+  private openCard(trigger: HTMLButtonElement, speaker?: string): HTMLElement {
     const line = document.createElement('p');
     line.setAttribute('role', 'status');
     this.card.replaceChildren(line);
-    if (encounter.name) {
+    if (speaker) {
       const name = document.createElement('p');
       name.className = 'story-speaker';
-      name.textContent = encounter.name;
+      name.textContent = speaker;
       this.card.prepend(name);
     }
     this.card.hidden = false;
     this.activeTrigger = trigger;
     trigger.setAttribute('aria-expanded', 'true');
+    return line;
+  }
+
+  private openEncounter(
+    encounter: StoryMapEncounter,
+    startingPage: StoryStartingPage | undefined,
+    line: HTMLElement,
+    trigger: HTMLButtonElement,
+    rememberPage: (page: StoryStartingPage) => void,
+  ): void {
     if (encounter.agreement) {
       const agreement = document.createElement('p');
       agreement.className = 'story-agreement';

@@ -1,10 +1,33 @@
-import type { MapVisitorId } from '../domain/StoryProgress.js';
+import { mapVisitorIds } from '../domain/StoryProgress.js';
 
-export interface StoryLayer {
-  asset: string;
+export interface StoryPlacement {
   x: number;
   y: number;
   width: number;
+}
+
+export interface StoryLayer extends StoryPlacement {
+  asset: string;
+}
+
+export interface StoryRoomNote extends StoryPlacement {
+  label: string;
+  text: string;
+}
+
+export interface StoryRoomFacts {
+  guildCommissionCompleted: boolean;
+  guildCompletedTypes: readonly StoryGuildCompletion[];
+}
+
+export const storyGuildCompletions = ['todo', 'write', 'tidy'] as const;
+export type StoryGuildCompletion = (typeof storyGuildCompletions)[number];
+export const storyGuestIds = ['cafe-regular', ...mapVisitorIds] as const;
+
+interface StoryGuildTopic {
+  guest: StoryGuest['id'];
+  label: string;
+  dialogue: string;
 }
 
 export interface StoryCharacter {
@@ -14,13 +37,14 @@ export interface StoryCharacter {
 }
 
 export interface StoryGuest extends StoryCharacter {
-  id: 'cafe-regular' | MapVisitorId;
+  id: (typeof storyGuestIds)[number];
 }
 
 export interface StoryRoomView {
   background: string;
   props: readonly StoryLayer[];
   guests: readonly StoryGuest[];
+  guildNote?: StoryRoomNote;
 }
 
 export interface StoryLine {
@@ -60,6 +84,7 @@ export function reachableDialogues(
 export interface StoryConversation extends StoryDialogue {
   followUpId?: string;
   agreement?: { pageId: string; text?: string };
+  guildTopics?: readonly { label: string; dialogue: StoryDialogue }[];
 }
 
 export interface MapInvitationCopy {
@@ -68,6 +93,7 @@ export interface MapInvitationCopy {
   confirmed: string;
   agreement?: string;
   completed?: string;
+  revisit?: string;
 }
 
 export interface StoryFollowUp {
@@ -93,6 +119,8 @@ export interface StoryContent {
     firstDialogue: string;
     regular: StoryCharacter;
     reunion: { afterDialogue: string; dialogue: string; sprite: string; props: StoryLayer[] };
+    guildNote?: StoryRoomNote;
+    guildTopics?: Partial<Record<StoryGuildCompletion, StoryGuildTopic>>;
   };
   sheep: MapVisitorContent;
   partner: MapVisitorContent;

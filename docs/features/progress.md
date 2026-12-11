@@ -21,7 +21,9 @@
 ## 3. 状态
 
 - `progress.json`：version 1，保存目标、Todo、编辑额度、奖励队列、收据和任务状态。
+- 本地协会轮次保存 `local: true`，任务实例保存 `accountId: null` 和空奖励列表。完成记录写入同一份快照与近期委托记录。Habitica 轮次仍校验任务所属账号及已登记奖励，连接新账号不会改变已有本地轮次的归属。
 - 奖励状态：`queued` → `sending` → `sent` / `uncertain`。
+- 协会从已确认保存的 `guildHistory` 展示最近 12 条完成记录。新记录包含 `completedAt`，没有该字段的旧记录仍可按类型查看。
 - `storageFailed`：持久化失败后暂停自动奖励，避免继续制造不可核对的变化。
 - 单写窗口：Web Locks 可用时只有一个窗口持有写权限。
 - 主面板用活动丝绸带表达当天相对历史基线的强度与长期活跃沉积，不再显示生命值条。信号只读现有进度，按小时刷新，不改变奖励规则。
@@ -49,6 +51,7 @@
 - `tests/task-reward-queue.test.ts`
 - `tests/reward-flow.test.ts`
 - `tests/plugin-lifecycle.test.ts`
+- `tests/plugin-local-guild.test.ts`
 - `tests/plugin-test-mode.test.ts`
 
 ## 6. 活动丝绸视觉

@@ -45,7 +45,9 @@ export async function verifyStoryInMap(
   const sheep = room.getByRole('button', { name: '和羊女士交谈' });
   const partner = room.getByRole('button', { name: '和旅伴交谈' });
   const secondCup = room.locator('.story-prop[src$="story-second-cup.png"]');
-  await lamp.click();
+  const cafeEntry = page.getByRole('button', { name: '去咖啡屋' });
+  assert.equal(await page.locator('.settings').isVisible(), false);
+  await cafeEntry.press('Enter');
   await sheep.click();
   await room.getByText('我在叠餐巾。', { exact: false }).waitFor();
   assert.equal(await room.locator('.story-speaker').textContent(), '羊女士');
@@ -70,6 +72,12 @@ export async function verifyStoryInMap(
     );
   await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-first.png') });
   await room.getByRole('button', { name: '出门' }).click();
+  assert.equal(
+    await cafeEntry.evaluate(
+      (control) => control === (control.getRootNode() as ShadowRoot).activeElement,
+    ),
+    true,
+  );
   await page.locator('.map-toggle').click();
   const avatar = stage.getByRole('button', { name: '查看羊女士' });
   const marker = stage.locator('[data-story-visitor="map-visitor"]');
@@ -105,6 +113,8 @@ export async function verifyStoryInMap(
     (note) => note.id !== partnerAnchor.id && availablePages.includes(note.id),
   );
   assert.ok(partnerPage, 'The map offers a visible starting page beside the encounter anchor');
+  const revisit = stage.getByRole('button', { name: `重访「${partnerPage.title}」的旧约定` });
+  const revisitLine = panel.getByText(`又走到「${partnerPage.title}」了。`, { exact: false });
   await startingPage.selectOption(partnerPage.id);
   await panel.getByRole('button', { name: '就从这页开始' }).click();
   await panel.getByText('好，我记住这条路了。', { exact: false }).waitFor();
@@ -114,6 +124,7 @@ export async function verifyStoryInMap(
   await agreement.waitFor();
   await openStartingNote.click();
   assert.equal(await lastOpenedNote(), partnerPage.id);
+  assert.equal(await revisit.count(), 0);
   await panel.locator('.map-story-card').screenshot({
     path: path.join(previewDirectory, 'story-map-agreement.png'),
   });
@@ -178,6 +189,7 @@ export async function verifyStoryInMap(
   await partnerAvatar.click();
   await openStartingNote.waitFor();
   await agreement.waitFor();
+  assert.equal(await revisit.count(), 0);
   await panel.locator('[data-close]').click();
   await page.evaluate(() => {
     const editable = document.createElement('div');
@@ -192,7 +204,9 @@ export async function verifyStoryInMap(
   await partner.click();
   await room.getByRole('button', { name: '继续' }).click();
   await room.getByRole('button', { name: '我留好那句话了' }).click();
-  await room.getByText('到旅人地图册点我的头像', { exact: false }).waitFor();
+  await room.getByText('那句话就留在那里。', { exact: false }).waitFor();
+  assert.equal(await room.getByRole('button', { name: '我想再一起走一段' }).count(), 0);
+  assert.equal(await room.getByText('新约定', { exact: false }).count(), 0);
   assert.equal(await cafeOpenNote.count(), 0);
   await sheep.click();
   await sheep.locator('img').evaluate((image: HTMLImageElement) => image.decode());
@@ -227,6 +241,14 @@ export async function verifyStoryInMap(
   await lamp.click();
   await partner.click();
   await room.getByText('上次那一页，我还记得。', { exact: false }).waitFor();
+  await room.getByRole('button', { name: '今天就在这里坐坐' }).click();
+  await room.getByText('好。我把杯子往里挪一点，给你腾个地方。').waitFor();
+  assert.equal(await room.getByText('新约定', { exact: false }).count(), 0);
+  await room.getByRole('button', { name: '出门' }).click();
+  await lamp.click();
+  await partner.click();
+  await room.getByRole('button', { name: '我想再一起走一段' }).click();
+  await room.getByText('找我头像旁的「新约定」', { exact: false }).waitFor();
   await room.getByRole('button', { name: '收起对话' }).click();
   await sheep.click();
   await room.getByText('那一页我记得。今天先歇一会儿？我给你留了个位子。').waitFor();
@@ -235,7 +257,28 @@ export async function verifyStoryInMap(
   await partnerAvatar.getByText('新约定').waitFor();
   const nextAnchor = await partnerMarker.getAttribute('data-anchor-page-id');
   assert.notEqual(nextAnchor, partnerAnchor.id);
+  assert.notEqual(nextAnchor, partnerPage.id);
+  const host = page.locator('#gamify-for-siyuan-view');
+  await host.evaluate((element: HTMLElement) => (element.dataset.theme = 'light'));
+  await revisit.click();
+  await revisitLine.waitFor();
+  assert.equal(
+    await revisitLine.evaluate((line) => getComputedStyle(line).color),
+    'rgb(250, 235, 208)',
+  );
+  assert.equal(
+    await revisit.evaluate((button) => button.parentElement?.getAttribute('data-anchor-page-id')),
+    partnerPage.id,
+  );
+  assert.equal(await startingPage.count(), 0);
+  await openStartingNote.click();
+  assert.equal(await lastOpenedNote(), partnerPage.id);
+  await panel.locator('.map-story-card').screenshot({
+    path: path.join(previewDirectory, 'story-map-revisit.png'),
+  });
+  await host.evaluate((element: HTMLElement) => delete element.dataset.theme);
   await partnerAvatar.click();
+  assert.equal(await revisit.getAttribute('aria-expanded'), 'false');
   const nextAgreement = panel.getByText('在选好的那页记下一个你还想弄明白的问题。');
   await nextAgreement.waitFor();
   await panel.locator('.map-story-card').screenshot({
@@ -269,6 +312,8 @@ export async function verifyStoryInMap(
   assert.equal(await partnerMarker.getAttribute('data-anchor-page-id'), nextAnchor);
   assert.equal(await partnerAvatar.getByText('新约定').count(), 0);
   await panel.getByText('那个问题已经记在这儿了。', { exact: false }).waitFor();
+  await revisit.click();
+  await revisitLine.waitFor();
   await panel.locator('[data-close]').click();
   await lamp.click();
   await partner.click();
@@ -296,6 +341,12 @@ export async function verifyStoryInMap(
   await page.setViewportSize({ width: 390, height: 740 });
   await room.getByRole('button', { name: '继续' }).click();
   await room.getByText('我多拿了一个杯子。刚才在想，要是你正好来了呢。').waitFor();
+  await room.getByRole('button', { name: '那我就坐这儿了' }).click();
+  await room.getByText('我刚才在想，等你来了该怎么打招呼。', { exact: false }).waitFor();
+  assert.match((await regular.locator('img').getAttribute('src')) ?? '', /story-regular-quiet/);
+  await room.getByRole('button', { name: '继续' }).click();
+  await room.getByText('你来，我挺高兴的。', { exact: false }).waitFor();
+  assert.match((await regular.locator('img').getAttribute('src')) ?? '', /story-regular-smiling/);
   const narrowRoom = await room.boundingBox();
   assert.ok(narrowRoom && narrowRoom.x >= 0 && narrowRoom.x + narrowRoom.width <= 390);
   await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-narrow.png') });

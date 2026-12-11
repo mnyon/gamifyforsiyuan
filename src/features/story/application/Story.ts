@@ -16,12 +16,14 @@ import {
 } from '../domain/StoryProgress.js';
 import {
   reachableDialogues,
+  storyGuildCompletions,
   type MapVisitorContent,
   type StoryContent,
   type StoryConversation,
   type StoryDialogue,
   type StoryFollowUp,
   type StoryGuest,
+  type StoryRoomFacts,
   type StoryRoomView,
 } from './StoryContent.js';
 
@@ -47,6 +49,12 @@ export interface StoryMapEncounter extends StoryEncounter {
   confirmed: string;
 }
 
+export interface StoryMapRevisit {
+  page: StoryLocation;
+  speaker?: string;
+  text: string;
+}
+
 function currentFollowUp(content: MapVisitorContent, progress: MapVisitorProgress | undefined) {
   if (!progress?.reported) return undefined;
   let previous: MapEncounterProgress = progress;
@@ -68,6 +76,7 @@ export class Story {
   constructor(
     private readonly store: StoryStore,
     private readonly content: StoryContent,
+    private readonly readRoomFacts?: () => StoryRoomFacts,
   ) {
     this.dialogues = new Map(content.dialogues.map((dialogue) => [dialogue.id, dialogue]));
   }
@@ -109,6 +118,31 @@ export class Story {
     return result;
   }
 
+  mapRevisits(locations: readonly StoryLocation[]): StoryMapRevisit[] {
+    const visiblePages = new Map(locations.map((page) => [page.pageId, page]));
+    const { encounters } = this.store.read();
+    const revisits: StoryMapRevisit[] = [];
+    for (const visitor of mapVisitorIds) {
+      const progress = encounters[visitor];
+      if (!progress?.reported) continue;
+      const content = this.mapVisitor(visitor);
+      const addRevisit = (line?: string, selected?: MapEncounterProgress) => {
+        if (!line || !selected?.reported) return;
+        const page = visiblePages.get(selected.pageId);
+        if (!page) return;
+        revisits.push({
+          page,
+          speaker: content.guest.name,
+          text: line.replaceAll('{title}', () => page.title || '这篇笔记'),
+        });
+      };
+      addRevisit(content.map.revisit, progress);
+      for (const followUp of content.followUps ?? [])
+        addRevisit(followUp.map.revisit, followUpProgress(progress, followUp.id));
+    }
+    return revisits;
+  }
+
   select(encounter: StoryEncounter, pageId: string): Promise<void> {
     return this.store.update((current) => {
       const visitor = current.encounters[encounter.visitor];
@@ -141,15 +175,26 @@ export class Story {
       if (this.visitorGreeting(visitor, progress.encounters[id]))
         guests.push({ ...visitor.guest, id });
     }
-    return { background: cafe.background, guests, props: reunion?.props ?? [] };
+    const guildNote = this.readRoomFacts?.().guildCommissionCompleted ? cafe.guildNote : undefined;
+    return { background: cafe.background, guests, props: reunion?.props ?? [], guildNote };
   }
 
   talk(guest: StoryGuest['id']): StoryConversation | undefined {
     const progress = this.store.read();
+    const completed = this.readRoomFacts?.().guildCompletedTypes ?? [];
+    const guildTopics = storyGuildCompletions.flatMap((type) => {
+      const topic = this.content.cafe.guildTopics?.[type];
+      return topic?.guest === guest && completed.includes(type)
+        ? [{ label: topic.label, dialogue: this.dialogueById(topic.dialogue) }]
+        : [];
+    });
     if (guest === 'cafe-regular')
-      return this.dialogueById(
-        this.cafeReunion(progress)?.dialogue ?? this.content.cafe.firstDialogue,
-      );
+      return {
+        ...this.dialogueById(
+          this.cafeReunion(progress)?.dialogue ?? this.content.cafe.firstDialogue,
+        ),
+        guildTopics,
+      };
     const visitor = this.mapVisitor(guest);
     const visitorProgress = progress.encounters[guest];
     const greeting = this.visitorGreeting(visitor, visitorProgress);
@@ -158,8 +203,15 @@ export class Story {
         ...this.dialogueById(greeting.id),
         followUpId: greeting.followUpId,
         agreement: this.pendingAgreement(visitor, visitorProgress, greeting.followUpId),
+        guildTopics,
       }
     );
+  }
+
+  chooseGuildTopic(dialogueId: string, choiceId: string): StoryDialogue {
+    const choice = this.dialogueById(dialogueId).choices.find((entry) => entry.id === choiceId);
+    if (choice?.kind !== 'open-dialogue') throw new Error('这条话题选项暂时不可用。');
+    return this.dialogueById(choice.target);
   }
 
   async choose(

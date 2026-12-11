@@ -1,12 +1,16 @@
 import {
   reachableDialogues,
   storyChoiceKinds,
+  storyGuestIds,
+  storyGuildCompletions,
   type MapVisitorContent,
   type StoryCharacter,
   type StoryContent,
   type StoryDialogue,
   type StoryFollowUp,
   type StoryLayer,
+  type StoryPlacement,
+  type StoryRoomNote,
 } from './StoryContent.js';
 
 export const storyAssetName = /^story-[a-z0-9]+(?:-[a-z0-9]+)*\.png$/;
@@ -59,14 +63,27 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     return name;
   }
 
-  function layer(value: unknown, path: string): StoryLayer {
-    const art = record(value, path);
-    const x = percent(art.x, path + '.x');
-    const y = percent(art.y, path + '.y');
-    const width = percent(art.width, path + '.width');
+  function placement(value: Record<string, unknown>, path: string): StoryPlacement {
+    const x = percent(value.x, path + '.x');
+    const y = percent(value.y, path + '.y');
+    const width = percent(value.width, path + '.width');
     if (width === 0 || x + width > 100 || y === 100)
       return invalid(path, '请将图层放在画面内，并设置大于零的宽度');
-    return { asset: asset(art.asset, path + '.asset'), x, y, width };
+    return { x, y, width };
+  }
+
+  function layer(value: unknown, path: string): StoryLayer {
+    const art = record(value, path);
+    return { asset: asset(art.asset, path + '.asset'), ...placement(art, path) };
+  }
+
+  function roomNote(value: unknown, path: string): StoryRoomNote {
+    const note = record(value, path);
+    return {
+      label: text(note.label, path + '.label'),
+      text: text(note.text, path + '.text'),
+      ...placement(note, path),
+    };
   }
 
   function character(value: unknown, path: string): StoryCharacter {
@@ -141,6 +158,26 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
   }
   checkForReportChoices([firstDialogue, reunionDialogue], '窗边常客的对话');
 
+  function guildTopics(value: unknown): NonNullable<StoryContent['cafe']['guildTopics']> {
+    const topics = record(value, 'cafe.guildTopics');
+    const result: NonNullable<StoryContent['cafe']['guildTopics']> = {};
+    for (const key of Object.keys(topics)) {
+      const path = `cafe.guildTopics.${key}`;
+      const completion = storyGuildCompletions.find((candidate) => candidate === key);
+      if (!completion) return invalid(path, '请选择待办、写作或整理印记');
+      const topic = record(topics[key], path);
+      const guest = storyGuestIds.find((candidate) => candidate === topic.guest);
+      if (!guest) return invalid(path + '.guest', '请选择咖啡屋已有角色');
+      const dialogue = dialogueId(topic.dialogue, path + '.dialogue');
+      for (const id of reachableDialogues([dialogue], byId)) {
+        if (byId.get(id)?.choices.some(({ kind }) => kind !== 'open-dialogue'))
+          invalid(path + '.dialogue', `对话「${id}」只能使用「进入下一段」选项`);
+      }
+      result[completion] = { guest, label: text(topic.label, path + '.label'), dialogue };
+    }
+    return result;
+  }
+
   function requireReportChoice(invited: string, path: string): void {
     for (const key of reachableDialogues([invited], byId, true)) {
       if (byId.get(key)?.choices.some((choice) => choice.kind === 'report-tidying')) return;
@@ -161,10 +198,11 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       id: id(entry.id, path + '.id'),
       map: {
         nearby: text(map.nearby, path + '.map.nearby'),
-        recalled: text(map.recalled, path + '.map.recalled'),
-        confirmed: text(map.confirmed, path + '.map.confirmed'),
         agreement: text(map.agreement, path + '.map.agreement'),
+        confirmed: text(map.confirmed, path + '.map.confirmed'),
+        recalled: text(map.recalled, path + '.map.recalled'),
         completed: text(map.completed, path + '.map.completed'),
+        ...(map.revisit !== undefined && { revisit: text(map.revisit, path + '.map.revisit') }),
       },
       dialogues: { available, invited, reported },
     };
@@ -189,7 +227,6 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     const invited = dialogueId(visits.invited, path + '.dialogues.invited');
     if (followUps?.length) requireReportChoice(invited, path + '.dialogues.invited');
     return {
-      ...(followUps && { followUps }),
       guest: character(entry.guest, path + '.guest'),
       map: {
         avatar: asset(map.avatar, path + '.map.avatar'),
@@ -203,12 +240,14 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
         ...(map.completed !== undefined && {
           completed: text(map.completed, path + '.map.completed'),
         }),
+        ...(map.revisit !== undefined && { revisit: text(map.revisit, path + '.map.revisit') }),
       },
       dialogues: {
         ...(beforeStartingPage && { beforeStartingPage }),
         invited,
         reported: dialogueId(visits.reported, path + '.dialogues.reported'),
       },
+      ...(followUps && { followUps }),
     };
   }
   return {
@@ -225,6 +264,10 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
           layer(value, `cafe.reunion.props[${index}]`),
         ),
       },
+      ...(cafe.guildNote !== undefined && {
+        guildNote: roomNote(cafe.guildNote, 'cafe.guildNote'),
+      }),
+      ...(cafe.guildTopics !== undefined && { guildTopics: guildTopics(cafe.guildTopics) }),
     },
     sheep: visitor(root.sheep, 'sheep', '羊女士'),
     partner: visitor(root.partner, 'partner', '旅伴'),

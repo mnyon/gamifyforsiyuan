@@ -14,6 +14,10 @@ import {
   observeGuildTodos,
   widenGuildTodoRun,
 } from '../src/features/task/application/observeGuildTodos.js';
+import {
+  completedGuildTypes,
+  guildHistoryLimit,
+} from '../src/features/task/domain/GuildProgress.js';
 import { applyTaskObservation } from '../src/features/task/domain/objectives.js';
 import { parseProgress } from '../src/features/progress/adapters/progressSchema.js';
 import {
@@ -22,7 +26,7 @@ import {
   TodoProgress,
 } from '../src/features/progress/domain/TodoProgress.js';
 import { stageTaskUpdate } from '../src/features/task/adapters/TaskRewardQueue.js';
-import type { PageCandidate, TodoItem } from '../src/features/task/domain/types.js';
+import type { PageCandidate, TextStats, TodoItem } from '../src/features/task/domain/types.js';
 
 const oldTodo: TodoItem = {
   id: 'todo',
@@ -160,7 +164,7 @@ function fixture() {
     async findPages() {
       return [];
     },
-    async getPageTextStats() {
+    async getPageTextStats(): Promise<TextStats | null> {
       return null;
     },
     async findPageCandidates(): Promise<PageCandidate[]> {
@@ -176,6 +180,69 @@ function fixture() {
   };
   return { source, context };
 }
+
+test('a local draw includes both writing and Todo when both are available', async () => {
+  const { source, context } = fixture();
+  source.findPageCandidates = async () => [shortPage, { ...shortPage, id: 'second' }];
+  for (const random of [() => 0, () => 0.99]) {
+    const { round } = await prepareGuildCommand(
+      source,
+      {},
+      { kind: 'draw' },
+      {
+        ...context,
+        accountId: null,
+        random,
+      },
+    );
+    assert.deepEqual(new Set(round.cards?.map((card) => card.type)), new Set(['todo', 'write']));
+    assert.ok(round.cards?.every((card) => card.rewards === undefined));
+  }
+});
+
+test('local trimming targets a substantial text note and shares the draw with writing and Todo', async () => {
+  const { source, context } = fixture();
+  const longPage = { ...shortPage, id: 'long', characterCount: 400, title: '长文' };
+  source.findPageCandidates = async () => [
+    { ...longPage, id: 'too-short', characterCount: 399 },
+    { ...longPage, id: 'image', textOnly: false },
+    { ...longPage, id: 'template', path: '/模板/长文' },
+    longPage,
+  ];
+  const local = { ...context, accountId: null };
+  for (const random of [0, 0.5, 0.99]) {
+    const { round } = await prepareGuildCommand(
+      source,
+      {},
+      { kind: 'draw' },
+      { ...local, random: () => random },
+    );
+    assert.deepEqual(
+      new Set(round.cards?.map(({ type }) => type)),
+      new Set(['todo', 'write', 'tidy']),
+    );
+    assert.equal(round.cards?.find((card) => card.type === 'tidy')?.page?.id, longPage.id);
+  }
+  const { round } = await prepareGuildCommand(source, {}, { kind: 'draw' }, local);
+  const tidyId = round.offerIds.find((id) => guildCard(round, id)?.type === 'tidy');
+  assert.ok(tidyId);
+  const offer = guildOffer(tidyId, round);
+  assert.equal(offer?.title, '精简《长文》');
+  assert.match(offer?.description ?? '', /净减 40 字/);
+  assert.deepEqual(offer?.definition.objective, {
+    kind: 'page-text-delta',
+    pageId: longPage.id,
+    direction: 'decrease',
+    count: 40,
+  });
+  let characterCount = 399;
+  source.getPageTextStats = async () => ({ characterCount, blockCount: 1 });
+  const choose = { kind: 'choose', roundId: round.id, offerId: tidyId } as const;
+  await assert.rejects(prepareGuildCommand(source, { round }, choose, local), /不满足领取条件/);
+  characterCount = 400;
+  const { run } = await prepareGuildCommand(source, { round }, choose, local);
+  assert.equal(run?.objective.kind === 'page-text-delta' && run.objective.baseline, 400);
+});
 
 test('abandonment retains the round and skips one card; reroll is free once and survives reload', async () => {
   const { source, context } = fixture();
@@ -281,6 +348,70 @@ test('a workspace edit can complete a claimed task and restore reward and prefer
   assert.equal(restored.taskRewards?.effects[0].remaining, 1);
   assert.equal(restored.rewards.length, 1);
   assert.equal(restored.guildHistory?.[0].type, 'write');
+  assert.equal(restored.guildHistory?.[0].completedAt, 101);
+});
+
+test('guild marks carry legacy types beyond history eviction and count each type once', async () => {
+  const { source, context } = fixture();
+  const local = { ...context, accountId: null };
+  source.findPageCandidates = async () => [{ ...shortPage, characterCount: 400 }];
+  source.getPageTextStats = async () => ({ blockCount: 1, characterCount: 400 });
+  const legacy = parseProgress({
+    ...newProgress(),
+    guildHistory: [
+      { id: 'oldest', type: 'todo' },
+      ...Array.from({ length: guildHistoryLimit - 1 }, (_, index) => ({
+        id: `write-${index}`,
+        type: 'write',
+        completedAt: index,
+      })),
+    ],
+  });
+  assert.deepEqual(completedGuildTypes(legacy), ['todo', 'write']);
+  const { round } = await prepareGuildCommand(source, {}, { kind: 'draw' }, local);
+  const offerId = round.offerIds.find((id) => guildCard(round, id)?.type === 'tidy');
+  assert.ok(offerId);
+  const { run } = await prepareGuildCommand(
+    source,
+    { round },
+    { kind: 'choose', roundId: round.id, offerId },
+    local,
+  );
+  assert.ok(run);
+  const completed = applyTaskObservation(run, {
+    kind: 'page-text',
+    at: 101,
+    counts: new Map([[shortPage.id, 360]]),
+  });
+  const updated = stageTaskUpdate(
+    { ...legacy, guildRound: round, taskRun: run },
+    { run: completed },
+  );
+  const restored = parseProgress(JSON.parse(JSON.stringify(updated)));
+  assert.equal(restored.guildHistory?.length, guildHistoryLimit);
+  assert.equal(
+    restored.guildHistory?.some(({ type }) => type === 'todo'),
+    false,
+  );
+  assert.deepEqual(restored.guildCompletedTypes, ['todo', 'write', 'tidy']);
+  assert.deepEqual(completedGuildTypes(restored), ['todo', 'write', 'tidy']);
+  assert.deepEqual(stageTaskUpdate(restored, { run: completed }), restored);
+  for (const guildCompletedTypes of [['todo', 'todo'], ['combat'], 'todo']) {
+    assert.throws(() => parseProgress({ ...restored, guildCompletedTypes }), /guildCompletedTypes/);
+  }
+});
+
+test('guild progress accepts undated legacy history and rejects invalid completion dates', () => {
+  const legacy = { id: 'todo-1', type: 'todo' };
+  assert.deepEqual(parseProgress({ ...newProgress(), guildHistory: [legacy] }).guildHistory, [
+    legacy,
+  ]);
+  for (const completedAt of ['101', 8.65e15]) {
+    assert.throws(
+      () => parseProgress({ ...newProgress(), guildHistory: [{ ...legacy, completedAt }] }),
+      /guildHistory/,
+    );
+  }
 });
 
 test('page offers respect type preference, classify candidates and preserve frozen rewards after reload', async () => {

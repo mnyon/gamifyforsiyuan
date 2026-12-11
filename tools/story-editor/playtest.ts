@@ -3,7 +3,10 @@ import {
   type StoryMapEncounter,
   type StoryStore,
 } from '../../src/features/story/application/Story.js';
-import type { StoryContent } from '../../src/features/story/application/StoryContent.js';
+import type {
+  StoryContent,
+  StoryGuildCompletion,
+} from '../../src/features/story/application/StoryContent.js';
 import { EMPTY_STORY_PROGRESS } from '../../src/features/story/domain/StoryProgress.js';
 import { storyImage } from '../../src/features/story/presentation/StoryArt.js';
 import { StoryRoom } from '../../src/features/story/presentation/StoryRoom.js';
@@ -53,9 +56,13 @@ export class Playtest {
     this.showMap(content);
   }
 
-  open(content: StoryContent): void {
+  open(content: StoryContent, guildCompletedTypes: readonly StoryGuildCompletion[]): void {
     this.room?.destroy();
-    this.room = new StoryRoom(this.root, new Story(this.store, content), {
+    const story = new Story(this.store, content, () => ({
+      guildCommissionCompleted: guildCompletedTypes.length > 0,
+      guildCompletedTypes,
+    }));
+    this.room = new StoryRoom(this.root, story, {
       onReport: () => this.showMap(content),
     });
     this.room.open();
@@ -69,6 +76,13 @@ export class Playtest {
     }
     const story = new Story(this.store, content);
     for (const encounter of story.map(locations)) this.showEncounter(story, content, encounter);
+    for (const { page, speaker, text } of story.mapRevisits(locations)) {
+      const revisit = element('details');
+      revisit.append(element('summary', `重访「${page.title}」的旧约定`));
+      if (speaker) revisit.append(element('strong', speaker));
+      revisit.append(element('p', text));
+      this.map.append(revisit);
+    }
   }
 
   private showEncounter(story: Story, content: StoryContent, encounter: StoryMapEncounter): void {

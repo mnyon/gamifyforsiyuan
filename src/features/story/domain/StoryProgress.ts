@@ -82,7 +82,7 @@ export function findEncounter(
     : followUp
       ? nearbyFollowUp(ordered, followUp.previous, signal)
       : ordered
-          .filter((location) => location[signal] >= 2)
+          .filter((location) => visitor === 'trail-partner' || location[signal] >= 2)
           .sort((a, b) => b[signal] - a[signal])[0];
   if (!anchor) return undefined;
   return {

@@ -7,6 +7,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { storyAssetName } from '../src/features/story/application/ParseStoryContent.js';
 import { verifyStoryInMap } from './verify-story-in-map.js';
+import { verifyConnectionOnboarding } from './verify-connection-onboarding.js';
+import { verifyEmptyLibrary, verifySingleNoteLibrary } from './verify-story-small-library.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(
@@ -30,7 +32,7 @@ const pages = Array.from({ length: 6 }, (_, index) => {
   };
 });
 const partnerAnchor = pages[2];
-const ids = pages.map((page) => page.id).join('|');
+let pageCount = pages.length;
 const sizes = pages.map((page) => ({
   id: page.id,
   chars: 200 + Number(page.id.slice(-1)) * 30,
@@ -56,10 +58,12 @@ const links = [
 ];
 
 const sql = (stmt: string) => {
+  const visiblePages = pages.slice(0, pageCount);
+  const fullLibrary = pageCount === pages.length;
   if (stmt.includes('COUNT(*) AS pages')) {
     return [
       {
-        pages: pages.length,
+        pages: visiblePages.length,
         updated_total: '12012012000000',
         updated_min: '20260201000000',
         updated_max: '20260201000000',
@@ -67,14 +71,14 @@ const sql = (stmt: string) => {
         path_chars: 36,
         tag_entries: 6,
         asset_entries: 0,
-        ids,
+        ids: visiblePages.map((page) => page.id).join('|'),
       },
     ];
   }
-  if (stmt.includes('pairs.source_box')) return regionReferences;
+  if (stmt.includes('pairs.source_box')) return fullLibrary ? regionReferences : [];
   if (stmt.includes('SELECT id,box,content AS title')) {
     const cursor = /AND id>'([^']+)'/.exec(stmt)?.[1];
-    return pages
+    return visiblePages
       .filter((page) => !cursor || page.id > cursor)
       .map((page) => ({
         id: page.id,
@@ -82,7 +86,7 @@ const sql = (stmt: string) => {
         title: page.title,
         hpath: page.path,
         storage_path:
-          (page.box === partnerAnchor.box && page.id !== partnerAnchor.id
+          (fullLibrary && page.box === partnerAnchor.box && page.id !== partnerAnchor.id
             ? '/' + partnerAnchor.id
             : '') +
           '/' +
@@ -92,11 +96,12 @@ const sql = (stmt: string) => {
         updated: page.updated,
       }));
   }
-  if (stmt.includes('SUM(chars)')) return sizes;
-  if (stmt.includes('json_group_array(content) AS tags')) return tags;
-  if (stmt.includes('json_group_array(json_object')) return assets;
-  if (stmt.includes('SELECT t.root_id AS id,COUNT(*) AS total')) return incoming;
-  if (stmt.includes('SELECT r.root_id AS source,t.root_id AS target')) return links;
+  if (stmt.includes('SUM(chars)')) return sizes.slice(0, pageCount);
+  if (stmt.includes('json_group_array(content) AS tags')) return tags.slice(0, pageCount);
+  if (stmt.includes('json_group_array(json_object')) return assets.slice(0, pageCount);
+  if (stmt.includes('SELECT t.root_id AS id,COUNT(*) AS total')) return fullLibrary ? incoming : [];
+  if (stmt.includes('SELECT r.root_id AS source,t.root_id AS target'))
+    return fullLibrary ? links : [];
   throw new Error('Unhandled fake SQL: ' + stmt);
 };
 
@@ -108,6 +113,7 @@ try {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 1000 },
     deviceScaleFactor: 1,
+    hasTouch: true,
   });
   const page = await context.newPage();
   const errors: string[] = [];
@@ -173,6 +179,8 @@ try {
       const writes = { seed: 0, layout: 0, cache: 0 };
       const openedNotes: string[] = [];
       let canOpenNotes = true;
+      let connectionAttempts = 0;
+      let view: InstanceType<typeof lib.GamifyView> | undefined;
       const mount = (storyWorkspace: string) =>
         new lib.GamifyView({
           css: lib.PLUGIN_CSS,
@@ -181,7 +189,17 @@ try {
             new lib.LocalStoryStore(storyWorkspace, localStorage, navigator.locks),
             lib.DEFAULT_STORY_CONTENT,
           ),
-          onConnect: async () => {},
+          onConnect: async ({ userId, token }) => {
+            if (userId !== 'fictional-user-id' || token !== 'fictional-api-token') {
+              throw new Error('浏览器测试收到意外的连接信息');
+            }
+            connectionAttempts++;
+            if (connectionAttempts === 1) throw new Error('User ID 或 API Token 不正确');
+            if (connectionAttempts === 2) throw new Error('暂时无法连接 Habitica，请稍后重试');
+            const name = '演示旅人';
+            view?.update({ state: lib.newProgress(), user: { profile: { name } } });
+            return name;
+          },
           onSound: () => {},
           onOpenNote: (pageId) => {
             if (!canOpenNotes) return false;
@@ -214,7 +232,6 @@ try {
             },
           },
         });
-      let view: ReturnType<typeof mount> | undefined;
       function openView(storyWorkspace = 'verify-map') {
         view?.destroy();
         view = mount(storyWorkspace);
@@ -341,6 +358,12 @@ try {
     ).__gamifyMapDev.mapMode();
   });
   assert.equal(switchedMode, 'seed');
+  pageCount = 0;
+  await verifyEmptyLibrary(page);
+  pageCount = 1;
+  await verifySingleNoteLibrary(page, pages[0]);
+  await verifyConnectionOnboarding(page);
+  assert.deepEqual(errors, []);
   console.log('Formal semantic map open passed');
   console.log('PNG: ' + screenshot);
   await context.close();

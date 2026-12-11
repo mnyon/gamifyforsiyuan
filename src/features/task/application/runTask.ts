@@ -1,4 +1,4 @@
-import { applyTaskObservation } from '../domain/objectives.js';
+import { applyTaskObservation, isLocalTaskObjective } from '../domain/objectives.js';
 import type {
   Objective,
   ObjectiveProgress,
@@ -110,10 +110,12 @@ async function prepareObjective(
 export async function startTask(
   source: ObjectiveSource,
   definition: TaskDefinition,
-  start: { accountId: string; id: string; startedAt: number },
+  start: { accountId: string | null; id: string; startedAt: number },
 ): Promise<TaskRun | null> {
   if (
-    !start.accountId ||
+    (start.accountId === null
+      ? !isLocalTaskObjective(definition.objective) || definition.rewards.length > 0
+      : !start.accountId) ||
     !start.id ||
     !definition.id ||
     !Number.isSafeInteger(start.startedAt) ||
@@ -121,7 +123,7 @@ export async function startTask(
   )
     throw new Error('任务实例信息不正确');
   validateObjective(definition.objective);
-  validateRewardSpecs(definition.rewards);
+  if (start.accountId !== null) validateRewardSpecs(definition.rewards);
   const rewards = structuredClone(definition.rewards);
   const objective = await prepareObjective(source, definition.objective, new Map());
   if (!objective) return null;

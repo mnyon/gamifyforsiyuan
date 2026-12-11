@@ -21,7 +21,6 @@ import type { ActivityLedgerSnapshot } from '../features/progress/domain/Activit
 import type { FeedbackContext, ViewOptions } from '../presentation/types.js';
 import { required } from '../presentation/elements.js';
 import { Plugin, toggleRightDock } from 'siyuan';
-import * as siyuanApi from 'siyuan';
 import { ProgressWriter } from '../features/progress/application/persistence.js';
 import { LocalCredentialsRepository } from '../features/connection/adapters/LocalCredentialsRepository.js';
 import { GamifyView } from '../presentation/GamifyView.js';
@@ -31,6 +30,7 @@ import {
   isMobileFrontend,
   supportsWebLocks,
   applyMobileTaskQuirk,
+  openSiYuanBlock,
 } from './platform.js';
 import { HABITICA_ICON } from '../presentation/icon.js';
 import { CoinSkinPreferences } from '../presentation/coin-skins/CoinSkinPreferences.js';
@@ -38,6 +38,7 @@ import { TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
 import { EditTracker } from '../features/progress/presentation/EditTracker.js';
 import { HabiticaClient } from '../adapters/habitica/HabiticaClient.js';
+import { SiYuanTaskAdapter } from '../adapters/siyuan/SiYuanTaskAdapter.js';
 import { RewardAuditLog } from '../features/progress/adapters/RewardAuditLog.js';
 import {
   Diagnostics,
@@ -104,7 +105,7 @@ export default class GamifyForSiYuan extends Plugin {
   shops: AdventureSnapshot['shops'] = null;
   private readonly adventureFlow = new AdventureFlow(this);
   private readonly connectionFlow = new ConnectionFlow(this);
-  readonly guildFlow = new GuildFlow(this);
+  readonly guildFlow = new GuildFlow(this, new SiYuanTaskAdapter());
   private readonly progressFlow = new ProgressFlow(this);
   private readonly rewardFlow = new RewardFlow(this);
   readonly activityLedgerFlow = new ActivityLedgerFlow(this);
@@ -139,20 +140,27 @@ export default class GamifyForSiYuan extends Plugin {
   writerStage?: WriterStage;
   writerFailedStage?: WriterStage;
   writerFailureCode?: string;
+  get guildRewardAccount(): string | null {
+    return this.client ? (this.engine?.state.account ?? null) : null;
+  }
+
+  get savedGuildCommissionCompleted(): boolean {
+    return this.progressFlow.savedGuildCommissionCompleted;
+  }
+
+  get savedGuildHistory() {
+    return this.progressFlow.savedGuildHistory;
+  }
+
+  get savedGuildCompletedTypes() {
+    return this.progressFlow.savedGuildCompletedTypes;
+  }
+
   createView(options: ViewOptions): GamifyView {
     return new GamifyView(options);
   }
   openNote(pageId: string): boolean {
-    const globalOpen = (globalThis as { openTabById?: (id: string) => void }).openTabById;
-    if (typeof globalOpen === 'function') {
-      globalOpen(pageId);
-      return true;
-    }
-    if (typeof siyuanApi.openTabById === 'function') {
-      siyuanApi.openTabById(pageId);
-      return true;
-    }
-    return false;
+    return openSiYuanBlock(this.app, pageId);
   }
   // --- Host lifecycle and initialization ---------------------------------
 
@@ -198,7 +206,10 @@ export default class GamifyForSiYuan extends Plugin {
     }
     this.view = this.createView({
       css: PLUGIN_CSS,
-      onConnect: (value) => this.connect(value),
+      onConnect: async (value) => {
+        await this.connect(value);
+        return this.user?.profile?.name || undefined;
+      },
       onSound: (value) => {
         this.credentials.sound = value;
         this.saveCredentials();
@@ -217,6 +228,10 @@ export default class GamifyForSiYuan extends Plugin {
           supportsWebLocks() ? navigator.locks : undefined,
         ),
         DEFAULT_STORY_CONTENT,
+        () => ({
+          guildCommissionCompleted: this.savedGuildCommissionCompleted,
+          guildCompletedTypes: this.savedGuildCompletedTypes,
+        }),
       ),
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),
@@ -375,6 +390,10 @@ export default class GamifyForSiYuan extends Plugin {
   async connect(value: Credentials) {
     return this.connectionFlow.connect(value);
   }
+
+  async refreshHabitica() {
+    return this.connectionFlow.refresh();
+  }
   // --- Reward queue and reconciliation -----------------------------------
 
   async flushRewards() {
@@ -443,6 +462,7 @@ export default class GamifyForSiYuan extends Plugin {
   }
   makeEngine(state: unknown) {
     const made = createEngine(state, this.testMode);
+    this.progressFlow.acceptSavedProgress(made.engine.state);
     this.testRows = made.testRows;
     return made.engine;
   }

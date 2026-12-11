@@ -1,16 +1,16 @@
 # Gamify for SiYuan
 
-Your Habitica companion, alongside your notes.
+A café, a note map, and daily commissions inside SiYuan.
+
+Visit the café, explore your note map, use local editing feedback, and take on Todo, writing, or trimming commissions without an account. Connect Habitica with your User ID and API Token to use your Habitica character and earn account rewards.
 
 ![Your Habitica character in SiYuan](images/01-companion.png)
 
-**Turn everyday progress into character growth.**
+**With Habitica connected**
 
 - Write notes and complete todos to earn real Habitica rewards.
 - Sync your character, pet, skills, shop and inventory from Habitica.
 - A living scene with daylight, sun, real moon phases and class-specific writing carets.
-
-Full capabilities require a Habitica account and API Token. Local editing feedback works without connecting.
 
 ![Adventurers' Guild: see today's choices first](images/09-guild.png)
 

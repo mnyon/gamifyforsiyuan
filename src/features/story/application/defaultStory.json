@@ -11,7 +11,31 @@
       "afterDialogue": "cafe-rain",
       "dialogue": "cafe-reunion",
       "sprite": "story-regular-smiling.png",
-      "props": [{ "asset": "story-second-cup.png", "x": 71, "y": 55, "width": 6 }]
+      "props": [{ "asset": "story-second-cup.png", "x": 74, "y": 55, "width": 6 }]
+    },
+    "guildNote": {
+      "label": "读桌上的便笺",
+      "text": "听说你替协会办成了一件事。窗边有空位，累了就来坐坐。",
+      "x": 66,
+      "y": 62,
+      "width": 8
+    },
+    "guildTopics": {
+      "todo": {
+        "guest": "trail-partner",
+        "label": "有件事办完了",
+        "dialogue": "guild-todo-by-the-stove"
+      },
+      "write": {
+        "guest": "cafe-regular",
+        "label": "今天又写了一点",
+        "dialogue": "guild-writing-by-the-window"
+      },
+      "tidy": {
+        "guest": "map-visitor",
+        "label": "我把一页笔记理顺了",
+        "dialogue": "guild-tidying-at-the-table"
+      }
     }
   },
   "sheep": {
@@ -44,10 +68,11 @@
     "map": {
       "avatar": "story-partner-avatar.png",
       "label": "查看旅伴",
-      "nearby": "我走到「{title}」，才发现好几条路都从这儿岔开。挑一页吧，我陪你走一段。想歇脚的话，我常坐在咖啡屋的炉边。",
+      "nearby": "我走到「{title}」就停了下来。就在手边挑一页吧，我陪你走一段。想歇脚的话，我常坐在咖啡屋的炉边。",
       "recalled": "我们挑的路还在这儿。想歇脚的话，我在屋里。",
       "confirmed": "好，我记住这条路了。等你留好那句话，回屋慢慢跟我说。",
-      "agreement": "在选好的那页写一句续读提示，例如「下次从第二节的例子接着看」。"
+      "agreement": "在选好的那页写一句续读提示，例如「下次从第二节的例子接着看」。",
+      "revisit": "又走到「{title}」了。上回你留了句话，给自己指路。哪天想接着读，就从那儿开始。"
     },
     "dialogues": {
       "beforeStartingPage": "partner-by-the-stove",
@@ -65,7 +90,7 @@
           "completed": "那个问题已经记在这儿了。哪天想接着走，就从这里出发。"
         },
         "dialogues": {
-          "available": "partner-points-to-the-map",
+          "available": "partner-welcomes-back",
           "invited": "partner-asks-about-the-question",
           "reported": "partner-remembers-the-question"
         }
@@ -126,7 +151,14 @@
           "sprite": "story-regular-looking.png"
         }
       ],
-      "choices": []
+      "choices": [
+        {
+          "id": "choice-1",
+          "label": "那我就坐这儿了",
+          "kind": "open-dialogue",
+          "target": "cafe-the-extra-cup"
+        }
+      ]
     },
     {
       "id": "visitor-by-the-table",
@@ -191,7 +223,7 @@
       "lines": [
         {
           "id": "offers-seat",
-          "text": "这边暖一点。我把椅子挪过来了，来坐吧。",
+          "text": "这边暖一点。我把椅子挪过来了，来坐吧。等你有一页想接着读，就到旅人地图册找我的头像。",
           "sprite": "story-partner-looking.png"
         }
       ],
@@ -223,7 +255,7 @@
       "lines": [
         {
           "id": "acknowledges",
-          "text": "那句话就留在那里。还想走一段的话，到旅人地图册点我的头像，我有个新主意。",
+          "text": "那句话就留在那里。下次翻到那页，你就知道从哪儿接着读了。来，椅子还暖着。",
           "sprite": "story-partner-looking.png"
         }
       ],
@@ -239,10 +271,39 @@
       "lines": [
         {
           "id": "remembers",
-          "text": "刚才路过那一页，我想起你说已经理顺了。来，这边还暖着。",
+          "text": "上次你给自己留了句续读的话，我还记得。来，这边还暖着。",
           "sprite": "story-partner-looking.png"
         }
       ],
+      "choices": []
+    },
+    {
+      "id": "partner-welcomes-back",
+      "lines": [
+        {
+          "id": "seat-by-the-stove",
+          "text": "上次那一页，我还记得。炉边的位子空着，过来坐吧。",
+          "sprite": "story-partner-looking.png"
+        }
+      ],
+      "choices": [
+        {
+          "id": "rest",
+          "label": "今天就在这里坐坐",
+          "kind": "open-dialogue",
+          "target": "partner-stays-by-the-stove"
+        },
+        {
+          "id": "another-walk",
+          "label": "我想再一起走一段",
+          "kind": "open-dialogue",
+          "target": "partner-points-to-the-map"
+        }
+      ]
+    },
+    {
+      "id": "partner-stays-by-the-stove",
+      "lines": [{ "id": "moves-the-cup", "text": "好。我把杯子往里挪一点，给你腾个地方。" }],
       "choices": []
     },
     {
@@ -250,7 +311,7 @@
       "lines": [
         {
           "id": "another-walk",
-          "text": "上次那一页，我还记得。想接着走的话，到旅人地图册找我的头像。",
+          "text": "上次我们给下次的自己留了句话。这回，试着留一个还想弄明白的问题吧。打开旅人地图册，找我头像旁的「新约定」，我们在那里挑一页。",
           "sprite": "story-partner-looking.png"
         }
       ],
@@ -283,6 +344,40 @@
           "sprite": "story-partner-looking.png"
         }
       ],
+      "choices": []
+    },
+    {
+      "id": "cafe-the-extra-cup",
+      "lines": [
+        {
+          "id": "line-1",
+          "text": "我刚才在想，等你来了该怎么打招呼。想了好几句，结果还是问你坐哪儿。",
+          "sprite": "story-regular-quiet.png"
+        },
+        {
+          "id": "line-2",
+          "text": "你来，我挺高兴的。嗯，这句我本来想等会儿再说。",
+          "sprite": "story-regular-smiling.png"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "guild-todo-by-the-stove",
+      "lines": [{ "id": "rest", "text": "办完一件就能放下一件。来，炉边还暖着。" }],
+      "choices": []
+    },
+    {
+      "id": "guild-writing-by-the-window",
+      "lines": [
+        { "id": "keep-the-page", "text": "又多写了一点啊。那一页先夹好吧。" },
+        { "id": "leave-it-be", "text": "下次翻开的时候，说不定还会想起今天窗外的天气。" }
+      ],
+      "choices": []
+    },
+    {
+      "id": "guild-tidying-at-the-table",
+      "lines": [{ "id": "space", "text": "理完以后，哪一句先跳进眼里？那可值得留个记号。" }],
       "choices": []
     }
   ]

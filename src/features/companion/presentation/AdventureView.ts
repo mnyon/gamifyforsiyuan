@@ -273,10 +273,9 @@ export class AdventureView {
     required(this.root, '.adventure-bag').hidden = this.page !== 'bag';
     required(this.root, '.adventure-guild').hidden = this.page !== 'guild';
     required(this.root, '.adventure-status').hidden = this.page === 'guild';
-    this.guildButton.hidden =
-      this.bagButton.hidden =
-      this.shopButton.hidden =
-        !this.user || this.testMode;
+    this.element.hidden = this.testMode || (!this.user && this.page !== 'guild');
+    this.guildButton.hidden = this.testMode || (!this.user && !this.guild);
+    this.bagButton.hidden = this.shopButton.hidden = !this.user || this.testMode;
   }
   private updateGuild() {
     if (this.page !== 'guild' || !this.guild || !this.onGuildCommand) return;
@@ -284,13 +283,22 @@ export class AdventureView {
     if (this.guildSignature === signature) return;
     this.guildSignature = signature;
     const panel = required(this.element, '.adventure-guild');
-    renderGuild(panel, this.guild, (command) => {
-      const status = required(panel, '.guild-status');
-      status.textContent = '';
-      void this.onGuildCommand?.(command).catch((error) => {
-        status.textContent = errorMessage(error);
-      });
-    });
+    renderGuild(
+      panel,
+      this.guild,
+      (command) => {
+        const status = required(panel, '.guild-status');
+        status.textContent = '';
+        void this.onGuildCommand?.(command).catch((error) => {
+          status.textContent = errorMessage(error);
+        });
+      },
+      (id) => {
+        if (!this.view.openNote(id)) return false;
+        this.view.close();
+        return true;
+      },
+    );
   }
   update({
     user,
@@ -308,7 +316,7 @@ export class AdventureView {
     this.blocked = blocked;
     this.testMode = testMode;
     this.guild = guild;
-    if (!user || testMode) this.page = 'home';
+    if (testMode || (!user && (this.page !== 'guild' || !guild))) this.page = 'home';
     this.updateVisibility();
     this.updateGuild();
     if (user && !testMode) {
@@ -323,11 +331,7 @@ export class AdventureView {
         delete img.dataset.src;
       }
     }
-    if (!user) {
-      this.element.hidden = true;
-      return;
-    }
-    this.element.hidden = testMode;
+    if (!user) return;
     const limits = resourceLimits(user, content);
     for (const [kind, current, max] of [
       ['xp', user.stats?.exp || 0, limits.xp],
