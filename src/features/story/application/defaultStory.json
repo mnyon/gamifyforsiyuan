@@ -63,7 +63,7 @@
     "guest": {
       "label": "和旅伴交谈",
       "name": "旅伴",
-      "art": { "asset": "story-partner-seated.png", "x": 25, "y": 48, "width": 17 }
+      "art": { "asset": "story-partner-seated.png", "x": 25, "y": 42, "width": 17 }
     },
     "map": {
       "avatar": "story-partner-avatar.png",

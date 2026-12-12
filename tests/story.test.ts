@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Story } from '../src/features/story/application/Story.js';
 import { DEFAULT_STORY_CONTENT } from '../src/features/story/application/DefaultStoryContent.js';
 import { parseStoryContent } from '../src/features/story/application/ParseStoryContent.js';
@@ -13,6 +13,32 @@ const locations = [
   { pageId: 'b', regionId: 'south', title: 'Second page', incomingReferences: 4, childCount: 0 },
   { pageId: 'd', regionId: 'south', title: 'Fourth page', incomingReferences: 3, childCount: 0 },
 ];
+
+test('seated cafe sprites stay portrait-sized instead of regressing into half-body art', () => {
+  const dialogueSprites = DEFAULT_STORY_CONTENT.dialogues.flatMap(({ lines }) =>
+    lines.flatMap(({ sprite }) => (sprite ? [sprite] : [])),
+  );
+  const seatedSprites = new Set([
+    DEFAULT_STORY_CONTENT.cafe.regular.art.asset,
+    DEFAULT_STORY_CONTENT.cafe.reunion.sprite,
+    DEFAULT_STORY_CONTENT.sheep.guest.art.asset,
+    DEFAULT_STORY_CONTENT.partner.guest.art.asset,
+    ...dialogueSprites,
+  ]);
+  assert.ok(seatedSprites.size > 0);
+
+  for (const asset of seatedSprites) {
+    const file = new URL(`../assets/${asset}`, import.meta.url);
+    assert.ok(existsSync(file), `${asset} should exist`);
+    const png = readFileSync(file);
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    assert.ok(
+      height > width * 1.1,
+      `${asset} should use a portrait canvas that leaves room for seated legs`,
+    );
+  }
+});
 
 test('the cafe offers the authored note after a guild commission without changing story progress', () => {
   const store = new LocalStoryStore('workspace', memoryStorage());
