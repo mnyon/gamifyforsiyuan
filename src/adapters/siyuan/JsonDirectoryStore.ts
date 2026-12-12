@@ -64,19 +64,19 @@ export class JsonDirectoryStore {
         finish('ok', { status });
         return [];
       }
-      if (!response.ok) throw new Error('活动目录读取失败（HTTP ' + response.status + '）');
+      if (!response.ok) throw new Error('目录读取失败（HTTP ' + response.status + '）');
       const value: unknown = await response.json();
       if (record(value) && typeof value.code === 'number') {
         code = value.code;
         if (value.code !== 0)
           throw new Error(
-            typeof value.msg === 'string' ? value.msg : '活动目录读取失败（' + value.code + '）',
+            typeof value.msg === 'string' ? value.msg : '目录读取失败（' + value.code + '）',
           );
-        if (!Array.isArray(value.data)) throw new Error('活动目录格式不正确');
+        if (!Array.isArray(value.data)) throw new Error('目录格式不正确');
         finish('ok', { status, code });
         return value.data.map(entry);
       }
-      if (!Array.isArray(value)) throw new Error('活动目录格式不正确');
+      if (!Array.isArray(value)) throw new Error('目录格式不正确');
       finish('ok', { status });
       return value.map(entry);
     } catch (error) {
@@ -107,12 +107,12 @@ export class JsonDirectoryStore {
         signal: AbortSignal.timeout(15000),
       });
       status = response.status;
-      if (!response.ok) throw new Error('活动目录创建失败（HTTP ' + response.status + '）');
+      if (!response.ok) throw new Error('目录创建失败（HTTP ' + response.status + '）');
       const value: unknown = await response.json();
       if (record(value) && typeof value.code === 'number') code = value.code;
       if (!record(value) || value.code !== 0)
         throw new Error(
-          record(value) && typeof value.msg === 'string' ? value.msg : '活动目录创建失败',
+          record(value) && typeof value.msg === 'string' ? value.msg : '目录创建失败',
         );
       finish('ok', { status, code });
     } catch (error) {

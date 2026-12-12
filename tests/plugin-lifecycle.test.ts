@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
 import { Diagnostics } from '../src/plugin/Diagnostics.js';
-import { invalidFixture } from './support.js';
+import { invalidFixture, memorySiYuan } from './support.js';
 import { plugin, progressStub } from './plugin-harness.js';
 
 test('SiYuan kernel property cannot shadow the plugin HTTP method', () => {
@@ -41,6 +41,16 @@ test('browser clients open a commission block through the matching SiYuan editor
 
 test('save failures retain the kernel explanation and pause scoring', async () => {
   const p = plugin();
+  const values = new Map<string, string>();
+  const diagnostics = new Diagnostics(
+    {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => void values.set(key, value),
+    },
+    'desktop',
+    'desktop',
+  );
+  p.diagnostics = diagnostics;
   Reflect.deleteProperty(p, 'persist');
   p.progressStorage = progressStub({
     write: async () => {
@@ -49,6 +59,66 @@ test('save failures retain the kernel explanation and pause scoring', async () =
   });
   await assert.rejects(p.persist(), /disk full/);
   assert.equal(p.storageFailed, true);
+  const blocked = JSON.parse(diagnostics.export()).entries.filter(
+    (entry: { event: string }) => entry.event === 'progress.blocked',
+  );
+  assert.deepEqual(
+    blocked.map((entry: { reason: string }) => entry.reason),
+    ['persist-failed'],
+  );
+});
+
+test('edit diagnostics distinguish blocked writers without per-keystroke noise', () => {
+  const p = plugin();
+  const values = new Map<string, string>();
+  const diagnostics = new Diagnostics(
+    {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => void values.set(key, value),
+    },
+    'desktop',
+    'desktop',
+  );
+  p.diagnostics = diagnostics;
+  p.active = true;
+  p.activity = invalidFixture({ record: () => ({ maintenance: 0, weight: 0 }) });
+  p.guildFlow.recordGuildEvidence = () => {};
+  p.activityLedgerFlow.noteLocalActivity = () => {};
+  p.view.maintainBlock = () => {};
+  p.view.editingFeedback = () => {};
+  p.view.unlockSound = async () => {};
+  const edit = {
+    id: '20261212070000-abcdefg',
+    inserted: 1,
+    deleted: 0,
+    previousUpdated: null,
+  };
+
+  p.recordEdits([edit], 1);
+  p.recordEdits([edit], 2);
+  p.storageFailed = true;
+  p.recordEdits([edit], 3);
+  p.recordEdits([edit], 4);
+  p.storageFailed = false;
+  p.active = false;
+  p.recordEdits([edit], 5);
+  p.active = true;
+  p.disposed = true;
+  p.recordEdits([edit], 6);
+  clearTimeout(p.activitySaveTimer);
+
+  const editEvents = JSON.parse(diagnostics.export())
+    .entries.filter((entry: { event: string }) => entry.event.startsWith('edit.'))
+    .map((entry: { event: string; reason?: string }) => ({
+      event: entry.event,
+      ...(entry.reason && { reason: entry.reason }),
+    }));
+  assert.deepEqual(editEvents, [
+    { event: 'edit.tracked' },
+    { event: 'edit.skipped', reason: 'storage-failed' },
+    { event: 'edit.skipped', reason: 'inactive' },
+    { event: 'edit.skipped', reason: 'disposed' },
+  ]);
 });
 
 test('overlapping progress writes preserve snapshot order', async () => {
@@ -78,8 +148,73 @@ test('overlapping progress writes preserve snapshot order', async () => {
   assert.deepEqual(writes, [1, 2]);
 });
 
+test('onunload waits for in-flight persistence before releasing the writer lock', async () => {
+  const p = plugin();
+  let release!: () => void;
+  let released = false;
+  p.persistenceInFlight = new Promise<void>((resolve) => (release = resolve));
+  p.releaseLock = () => (released = true);
+
+  p.onunload();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+
+  assert.equal(p.disposed, true);
+  assert.equal(released, false);
+  release();
+  await p.unloadPersistence;
+  assert.equal(released, true);
+});
+
+test('onunload flushes a pending activity save before releasing the writer lock', async () => {
+  const p = plugin();
+  let release!: () => void;
+  let persisted = false;
+  let released = false;
+  p.activitySaveTimer = setTimeout(() => {}, 60_000);
+  p.persist = async () => {
+    await new Promise<void>((resolve) => (release = resolve));
+    persisted = true;
+  };
+  p.releaseLock = () => (released = true);
+
+  p.onunload();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(persisted, false);
+  assert.equal(released, false);
+
+  release();
+  await p.unloadPersistence;
+  assert.equal(persisted, true);
+  assert.equal(released, true);
+});
+
+test('onunload still releases the writer lock when persistence fails', async () => {
+  const p = plugin();
+  let released = false;
+  p.activitySaveTimer = setTimeout(() => {}, 60_000);
+  p.persist = async () => {
+    throw new Error('disk full');
+  };
+  p.releaseLock = () => (released = true);
+
+  p.onunload();
+  await p.unloadPersistence;
+
+  assert.equal(released, true);
+});
+
 test('external progress update cancels queued plugin writes without restarting the writer', async () => {
   const p = plugin(false);
+  const values = new Map<string, string>();
+  const diagnostics = new Diagnostics(
+    {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => void values.set(key, value),
+    },
+    'desktop',
+    'desktop',
+  );
+  p.diagnostics = diagnostics;
   Reflect.deleteProperty(p, 'persist');
   p.testMode = false;
   p.engine.state = newProgress();
@@ -106,13 +241,24 @@ test('external progress update cancels queued plugin writes without restarting t
   assert.equal(p.storageFailed, true);
   await assert.rejects(p.persist(), /已暂停奖励/);
   assert.deepEqual(writes, [1]);
+  const blocked = JSON.parse(diagnostics.export()).entries.filter(
+    (entry: { event: string }) => entry.event === 'progress.blocked',
+  );
+  assert.deepEqual(
+    blocked.map((entry: { reason: string }) => entry.reason),
+    ['external-change'],
+  );
 });
 
 test('corrupt persisted progress stops writer initialization before observations or writes', async () => {
-  const calls: string[] = [];
+  const calls: Array<{ url: string; path?: string }> = [];
   const p = plugin(false, {
-    fetch: async (url: string) => {
-      calls.push(url);
+    fetch: async (url: string, init?: RequestInit) => {
+      const path =
+        typeof init?.body === 'string'
+          ? (JSON.parse(init.body) as { path?: string }).path
+          : undefined;
+      calls.push({ url, path });
       return {
         ok: true,
         status: 200,
@@ -134,7 +280,20 @@ test('corrupt persisted progress stops writer initialization before observations
   p.testMode = false;
   p.credentials = { userId: 'local', token: 'local' };
   await assert.rejects(p.initializeWriter(), /格式不正确/);
-  assert.deepEqual(calls, ['/api/file/getFile', '/api/file/getFile']);
+  assert.deepEqual(calls, [
+    {
+      url: '/api/file/getFile',
+      path: '/data/storage/petal/gamify-for-siyuan/reward-audit.json',
+    },
+    {
+      url: '/api/file/getFile',
+      path: '/data/storage/petal/gamify-for-siyuan/progress.json',
+    },
+    {
+      url: '/api/file/getFile',
+      path: '/data/storage/petal/gamify-for-siyuan/progress.backup.json',
+    },
+  ]);
   assert.equal(p.editing, undefined);
   assert.equal(p.taskObserver, undefined);
   const entries = JSON.parse(diagnostics.export()).entries;
@@ -146,6 +305,31 @@ test('corrupt persisted progress stops writer initialization before observations
   assert.equal(typeof failed.durationMs, 'number');
   assert.equal(p.writerReady, false);
   assert.equal(p.writerFailedStage, 'progress');
+  assert.equal(p.writerFailureCode, 'GM-WRITER-PROGRESS-SCHEMA');
+});
+
+test('truncated JSON progress reports the schema diagnostic code instead of unknown', async () => {
+  const disk = memorySiYuan();
+  disk.setRaw('/data/storage/petal/gamify-for-siyuan/progress.json', '{"version":1,"target":');
+  const p = plugin(false, { fetch: disk.fetcher });
+  const values = new Map<string, string>();
+  const diagnostics = new Diagnostics(
+    {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => void values.set(key, value),
+    },
+    'desktop',
+    'desktop',
+  );
+  p.diagnostics = diagnostics;
+  p.name = 'gamify-for-siyuan';
+  p.testMode = false;
+  p.credentials = { userId: 'local', token: 'local' };
+  await assert.rejects(p.initializeWriter(), /进度文件或备份已损坏/);
+  const entries = JSON.parse(diagnostics.export()).entries;
+  const failed = entries.find((entry: { event: string }) => entry.event === 'writer.failed');
+  assert.equal(failed.kind, 'schema');
+  assert.equal(failed.code, 'GM-WRITER-PROGRESS-SCHEMA');
   assert.equal(p.writerFailureCode, 'GM-WRITER-PROGRESS-SCHEMA');
 });
 

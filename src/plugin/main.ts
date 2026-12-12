@@ -49,6 +49,7 @@ import {
   type WriterStage,
 } from './Diagnostics.js';
 import { reportPluginError } from './errorReporting.js';
+import { beginPluginShutdown } from './pluginShutdown.js';
 import { DiagnosticFlow } from './diagnosticFlow.js';
 import { WriterFlow } from './writerFlow.js';
 import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
@@ -128,6 +129,8 @@ export default class GamifyForSiYuan extends Plugin {
   lastReconcileMessage = '';
   scanTimer?: ReturnType<typeof setTimeout>;
   activitySaveTimer?: ReturnType<typeof setTimeout>;
+  persistenceInFlight?: Promise<void>;
+  unloadPersistence?: Promise<void>;
   lastScan = 0;
   lastScanOutcome: 'idle' | 'ok' | 'failed' = 'idle';
   lastScanDurationMs: number | null = null;
@@ -360,7 +363,13 @@ export default class GamifyForSiYuan extends Plugin {
   }
 
   async persist() {
-    return this.progressFlow.persist();
+    const pending = this.progressFlow.persist();
+    this.persistenceInFlight = pending;
+    try {
+      await pending;
+    } finally {
+      if (this.persistenceInFlight === pending) this.persistenceInFlight = undefined;
+    }
   }
   credentialsRepository() {
     return (this.localCredentials ||= new LocalCredentialsRepository(this.storeKey));
@@ -406,6 +415,10 @@ export default class GamifyForSiYuan extends Plugin {
 
   startQueueTimer() {
     this.rewardFlow.startQueueTimer();
+  }
+
+  stopQueueTimer() {
+    this.rewardFlow.stopQueueTimer();
   }
 
   async drainQueue() {
@@ -467,29 +480,14 @@ export default class GamifyForSiYuan extends Plugin {
     return made.engine;
   }
   onDataChanged() {
+    if (!this.storageFailed)
+      this.diagnostics?.record({ event: 'progress.blocked', reason: 'external-change' });
     this.storageFailed = true;
     this.message = '收到其他设备更新的进度，自动奖励已暂停；请只保留一台主设备，并重新启用插件。';
     this.progressWriter?.stop(new Error(this.message));
     this.render();
   }
   onunload() {
-    this.diagnosticFlow.dispose();
-    if (this.activitySaveTimer && !this.storageFailed) this.persist().catch(() => {});
-    clearTimeout(this.activitySaveTimer);
-    this.editing?.stop();
-    this.activityLedgerFlow.stop();
-    this.disposed = true;
-    clearInterval(this.timer);
-    this.rewardFlow.stopQueueTimer();
-    clearTimeout(this.scanTimer);
-    void this.audit?.flush();
-    this.taskObserver?.disconnect();
-    if (this.click) document.removeEventListener('click', this.click, true);
-    if (this.dockClick) document.removeEventListener('click', this.dockClick, true);
-    if (this.ws) this.eventBus.off('ws-main', this.ws);
-    this.view?.destroy();
-    this.lockAbort?.abort();
-    this.releaseLock?.();
-    this.mobileTaskStyle?.remove();
+    beginPluginShutdown(this);
   }
 }

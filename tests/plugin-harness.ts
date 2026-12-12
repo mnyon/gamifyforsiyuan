@@ -63,7 +63,11 @@ export function plugin(testBuild = true, extra: Record<string, unknown> = {}) {
   });
   p.persist = async () => {};
   p.render = () => {};
-  p.view = viewStub({ feedback: () => {}, rewardFeedback: () => {} });
+  p.view = viewStub({
+    feedback: () => {},
+    rewardFeedback: () => {},
+    destroy: () => {},
+  });
   p.user = { stats: { hp: 32, gp: 1 } };
   return p;
 }

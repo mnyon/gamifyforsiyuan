@@ -10,6 +10,17 @@ export type FileFetcher = (path: string, options: RequestInit) => Promise<FileRe
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+function propertyText(value: unknown, key: 'name' | 'message'): string {
+  if (typeof value !== 'object' || value === null) return '';
+  const text = Reflect.get(value, key);
+  return typeof text === 'string' ? text : '';
+}
+export class JsonDocumentSyntaxError extends SyntaxError {
+  constructor() {
+    super('文件 JSON 格式不正确，已停止读取以保护已有记录');
+    this.name = 'JsonDocumentSyntaxError';
+  }
+}
 export class JsonFileStore {
   readonly path: string;
   constructor(
@@ -47,7 +58,15 @@ export class JsonFileStore {
       }
       if (!response.ok)
         throw new Error('进度读取失败（HTTP ' + response.status + '），未初始化新进度');
-      const value: unknown = await response.json();
+      let value: unknown;
+      try {
+        value = await response.json();
+      } catch (error) {
+        const name = propertyText(error, 'name');
+        if (error instanceof SyntaxError || name === 'SyntaxError')
+          throw new JsonDocumentSyntaxError();
+        throw error;
+      }
       if (record(value) && typeof value.code === 'number') {
         code = value.code;
         throw new Error(

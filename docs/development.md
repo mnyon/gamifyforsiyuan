@@ -184,7 +184,7 @@ window.__gamifyMapDev.mapMode(); // 查看当前模式
 
 启动会记录 `writer.started`、每个阶段的 `writer.stage`、`writer.ready`，失败时记录带 `stage`、错误 `kind`、耗时和稳定支持码的 `writer.failed`。界面的启动错误会附带类似 `GM-WRITER-PROGRESS-TIMEOUT` 的诊断码，便于用户直接回传。
 
-思源文件、SQL 和 Habitica 请求会以 `transport` 事件记录归一化端点、超时配置、耗时、HTTP 状态和结果；只记录失败请求和慢请求，避免刷屏。Todo 扫描、奖励结算与重连、活动账本、连接状态、光标抑制原因和金币效果也会写入结构化事件。地图打开和筛选以 `map` 事件记录 `seed`、`semantic`、`fingerprint`、`cache`、`collect`、`references`、`generate`、`render` 阶段，不记录页面 ID 或标题。连续 60 秒内相同来源、类型、操作和名称的错误合并为一条，用 `count` 与 `lastAt` 表示次数和最后发生时间。
+思源文件、SQL 和 Habitica 请求会以 `transport` 事件记录归一化端点、超时配置、耗时、HTTP 状态和结果；只记录失败请求和慢请求，避免刷屏。Todo 扫描、奖励结算与重连、活动账本、连接状态、光标抑制原因和金币效果也会写入结构化事件。编辑进入进度链路时记录 `edit.tracked`；若因插件卸载、非主写窗口或持久化失败被安全跳过，则记录 `edit.skipped` 及 `reason`。持久化失败和其他设备更新造成的自动奖励暂停分别记录为 `progress.blocked` 的 `persist-failed` 与 `external-change`。地图打开和筛选以 `map` 事件记录 `seed`、`semantic`、`fingerprint`、`cache`、`collect`、`references`、`generate`、`render` 阶段，不记录页面 ID 或标题。连续 60 秒内相同来源、类型、操作和名称的错误合并为一条，用 `count` 与 `lastAt` 表示次数和最后发生时间。
 
 开发时可在 Console 搜索 `[gamify] diagnostic`，也可按导出文件的 `at` 时间戳关联事件。非发布环境还可以使用：
 

@@ -21,6 +21,8 @@
 ## 3. 状态
 
 - `progress.json`：version 1，保存目标、Todo、编辑额度、奖励队列、收据和任务状态。
+- `progress.backup.json`：每次替换主文件前写入同一份已校验快照；仅当主文件 JSON 语法损坏时从该备份恢复，schema 不兼容或主文件缺失时不会自动恢复。
+- 从备份恢复时，`sending` 奖励会改为 `uncertain`，`queued` 保持不变；恢复读取本身不会写文件。
 - 本地协会轮次保存 `local: true`，任务实例保存 `accountId: null` 和空奖励列表。完成记录写入同一份快照与近期委托记录。Habitica 轮次仍校验任务所属账号及已登记奖励，连接新账号不会改变已有本地轮次的归属。
 - 奖励状态：`queued` → `sending` → `sent` / `uncertain`。
 - 协会从已确认保存的 `guildHistory` 展示最近 12 条完成记录。新记录包含 `completedAt`，没有该字段的旧记录仍可按类型查看。

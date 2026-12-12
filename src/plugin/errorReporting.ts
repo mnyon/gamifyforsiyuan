@@ -3,6 +3,12 @@ import type { RewardAuditLog } from '../features/progress/adapters/RewardAuditLo
 import { errorMessage } from '../presentation/elements.js';
 import type { DiagnosticErrorKind, DiagnosticOperation, Diagnostics } from './Diagnostics.js';
 
+function propertyText(value: unknown, key: 'name' | 'message'): string {
+  if (typeof value !== 'object' || value === null) return '';
+  const text = Reflect.get(value, key);
+  return typeof text === 'string' ? text : '';
+}
+
 export interface ErrorHost {
   diagnostics?: Diagnostics;
   audit?: RewardAuditLog;
@@ -12,8 +18,8 @@ export interface ErrorHost {
 
 export function diagnosticErrorKind(error: unknown): DiagnosticErrorKind {
   if (error instanceof HabiticaError) return 'habitica';
-  const name = error instanceof Error ? error.name : '';
-  const message = error instanceof Error ? error.message : '';
+  const name = propertyText(error, 'name');
+  const message = propertyText(error, 'message');
   if (name === 'TimeoutError' || /signal timed out/i.test(message)) return 'timeout';
   if (name === 'AbortError') return 'abort';
   if (
@@ -25,6 +31,14 @@ export function diagnosticErrorKind(error: unknown): DiagnosticErrorKind {
     return 'network';
   if (/\bHTTP\s+\d{3}\b/i.test(message)) return 'http';
   if (/SiYuan API error|code \d+/i.test(message)) return 'api';
+  if (
+    error instanceof SyntaxError ||
+    name === 'SyntaxError' ||
+    name === 'JsonDocumentSyntaxError' ||
+    name === 'ProgressStorageCorruptError' ||
+    name === 'ProgressStorageConflictError'
+  )
+    return 'schema';
   if (/格式|不正确|Invalid|Unexpected/i.test(message)) return 'schema';
   return 'unknown';
 }

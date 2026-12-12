@@ -57,6 +57,10 @@ export type CaretSuppressionReason =
   | 'reduced-motion'
   | 'hidden';
 
+export type EditSkipReason = 'disposed' | 'storage-failed' | 'inactive';
+
+export type ProgressBlockReason = 'persist-failed' | 'external-change';
+
 export interface DiagnosticRuntime {
   frontend: string;
   secureContext: boolean;
@@ -100,6 +104,9 @@ type DiagnosticEventBase =
       code: string;
     }
   | { event: 'editor.ready' }
+  | { event: 'edit.tracked' }
+  | { event: 'edit.skipped'; reason: EditSkipReason }
+  | { event: 'progress.blocked'; reason: ProgressBlockReason }
   | { event: 'caret.suppressed'; reason: CaretSuppressionReason }
   | {
       event: 'reward.effect';

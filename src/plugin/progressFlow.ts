@@ -19,6 +19,7 @@ import type {
   DiagnosticErrorKind,
   DiagnosticOperation,
   Diagnostics,
+  EditSkipReason,
   ScanStage,
 } from './Diagnostics.js';
 import { diagnosticErrorKind } from './errorReporting.js';
@@ -67,6 +68,8 @@ export class ProgressFlow {
   private guildCompletionSaved = false;
   private guildHistorySaved: TaskRewardProgress['guildHistory'];
   private guildCompletedTypesSaved: readonly GuildType[] = [];
+  private lastEditSkipReason?: EditSkipReason;
+  private editTracked = false;
 
   constructor(private readonly host: ProgressHost) {}
 
@@ -293,6 +296,8 @@ export class ProgressFlow {
     try {
       await host.progressWriter.save(host.engine.state);
     } catch (error) {
+      if (!host.storageFailed)
+        host.diagnostics?.record({ event: 'progress.blocked', reason: 'persist-failed' });
       host.storageFailed = true;
       throw error;
     }
@@ -300,7 +305,25 @@ export class ProgressFlow {
 
   recordEdits(edits: BlockEdit[], now: number): void {
     const host = this.host;
-    if (host.disposed || host.storageFailed || !host.active) return;
+    const skipReason: EditSkipReason | undefined = host.disposed
+      ? 'disposed'
+      : host.storageFailed
+        ? 'storage-failed'
+        : !host.active
+          ? 'inactive'
+          : undefined;
+    if (skipReason) {
+      if (this.lastEditSkipReason !== skipReason) {
+        this.lastEditSkipReason = skipReason;
+        host.diagnostics?.record({ event: 'edit.skipped', reason: skipReason });
+      }
+      return;
+    }
+    this.lastEditSkipReason = undefined;
+    if (!this.editTracked) {
+      this.editTracked = true;
+      host.diagnostics?.record({ event: 'edit.tracked' });
+    }
     for (const edit of edits) {
       const rewardOffset = host.engine.state.rewards.length;
       const result = host.activity.record(edit, now);
@@ -333,15 +356,17 @@ export class ProgressFlow {
     host.view.unlockSound();
     if (edits.some((edit) => (edit.inserted || 0) + (edit.deleted || 0) > 0))
       host.activityLedgerFlow.noteLocalActivity();
-    clearTimeout(host.activitySaveTimer);
-    host.activitySaveTimer = setTimeout(async () => {
-      try {
-        await host.persist();
-        await host.flushRewards();
-        host.render();
-      } catch (error) {
-        host.report(error, 'progress.persist');
-      }
-    }, 350);
+    if (!host.activitySaveTimer) {
+      host.activitySaveTimer = setTimeout(async () => {
+        host.activitySaveTimer = undefined;
+        try {
+          await host.persist();
+          await host.flushRewards();
+          host.render();
+        } catch (error) {
+          host.report(error, 'progress.persist');
+        }
+      }, 10_000);
+    }
   }
 }
