@@ -87,8 +87,8 @@ export async function verifySingleNoteLibrary(
   await cafe.click();
   await partner.click();
   await room.getByRole('button', { name: '继续' }).click();
-  await room.getByRole('button', { name: '我留好那句话了' }).click();
-  await room.getByText('那句话就留在那里。', { exact: false }).waitFor();
+  await room.getByRole('button', { name: '我删好了' }).click();
+  await room.getByText('那页清出来一块地方。', { exact: false }).waitFor();
   await leave.click();
 
   await remount(page, workspace);

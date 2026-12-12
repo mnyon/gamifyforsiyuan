@@ -2,7 +2,10 @@ import type { BlockEdit } from '../features/progress/domain/types.js';
 import type { FeedbackContext } from '../presentation/types.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
-import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
+import {
+  activeTaskRuns,
+  type TaskRewardProgress,
+} from '../features/task/adapters/TaskRewardQueue.js';
 import { RewardAuditLog } from '../features/progress/adapters/RewardAuditLog.js';
 import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
 import type { ActivityLedgerFlow } from './activityLedgerFlow.js';
@@ -203,13 +206,16 @@ export class WriterFlow {
       );
       host.timer = setInterval(() => {
         const elapsed = Date.now() - (host.lastScan || 0);
-        const run = (host.engine.state as TaskRewardProgress).taskRun;
-        const watchingGuildPage = run?.objective.kind === 'page-text-delta' && !run.completion;
+        const runs = activeTaskRuns(host.engine.state as TaskRewardProgress);
+        const watchingPage = runs.some(
+          ([, run]) =>
+            !run.completion &&
+            (run.objective.kind === 'page-text-delta' || run.objective.kind === 'page-block-delta'),
+        );
+        const watchingTodos = runs.some(([, run]) => run.pendingTodos?.length);
         host.editing?.prefetch();
         if (
-          ((Object.keys(host.engine.state.pending).length ||
-            run?.pendingTodos?.length ||
-            watchingGuildPage) &&
+          ((Object.keys(host.engine.state.pending).length || watchingTodos || watchingPage) &&
             elapsed >= (host.testMode ? 1000 : 5000)) ||
           elapsed > 60000
         )

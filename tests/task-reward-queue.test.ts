@@ -6,7 +6,11 @@ import { reconcileRewards } from '../src/features/progress/application/reconcile
 import { settleRewards } from '../src/features/progress/application/settleRewards.js';
 import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
 import type { Reward, RewardKind } from '../src/features/progress/domain/types.js';
-import { saveTaskUpdate, stageTaskRewards } from '../src/features/task/adapters/TaskRewardQueue.js';
+import {
+  guildTaskKey,
+  saveTaskUpdate,
+  stageTaskRewards,
+} from '../src/features/task/adapters/TaskRewardQueue.js';
 import type { TaskRewardProgress } from '../src/features/task/adapters/TaskRewardQueue.js';
 import type { TaskCompletion } from '../src/features/task/domain/rewards.js';
 import { applyTaskObservation, type TaskRun } from '../src/features/task/domain/objectives.js';
@@ -68,23 +72,26 @@ test('task completion and its Habitica reward survive a single saved snapshot an
       throw new Error('disk offline');
     },
   });
-  await assert.rejects(saveTaskUpdate(failed, state, { run }), /disk offline/);
+  await assert.rejects(saveTaskUpdate(failed, state, { key: guildTaskKey, run }), /disk offline/);
   assert.equal(state.taskRun.completion, undefined);
   assert.deepEqual(state.rewards, []);
-  await saveTaskUpdate(writer, state, { run });
+  await saveTaskUpdate(writer, state, { key: guildTaskKey, run });
   assert.equal(snapshots.length, 1);
   const restarted = snapshots[0];
-  assert.equal(restarted.taskRun?.completion?.completedAt, 100);
+  assert.equal(restarted.taskRuns?.[guildTaskKey]?.completion?.completedAt, 100);
   assert.deepEqual(
     restarted.rewards.map((reward) => reward.id),
     ['task-completion:run'],
   );
   assert.equal(restarted.taskRewards?.effects.length, 2);
   assert.throws(() => parseProgress({ ...restarted, taskRewards: undefined }), /taskRun/);
-  const replayed = await saveTaskUpdate(writer, restarted, { run });
+  const replayed = await saveTaskUpdate(writer, restarted, { key: guildTaskKey, run });
   assert.deepEqual(replayed.rewards, restarted.rewards);
   assert.deepEqual(replayed.taskRewards, restarted.taskRewards);
-  await assert.rejects(saveTaskUpdate(writer, restarted, { run: active }), /任务进度已变更/);
+  await assert.rejects(
+    saveTaskUpdate(writer, restarted, { key: guildTaskKey, run: active }),
+    /任务进度已变更/,
+  );
 });
 
 test('completion and activity rewards are staged once with time windows, order and caps', () => {

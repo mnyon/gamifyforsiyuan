@@ -223,10 +223,10 @@ try {
       await partnerPreview.getByRole('button', { name: '就从这页开始' }).click();
       await openRoom.click();
       await partner.click();
-      await room.getByRole('button', { name: '我把问题记下了' }).click();
-      await room.getByText('问题也可以是路标。', { exact: false }).waitFor();
+      await room.getByRole('button', { name: '我压缩好了' }).click();
+      await room.getByText('句子短一点，路也会清楚一点。', { exact: false }).waitFor();
       await leaveRoom.click();
-      await partnerPreview.getByText('那个问题已经记在这儿了。', { exact: false }).waitFor();
+      await partnerPreview.getByText('那段已经收紧了。', { exact: false }).waitFor();
 
       await page.getByRole('button', { name: '对话', exact: true }).click();
       await page.getByLabel('新对话编号', { exact: false }).fill('verify-sheep-subtitle');

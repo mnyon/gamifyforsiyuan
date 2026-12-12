@@ -83,8 +83,23 @@ export function reachableDialogues(
 
 export interface StoryConversation extends StoryDialogue {
   followUpId?: string;
-  agreement?: { pageId: string; text?: string };
+  agreement?: { pageId: string; text?: string; task?: StoryTaskStatus };
   guildTopics?: readonly { label: string; dialogue: StoryDialogue }[];
+}
+
+export const storyTaskKinds = ['reduce-text', 'remove-blocks'] as const;
+export type StoryTaskKind = (typeof storyTaskKinds)[number];
+
+export interface StoryTask {
+  kind: StoryTaskKind;
+  count: number;
+}
+
+export interface StoryTaskStatus {
+  label: string;
+  current: number;
+  target: number;
+  completed: boolean;
 }
 
 export interface MapInvitationCopy {
@@ -92,6 +107,7 @@ export interface MapInvitationCopy {
   recalled: string;
   confirmed: string;
   agreement?: string;
+  task?: StoryTask;
   completed?: string;
   revisit?: string;
 }

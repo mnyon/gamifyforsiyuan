@@ -151,6 +151,10 @@
 .map-story-card p {
   margin: 0 0 8px;
 }
+.story-task-progress {
+  color: #eac787;
+  font-variant-numeric: tabular-nums;
+}
 .story-speaker {
   color: #ffdca7;
   font-weight: 700;

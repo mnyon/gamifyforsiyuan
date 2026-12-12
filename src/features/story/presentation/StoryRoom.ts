@@ -262,6 +262,15 @@ export class StoryRoom {
       agreement.textContent = dialogue.agreement.text;
       this.dialogue.append(agreement);
     }
+    if (dialogue.agreement?.task) {
+      const task = dialogue.agreement.task;
+      const progress = document.createElement('p');
+      progress.className = 'story-task-progress';
+      progress.textContent = task.completed
+        ? `${task.label}已完成，可以回去告诉对方。`
+        : `${task.label}进度：${task.current} / ${task.target}`;
+      this.dialogue.append(progress);
+    }
     this.dialogue.append(actions);
     const pageId = dialogue.agreement?.pageId;
     if (pageId && this.actions.openNote) {
@@ -305,8 +314,11 @@ export class StoryRoom {
     try {
       const response = await this.story.choose(guest, dialogue.id, choice.id, dialogue.followUpId);
       if (this.room.open && this.dialogue.contains(control)) this.showDialogue(response, 0);
-    } catch {
-      line.textContent = '刚才的话没能记下来。可以再试一次。';
+    } catch (error) {
+      line.textContent =
+        error instanceof Error && error.message
+          ? error.message
+          : '刚才的话没能记下来。可以再试一次。';
       for (const option of pendingControls) option.disabled = false;
       return;
     }

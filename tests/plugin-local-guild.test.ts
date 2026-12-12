@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseProgress } from '../src/features/progress/adapters/progressSchema.js';
 import { ActivityProgress } from '../src/features/progress/domain/ActivityProgress.js';
-import type { TaskRewardProgress } from '../src/features/task/adapters/TaskRewardQueue.js';
+import {
+  guildTaskKey,
+  taskRunFor,
+  type TaskRewardProgress,
+} from '../src/features/task/adapters/TaskRewardQueue.js';
 import { clientStub, plugin, progressStub, viewStub } from './plugin-harness.js';
 import { invalidFixture } from './support.js';
 
@@ -88,7 +92,7 @@ for (const [scenario, title] of Object.entries(scenarios)) {
       p.progressStorage = progressStub({
         write: async (snapshot) => {
           const validated = parseProgress(snapshot);
-          if (validated.taskRun?.completion && releaseCompletion) {
+          if (taskRunFor(validated, guildTaskKey)?.completion && releaseCompletion) {
             observeCompletion?.();
             await releaseCompletion;
           }
@@ -132,23 +136,24 @@ for (const [scenario, title] of Object.entries(scenarios)) {
       offerId: round.offerIds[0],
     });
     const accepted = parseProgress(JSON.parse(saved));
-    assert.ok(accepted.taskRun);
-    assert.equal(accepted.taskRun.accountId, remoteRound ? 'fictional-account' : null);
-    assert.equal(accepted.taskRun.rewards.length, remoteRound ? 1 : 0);
+    const acceptedRun = taskRunFor(accepted, guildTaskKey);
+    assert.ok(acceptedRun);
+    assert.equal(acceptedRun.accountId, remoteRound ? 'fictional-account' : null);
+    assert.equal(acceptedRun.rewards.length, remoteRound ? 1 : 0);
     await p.scan(); // Observe the open Todo after acceptance.
     now += 100;
     done = true;
     await p.scan();
     const pending = parseProgress(JSON.parse(saved));
-    assert.equal(pending.taskRun?.pendingTodos?.length, 1);
-    assert.equal(pending.taskRun?.completion, undefined);
+    assert.equal(taskRunFor(pending, guildTaskKey)?.pendingTodos?.length, 1);
+    assert.equal(taskRunFor(pending, guildTaskKey)?.completion, undefined);
     assert.equal(p.savedGuildCommissionCompleted, false);
 
     p = start();
     assert.equal(p.client, null);
     now += 59_999;
     await p.scan();
-    assert.equal(parseProgress(JSON.parse(saved)).taskRun?.completion, undefined);
+    assert.equal(taskRunFor(parseProgress(JSON.parse(saved)), guildTaskKey)?.completion, undefined);
     now++;
     let release!: () => void;
     releaseCompletion = new Promise<void>((resolve) => {
@@ -160,7 +165,7 @@ for (const [scenario, title] of Object.entries(scenarios)) {
     const scan = p.scan();
     await Promise.race([writing, scan]);
     try {
-      assert.ok((p.engine.state as TaskRewardProgress).taskRun?.completion);
+      assert.ok(taskRunFor(p.engine.state as TaskRewardProgress, guildTaskKey)?.completion);
       assert.equal(p.savedGuildCommissionCompleted, false);
       assert.equal(Boolean(p.savedGuildHistory?.length), false);
       assert.deepEqual([...p.savedGuildCompletedTypes], []);
@@ -170,7 +175,7 @@ for (const [scenario, title] of Object.entries(scenarios)) {
     await scan;
     assert.equal(p.savedGuildCommissionCompleted, true);
     const completed = parseProgress(JSON.parse(saved));
-    assert.equal(completed.taskRun?.completion?.completedAt, now);
+    assert.equal(taskRunFor(completed, guildTaskKey)?.completion?.completedAt, now);
     assert.equal(completed.guildHistory?.[0].type, 'todo');
     assert.equal(completed.guildHistory?.[0].completedAt, now);
     assert.equal(p.savedGuildHistory?.[0].completedAt, now);
@@ -188,7 +193,10 @@ for (const [scenario, title] of Object.entries(scenarios)) {
     assert.equal(p.savedGuildCommissionCompleted, true);
     assert.deepEqual(p.savedGuildHistory, completed.guildHistory);
     assert.deepEqual([...p.savedGuildCompletedTypes], ['todo']);
-    assert.equal(parseProgress(p.engine.state).taskRun?.completion?.completedAt, now);
+    assert.equal(
+      taskRunFor(parseProgress(p.engine.state), guildTaskKey)?.completion?.completedAt,
+      now,
+    );
     const beforeReplay = saved;
     now++;
     await p.scan();
@@ -199,7 +207,7 @@ for (const [scenario, title] of Object.entries(scenarios)) {
       await p.guildFlow.guildCommand({ kind: 'draw' });
       const nextRound = parseProgress(JSON.parse(saved));
       assert.notEqual(nextRound.guildRound?.id, round.id);
-      assert.equal(nextRound.taskRun, undefined);
+      assert.equal(taskRunFor(nextRound, guildTaskKey), undefined);
       assert.deepEqual(nextRound.guildHistory, completed.guildHistory);
       assert.deepEqual(start().savedGuildHistory, completed.guildHistory);
     }
@@ -280,7 +288,7 @@ for (const type of ['write', 'tidy'] as const) {
     characterCount += sign * 10; // Edits before claiming are included in the baseline.
     const baseline = characterCount;
     await p.guildFlow.guildCommand(choose);
-    const run = parseProgress(JSON.parse(saved)).taskRun;
+    const run = taskRunFor(parseProgress(JSON.parse(saved)), guildTaskKey);
     assert.deepEqual(run?.objective, {
       kind: 'page-text-delta',
       pageId,
@@ -294,11 +302,15 @@ for (const type of ['write', 'tidy'] as const) {
       { direction: type === 'write' ? 'decrease' : 'increase' },
       { count: 41 },
     ]) {
+      const document = JSON.parse(saved);
       assert.throws(
         () =>
           parseProgress({
-            ...JSON.parse(saved),
-            taskRun: { ...run, objective: { ...run?.objective, ...change } },
+            ...document,
+            taskRuns: {
+              ...document.taskRuns,
+              [guildTaskKey]: { ...run, objective: { ...run?.objective, ...change } },
+            },
           }),
         /guildRound.taskRun/,
       );
@@ -306,12 +318,12 @@ for (const type of ['write', 'tidy'] as const) {
     characterCount = baseline + sign * 39;
     now++;
     await p.scan();
-    assert.equal(parseProgress(JSON.parse(saved)).taskRun?.completion, undefined);
+    assert.equal(taskRunFor(parseProgress(JSON.parse(saved)), guildTaskKey)?.completion, undefined);
     if (type === 'tidy') {
       pageExists = false;
       now++;
       await p.scan();
-      const missing = parseProgress(JSON.parse(saved)).taskRun;
+      const missing = taskRunFor(parseProgress(JSON.parse(saved)), guildTaskKey);
       assert.equal(missing?.completion, undefined);
       assert.ok(missing?.objective.kind === 'page-text-delta');
       assert.equal(missing.objective.value, 0);
@@ -322,9 +334,9 @@ for (const type of ['write', 'tidy'] as const) {
     now++;
     await p.scan();
     const completed = parseProgress(JSON.parse(saved));
-    assert.equal(completed.taskRun?.accountId, null);
-    assert.equal(completed.taskRun?.completion?.completedAt, now);
-    assert.deepEqual(completed.taskRun?.rewards, []);
+    assert.equal(taskRunFor(completed, guildTaskKey)?.accountId, null);
+    assert.equal(taskRunFor(completed, guildTaskKey)?.completion?.completedAt, now);
+    assert.deepEqual(taskRunFor(completed, guildTaskKey)?.rewards, []);
     assert.equal(completed.taskRewards, undefined);
     assert.deepEqual(completed.rewards, []);
     assert.equal(start().savedGuildHistory?.[0].type, type);

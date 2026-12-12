@@ -3,6 +3,7 @@ import {
   storyChoiceKinds,
   storyGuestIds,
   storyGuildCompletions,
+  storyTaskKinds,
   type MapVisitorContent,
   type StoryCharacter,
   type StoryContent,
@@ -11,6 +12,7 @@ import {
   type StoryLayer,
   type StoryPlacement,
   type StoryRoomNote,
+  type StoryTask,
 } from './StoryContent.js';
 
 export const storyAssetName = /^story-[a-z0-9]+(?:-[a-z0-9]+)*\.png$/;
@@ -84,6 +86,15 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       text: text(note.text, path + '.text'),
       ...placement(note, path),
     };
+  }
+
+  function pageTask(value: unknown, path: string): StoryTask {
+    const task = record(value, path);
+    const kind = storyTaskKinds.find((candidate) => candidate === task.kind);
+    if (!kind) return invalid(path + '.kind', '请选择精简正文或删除块');
+    if (!Number.isSafeInteger(task.count) || (task.count as number) <= 0)
+      return invalid(path + '.count', '数量应为正整数');
+    return { kind, count: task.count as number };
   }
 
   function character(value: unknown, path: string): StoryCharacter {
@@ -203,6 +214,7 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
         recalled: text(map.recalled, path + '.map.recalled'),
         completed: text(map.completed, path + '.map.completed'),
         ...(map.revisit !== undefined && { revisit: text(map.revisit, path + '.map.revisit') }),
+        ...(map.task !== undefined && { task: pageTask(map.task, path + '.map.task') }),
       },
       dialogues: { available, invited, reported },
     };
@@ -241,6 +253,7 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
           completed: text(map.completed, path + '.map.completed'),
         }),
         ...(map.revisit !== undefined && { revisit: text(map.revisit, path + '.map.revisit') }),
+        ...(map.task !== undefined && { task: pageTask(map.task, path + '.map.task') }),
       },
       dialogues: {
         ...(beforeStartingPage && { beforeStartingPage }),

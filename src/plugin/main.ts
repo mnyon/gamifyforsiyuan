@@ -59,6 +59,8 @@ import { SiYuanWorldLayoutStore } from '../features/world/adapters/siyuan/SiYuan
 import { AdventureFlow } from './adventureFlow.js';
 import { ConnectionFlow } from './connectionFlow.js';
 import { GuildFlow } from './guildFlow.js';
+import { TaskRunFlow } from './taskRunFlow.js';
+import { StoryTaskFlow } from './storyTaskFlow.js';
 import { ProgressFlow } from './progressFlow.js';
 import { RewardFlow } from './rewardFlow.js';
 import { ActivityLedgerFlow } from './activityLedgerFlow.js';
@@ -107,6 +109,8 @@ export default class GamifyForSiYuan extends Plugin {
   private readonly adventureFlow = new AdventureFlow(this);
   private readonly connectionFlow = new ConnectionFlow(this);
   readonly guildFlow = new GuildFlow(this, new SiYuanTaskAdapter());
+  readonly taskRunFlow = new TaskRunFlow(this, new SiYuanTaskAdapter());
+  readonly storyTaskFlow = new StoryTaskFlow(this, new SiYuanTaskAdapter());
   private readonly progressFlow = new ProgressFlow(this);
   private readonly rewardFlow = new RewardFlow(this);
   readonly activityLedgerFlow = new ActivityLedgerFlow(this);
@@ -235,6 +239,7 @@ export default class GamifyForSiYuan extends Plugin {
           guildCommissionCompleted: this.savedGuildCommissionCompleted,
           guildCompletedTypes: this.savedGuildCompletedTypes,
         }),
+        this.storyTaskFlow,
       ),
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),

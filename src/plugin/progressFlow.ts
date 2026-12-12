@@ -12,7 +12,11 @@ import type { SiYuanProgressRepository as ProgressStorage } from '../features/pr
 import { observeGuildTodos } from '../features/task/application/observeGuildTodos.js';
 import { completedGuildTypes, type GuildType } from '../features/task/domain/GuildProgress.js';
 import type { TaskObservation } from '../features/task/domain/objectives.js';
-import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
+import {
+  guildTaskKey,
+  taskRunFor,
+  type TaskRewardProgress,
+} from '../features/task/adapters/TaskRewardQueue.js';
 import type { FeedbackContext } from '../presentation/types.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
 import type {
@@ -24,6 +28,7 @@ import type {
 } from './Diagnostics.js';
 import { diagnosticErrorKind } from './errorReporting.js';
 import type { GuildFlow } from './guildFlow.js';
+import type { TaskRunFlow } from './taskRunFlow.js';
 import type { ActivityLedgerFlow } from './activityLedgerFlow.js';
 
 export interface ProgressHost {
@@ -55,6 +60,7 @@ export interface ProgressHost {
   view: GamifyView;
   storeKey: string;
   guildFlow: GuildFlow;
+  taskRunFlow: TaskRunFlow;
   activityLedgerFlow: ActivityLedgerFlow;
   persist(): Promise<void>;
   scan(): Promise<void>;
@@ -89,7 +95,7 @@ export class ProgressFlow {
     this.guildHistorySaved = state.guildHistory;
     this.guildCompletedTypesSaved = completedGuildTypes(state);
     this.guildCompletionSaved = !!(
-      this.guildCompletedTypesSaved.length || state.taskRun?.completion
+      this.guildCompletedTypesSaved.length || taskRunFor(state, guildTaskKey)?.completion
     );
   }
 
@@ -131,7 +137,7 @@ export class ProgressFlow {
       }
       if (host.disposed) return;
       stage = 'guild.sample';
-      const guildObservation = await host.guildFlow.sampleGuildPage();
+      const pageSamples = await host.taskRunFlow.samplePageStats();
       if (host.disposed || host.storageFailed || !host.active) return;
       stage = 'observe';
       if (host.testMode) rows.push(...(host.testRows || []));
@@ -172,7 +178,7 @@ export class ProgressFlow {
         host.activity.recordTodos(result.confirmed.length, host.lastScan);
         host.activityLedgerFlow.noteLocalActivity();
       }
-      const currentRun = state.taskRun;
+      const currentRun = taskRunFor(state, guildTaskKey);
       let invalidCreated = 0;
       let tooNew = 0;
       const observedRun =
@@ -195,7 +201,7 @@ export class ProgressFlow {
             })
           : undefined;
       const observations: TaskObservation[] = result.confirmed
-        .filter(({ since }) => since >= (state.taskRun?.startedAt ?? Infinity))
+        .filter(({ since }) => since >= (currentRun?.startedAt ?? Infinity))
         .map(({ id }) => ({
           kind: 'todo-change',
           at: host.lastScan,
@@ -203,11 +209,11 @@ export class ProgressFlow {
           before: 'open',
           after: 'done',
         }));
-      if (guildObservation && guildObservation.runId === state.taskRun?.id)
+      if (pageSamples.length)
         observations.push({
-          kind: 'page-text',
+          kind: 'page-stats',
           at: host.lastScan,
-          counts: new Map([[guildObservation.pageId, guildObservation.count]]),
+          stats: new Map(pageSamples.map(({ pageId, stats }) => [pageId, stats])),
         });
       if (
         observedRun?.objective.kind === 'complete-todos' &&
@@ -233,11 +239,9 @@ export class ProgressFlow {
           guildCutoff: observedRun.objective.createdBefore,
         });
       }
-      host.guildFlow.recordGuildEvidence(
-        observedRun ? [] : observations,
-        rewardOffset,
-        observedRun,
-      );
+      const replacements = new Map<string, NonNullable<TaskRewardProgress['taskRun']>>();
+      if (observedRun && currentRun) replacements.set(guildTaskKey, observedRun);
+      host.taskRunFlow.recordEvidence(observations, rewardOffset, replacements);
       stage = 'persist';
       if (before !== JSON.stringify(host.engine.state) || host.localDirty) await host.persist();
       host.localDirty = false;
@@ -327,21 +331,22 @@ export class ProgressFlow {
     for (const edit of edits) {
       const rewardOffset = host.engine.state.rewards.length;
       const result = host.activity.record(edit, now);
-      const run = (host.engine.state as TaskRewardProgress).taskRun;
-      const observations: TaskObservation[] =
-        run && !run.completion && now >= run.startedAt
-          ? [
-              {
-                kind: 'text-edit',
-                at: Math.max(now, run.observedAt),
-                id: crypto.randomUUID(),
-                blockId: edit.id,
-                inserted: edit.inserted ?? 0,
-                deleted: edit.deleted ?? 0,
-              },
-            ]
-          : [];
-      host.guildFlow.recordGuildEvidence(observations, rewardOffset);
+      const hasActiveRun = host.taskRunFlow
+        .active()
+        .some(([, run]) => !run.completion && now >= run.startedAt);
+      const observations: TaskObservation[] = hasActiveRun
+        ? [
+            {
+              kind: 'text-edit',
+              at: now,
+              id: crypto.randomUUID(),
+              blockId: edit.id,
+              inserted: edit.inserted ?? 0,
+              deleted: edit.deleted ?? 0,
+            },
+          ]
+        : [];
+      host.taskRunFlow.recordEvidence(observations, rewardOffset);
       if (result.maintenance > 0 && now - (host.lastMaintenanceEffect || 0) > 1500) {
         host.lastMaintenanceEffect = now;
         host.view.maintainBlock({ blockId: edit.id, weight: result.weight });

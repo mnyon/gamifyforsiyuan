@@ -25,11 +25,30 @@ import {
   type StoryGuest,
   type StoryRoomFacts,
   type StoryRoomView,
+  type StoryTask,
+  type StoryTaskStatus,
 } from './StoryContent.js';
 
 export interface StoryStore {
   read(): StoryProgress;
   update(change: (current: StoryProgress) => StoryProgress): Promise<void>;
+}
+
+export interface StoryTaskProgress {
+  current: number;
+  target: number;
+  completed: boolean;
+}
+
+export interface StoryTaskPort {
+  start(input: { key: string; pageId: string; task: StoryTask }): Promise<void>;
+  cancel(key: string): Promise<void>;
+  refresh(key: string): Promise<StoryTaskProgress | undefined>;
+  status(key: string): StoryTaskProgress | undefined;
+}
+
+export function storyTaskKey(visitor: MapVisitorId, followUpId?: string): string {
+  return `story:${visitor}:${followUpId ?? 'first'}`;
 }
 
 export interface StoryStartingPage {
@@ -40,6 +59,7 @@ export interface StoryStartingPage {
 export interface StoryMapEncounter extends StoryEncounter {
   startingPage?: StoryStartingPage;
   agreement?: string;
+  task?: StoryTaskStatus;
   completed?: string;
   avatar: string;
   label: string;
@@ -77,6 +97,7 @@ export class Story {
     private readonly store: StoryStore,
     private readonly content: StoryContent,
     private readonly readRoomFacts?: () => StoryRoomFacts,
+    private readonly tasks?: StoryTaskPort,
   ) {
     this.dialogues = new Map(content.dialogues.map((dialogue) => [dialogue.id, dialogue]));
   }
@@ -97,7 +118,7 @@ export class Story {
       );
       if (!encounter) continue;
       const { avatar, label } = content.map;
-      const { nearby, recalled, confirmed, agreement, completed } =
+      const { nearby, recalled, confirmed, agreement, completed, task } =
         followUp?.content.map ?? content.map;
       result.push({
         ...encounter,
@@ -106,6 +127,7 @@ export class Story {
           title: locations.find(({ pageId }) => pageId === progress.pageId)?.title,
         },
         agreement,
+        task: this.taskStatus(task, encounter.visitor, followUp?.content.id),
         completed: progress?.reported ? completed : undefined,
         avatar,
         label,
@@ -143,23 +165,35 @@ export class Story {
     return revisits;
   }
 
-  select(encounter: StoryEncounter, pageId: string): Promise<void> {
-    return this.store.update((current) => {
-      const visitor = current.encounters[encounter.visitor];
-      const { followUpId } = encounter;
-      const previous = followUpId ? followUpProgress(visitor, followUpId) : visitor;
-      if (
-        !previous &&
-        followUpId !== currentFollowUp(this.mapVisitor(encounter.visitor), visitor)?.content.id
-      )
-        throw new Error('这次约定暂时不可用。');
-      return recordEncounter(
-        current,
-        encounter.visitor,
-        chooseStartingPage(previous, encounter, pageId),
-        followUpId,
-      );
-    });
+  async select(encounter: StoryEncounter, pageId: string): Promise<void> {
+    const key = storyTaskKey(encounter.visitor, encounter.followUpId);
+    const task = this.taskFor(encounter.visitor, encounter.followUpId);
+    let started = false;
+    if (task && this.tasks) {
+      await this.tasks.start({ key, pageId, task });
+      started = true;
+    }
+    try {
+      await this.store.update((current) => {
+        const visitor = current.encounters[encounter.visitor];
+        const { followUpId } = encounter;
+        const previous = followUpId ? followUpProgress(visitor, followUpId) : visitor;
+        if (
+          !previous &&
+          followUpId !== currentFollowUp(this.mapVisitor(encounter.visitor), visitor)?.content.id
+        )
+          throw new Error('这次约定暂时不可用。');
+        return recordEncounter(
+          current,
+          encounter.visitor,
+          chooseStartingPage(previous, encounter, pageId),
+          followUpId,
+        );
+      });
+    } catch (error) {
+      if (started) await this.tasks?.cancel(key);
+      throw error;
+    }
   }
 
   room(): StoryRoomView {
@@ -202,7 +236,7 @@ export class Story {
       greeting && {
         ...this.dialogueById(greeting.id),
         followUpId: greeting.followUpId,
-        agreement: this.pendingAgreement(visitor, visitorProgress, greeting.followUpId),
+        agreement: this.pendingAgreement(guest, visitor, visitorProgress, greeting.followUpId),
         guildTopics,
       }
     );
@@ -226,6 +260,7 @@ export class Story {
     const agreement =
       choice.kind !== 'report-tidying' && guest !== 'cafe-regular'
         ? this.pendingAgreement(
+            guest,
             this.mapVisitor(guest),
             this.store.read().encounters[guest],
             followUpId,
@@ -242,6 +277,12 @@ export class Story {
         : visitor.dialogues.invited;
       if (!invited || !reachableDialogues([invited], this.dialogues, true).has(dialogueId))
         throw new Error('请在对应约定的交谈中回报。');
+      const task = this.taskFor(guest, followUpId);
+      if (task && this.tasks) {
+        const key = storyTaskKey(guest, followUpId);
+        const status = await this.tasks.refresh(key);
+        if (status && !status.completed) throw new Error('这项整理还没有完成。');
+      }
       await this.store.update((progress) => {
         const visitorProgress = progress.encounters[guest];
         const previous = followUpId
@@ -258,6 +299,7 @@ export class Story {
   }
 
   private pendingAgreement(
+    visitorId: MapVisitorId,
     visitor: MapVisitorContent,
     progress: MapVisitorProgress | undefined,
     followUpId?: string,
@@ -267,7 +309,35 @@ export class Story {
     const mapCopy = followUpId
       ? visitor.followUps?.find(({ id }) => id === followUpId)?.map
       : visitor.map;
-    return mapCopy && { pageId: selected.pageId, text: mapCopy.agreement };
+    return (
+      mapCopy && {
+        pageId: selected.pageId,
+        text: mapCopy.agreement,
+        task: this.taskStatus(mapCopy.task, visitorId, followUpId),
+      }
+    );
+  }
+
+  private taskFor(visitor: MapVisitorId, followUpId?: string): StoryTask | undefined {
+    const content = this.mapVisitor(visitor);
+    return followUpId
+      ? content.followUps?.find(({ id }) => id === followUpId)?.map.task
+      : content.map.task;
+  }
+
+  private taskStatus(
+    task: StoryTask | undefined,
+    visitor: MapVisitorId,
+    followUpId?: string,
+  ): StoryTaskStatus | undefined {
+    if (!task || !this.tasks) return undefined;
+    const progress = this.tasks.status(storyTaskKey(visitor, followUpId));
+    return {
+      label: task.kind === 'reduce-text' ? '精简正文' : '删除内容块',
+      current: progress?.current ?? 0,
+      target: task.count,
+      completed: progress?.completed ?? false,
+    };
   }
 
   private visitorGreeting(content: MapVisitorContent, progress: MapVisitorProgress | undefined) {

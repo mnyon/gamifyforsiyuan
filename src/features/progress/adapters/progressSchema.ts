@@ -1,10 +1,13 @@
 import { guildCard, validateGuildRound } from '../../task/application/guildRound.js';
 import { guildHistoryLimit, guildTypes, type GuildType } from '../../task/domain/GuildProgress.js';
 import {
+  guildTaskKey,
   validateStoredTaskRun,
+  validateStoredTaskRuns,
   validateTaskRewardLedger,
   type TaskRewardProgress,
 } from '../../task/adapters/TaskRewardQueue.js';
+import type { TaskRun } from '../../task/domain/objectives.js';
 
 type ObjectValue = Record<string, unknown>;
 function object(value: unknown): value is ObjectValue {
@@ -49,21 +52,29 @@ export function parseProgress(value: unknown): TaskRewardProgress {
     requireValue(text(value.account), 'taskRewards.account');
     validateTaskRewardLedger(value.taskRewards);
   }
-  if (value.taskRun !== undefined)
+  let guildRun: TaskRun | undefined;
+  if (value.taskRuns !== undefined) {
+    validateStoredTaskRuns(value.taskRuns, value.account, value.taskRewards);
+    guildRun = value.taskRuns[guildTaskKey] as TaskRun | undefined;
+  }
+  if (value.taskRun !== undefined) {
     validateStoredTaskRun(value.taskRun, value.account, value.taskRewards);
+    requireValue(!guildRun, 'taskRun.taskRuns');
+    guildRun = value.taskRun;
+  }
   if (value.guildRound !== undefined) {
     validateGuildRound(value.guildRound);
     requireValue(value.guildRound.local || text(value.account), 'guildRound.account');
     requireValue(date(value.guildRound.day), 'guildRound.day');
-    if (value.taskRun) {
+    if (guildRun) {
       requireValue(
-        value.guildRound.offerIds.includes(value.taskRun.definitionId) &&
-          !value.guildRound.skipped.includes(value.taskRun.definitionId) &&
-          (value.taskRun.accountId === null) === (value.guildRound.local === true),
+        value.guildRound.offerIds.includes(guildRun.definitionId) &&
+          !value.guildRound.skipped.includes(guildRun.definitionId) &&
+          (guildRun.accountId === null) === (value.guildRound.local === true),
         'guildRound.taskRun',
       );
       if (value.guildRound.local) {
-        const { definitionId, objective } = value.taskRun;
+        const { definitionId, objective } = guildRun;
         const card = guildCard(value.guildRound, definitionId);
         if (card?.page || objective.kind === 'page-text-delta')
           requireValue(
@@ -77,8 +88,7 @@ export function parseProgress(value: unknown): TaskRewardProgress {
       }
     }
   }
-  if (value.taskRun?.accountId === null)
-    requireValue(value.guildRound?.local, 'taskRun.guildRound');
+  if (guildRun?.accountId === null) requireValue(value.guildRound?.local, 'taskRun.guildRound');
   if (value.guildPreferences !== undefined)
     requireValue(
       text(value.account) &&

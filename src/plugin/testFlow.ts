@@ -6,7 +6,11 @@ import {
 } from '../features/progress/domain/TodoProgress.js';
 import type { TaskRow } from '../features/progress/domain/types.js';
 import { widenGuildTodoRun } from '../features/task/application/observeGuildTodos.js';
-import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
+import {
+  guildTaskKey,
+  taskRunFor,
+  type TaskRewardProgress,
+} from '../features/task/adapters/TaskRewardQueue.js';
 
 export function readTestState(storeKey: string): unknown {
   try {
@@ -22,8 +26,14 @@ export function createEngine(
 ): { engine: TodoProgress; testRows: TaskRow[] } {
   const fresh: TaskRewardProgress = state ? parseProgress(state) : newProgress();
   if (!testMode) {
-    if (fresh.guildRound && fresh.taskRun)
-      fresh.taskRun = widenGuildTodoRun(fresh.taskRun, fresh.guildRound);
+    const guildRun = taskRunFor(fresh, guildTaskKey);
+    if (fresh.guildRound && guildRun) {
+      fresh.taskRuns = {
+        ...fresh.taskRuns,
+        [guildTaskKey]: widenGuildTodoRun(guildRun, fresh.guildRound),
+      };
+      delete fresh.taskRun;
+    }
     return { engine: new TodoProgress(fresh), testRows: [] };
   }
   fresh.target = 3;

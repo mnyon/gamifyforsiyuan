@@ -25,7 +25,7 @@ import {
   newProgress,
   TodoProgress,
 } from '../src/features/progress/domain/TodoProgress.js';
-import { stageTaskUpdate } from '../src/features/task/adapters/TaskRewardQueue.js';
+import { guildTaskKey, stageTaskUpdate } from '../src/features/task/adapters/TaskRewardQueue.js';
 import type { PageCandidate, TextStats, TodoItem } from '../src/features/task/domain/types.js';
 
 const oldTodo: TodoItem = {
@@ -341,10 +341,10 @@ test('a workspace edit can complete a claimed task and restore reward and prefer
   });
   const next = stageTaskUpdate(
     { ...newProgress(), account: context.accountId, guildRound: round, taskRun: run },
-    { run: completed },
+    { key: guildTaskKey, run: completed },
   );
   const restored = parseProgress(JSON.parse(JSON.stringify(next)));
-  assert.equal(restored.taskRun?.completion?.completedAt, 101);
+  assert.equal(restored.taskRuns?.[guildTaskKey]?.completion?.completedAt, 101);
   assert.equal(restored.taskRewards?.effects[0].remaining, 1);
   assert.equal(restored.rewards.length, 1);
   assert.equal(restored.guildHistory?.[0].type, 'write');
@@ -379,13 +379,13 @@ test('guild marks carry legacy types beyond history eviction and count each type
   );
   assert.ok(run);
   const completed = applyTaskObservation(run, {
-    kind: 'page-text',
+    kind: 'page-stats',
     at: 101,
-    counts: new Map([[shortPage.id, 360]]),
+    stats: new Map([[shortPage.id, { characters: 360, blocks: 1 }]]),
   });
   const updated = stageTaskUpdate(
     { ...legacy, guildRound: round, taskRun: run },
-    { run: completed },
+    { key: guildTaskKey, run: completed },
   );
   const restored = parseProgress(JSON.parse(JSON.stringify(updated)));
   assert.equal(restored.guildHistory?.length, guildHistoryLimit);
@@ -395,7 +395,7 @@ test('guild marks carry legacy types beyond history eviction and count each type
   );
   assert.deepEqual(restored.guildCompletedTypes, ['todo', 'write', 'tidy']);
   assert.deepEqual(completedGuildTypes(restored), ['todo', 'write', 'tidy']);
-  assert.deepEqual(stageTaskUpdate(restored, { run: completed }), restored);
+  assert.deepEqual(stageTaskUpdate(restored, { key: guildTaskKey, run: completed }), restored);
   for (const guildCompletedTypes of [['todo', 'todo'], ['combat'], 'todo']) {
     assert.throws(() => parseProgress({ ...restored, guildCompletedTypes }), /guildCompletedTypes/);
   }

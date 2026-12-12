@@ -89,9 +89,7 @@ export async function verifyStoryInMap(
   await avatar.click();
   await avatar.getByText('羊女士', { exact: true }).waitFor();
   await panel.getByText(`好几处引用都指向「${strongestPage.title}」。`, { exact: false }).waitFor();
-  const sheepAgreement = panel.getByText(
-    '挑一小段，把它理顺。可以添个小标题，也可以调换两句的顺序。',
-  );
+  const sheepAgreement = panel.getByText('把这一页的一小段压缩一下，至少减少 40 字，意思不变。');
   await sheepAgreement.waitFor();
   const startingPage = panel.getByRole('combobox', { name: '选一篇起点笔记' });
   assert.equal(await startingPage.inputValue(), strongestPage.id);
@@ -103,7 +101,7 @@ export async function verifyStoryInMap(
   assert.equal(await avatar.getAttribute('aria-expanded'), 'false');
   assert.equal(await partnerAvatar.getAttribute('aria-expanded'), 'true');
   assert.equal(await startingPage.inputValue(), partnerAnchor.id);
-  const agreementCopy = '在选好的那页写一句续读提示，例如「下次从第二节的例子接着看」。';
+  const agreementCopy = '在这页里删掉一个已经多余或重复的块。文本、列表项或空块都可以。';
   const agreement = panel.getByText(agreementCopy);
   await agreement.waitFor();
   const availablePages = await startingPage
@@ -203,8 +201,8 @@ export async function verifyStoryInMap(
   await lamp.click();
   await partner.click();
   await room.getByRole('button', { name: '继续' }).click();
-  await room.getByRole('button', { name: '我留好那句话了' }).click();
-  await room.getByText('那句话就留在那里。', { exact: false }).waitFor();
+  await room.getByRole('button', { name: '我删好了' }).click();
+  await room.getByText('那页清出来一块地方。', { exact: false }).waitFor();
   assert.equal(await room.getByRole('button', { name: '我想再一起走一段' }).count(), 0);
   assert.equal(await room.getByText('新约定', { exact: false }).count(), 0);
   assert.equal(await cafeOpenNote.count(), 0);
@@ -217,7 +215,7 @@ export async function verifyStoryInMap(
   await room.getByRole('button', { name: '收起对话' }).click();
   await sheep.click();
   await room.getByRole('button', { name: '继续' }).click();
-  await room.getByRole('button', { name: '我理好了' }).click();
+  await room.getByRole('button', { name: '我精简好了' }).click();
   await room.getByText('理出来了呀。好，我把这页的书签夹好。来坐吧。').waitFor();
   assert.match((await sheep.locator('img').getAttribute('src')) ?? '', /story-sheep-smiling/);
   await sheep.locator('img').evaluate((image: HTMLImageElement) => image.decode());
@@ -236,7 +234,7 @@ export async function verifyStoryInMap(
   await panel.locator('.map-status').filter({ hasText: '已从缓存加载' }).waitFor();
   assert.equal(await marker.getAttribute('data-anchor-page-id'), strongestPage.id);
   await avatar.click();
-  await panel.getByText('这段我们理过了。下次翻到这里，应该容易接得上。').waitFor();
+  await panel.getByText('这段我们收紧了。下次翻到这里，应该更容易读完。').waitFor();
   await panel.locator('[data-close]').click();
   await lamp.click();
   await partner.click();
@@ -279,7 +277,7 @@ export async function verifyStoryInMap(
   await host.evaluate((element: HTMLElement) => delete element.dataset.theme);
   await partnerAvatar.click();
   assert.equal(await revisit.getAttribute('aria-expanded'), 'false');
-  const nextAgreement = panel.getByText('在选好的那页记下一个你还想弄明白的问题。');
+  const nextAgreement = panel.getByText('把这页的一段话压短，至少减少 40 字，保留原意。');
   await nextAgreement.waitFor();
   await panel.locator('.map-story-card').screenshot({
     path: path.join(previewDirectory, 'story-map-follow-up.png'),
@@ -295,7 +293,7 @@ export async function verifyStoryInMap(
   await panel.locator('[data-close]').click();
   await lamp.click();
   await partner.click();
-  await room.getByText('在选好的那页记下一个你还想弄明白的问题。').waitFor();
+  await room.getByText('把这页的一段话压短，至少减少 40 字，保留原意。').waitFor();
   const beforeSecondNote = await openedNoteCount();
   await cafeOpenNote.click();
   await waitForNoteOpening(beforeSecondNote);
@@ -303,21 +301,21 @@ export async function verifyStoryInMap(
   assert.equal(await lastOpenedNote(), nextPage.id);
   await lamp.click();
   await partner.click();
-  await room.getByRole('button', { name: '我把问题记下了' }).click();
-  await room.getByText('问题也可以是路标。', { exact: false }).waitFor();
+  await room.getByRole('button', { name: '我压缩好了' }).click();
+  await room.getByText('句子短一点，路也会清楚一点。', { exact: false }).waitFor();
   await room.getByRole('button', { name: '出门' }).click();
   await remount();
   await page.locator('.map-toggle').click();
   await partnerAvatar.click();
   assert.equal(await partnerMarker.getAttribute('data-anchor-page-id'), nextAnchor);
   assert.equal(await partnerAvatar.getByText('新约定').count(), 0);
-  await panel.getByText('那个问题已经记在这儿了。', { exact: false }).waitFor();
+  await panel.getByText('那段已经收紧了。', { exact: false }).waitFor();
   await revisit.click();
   await revisitLine.waitFor();
   await panel.locator('[data-close]').click();
   await lamp.click();
   await partner.click();
-  await room.getByText('问题也可以是路标。', { exact: false }).waitFor();
+  await room.getByText('句子短一点，路也会清楚一点。', { exact: false }).waitFor();
   await regular.click();
   await room.getByText('这边还有个空位。').waitFor();
   await room.getByRole('button', { name: '再坐一会儿' }).click();

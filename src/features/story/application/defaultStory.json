@@ -50,8 +50,9 @@
       "nearby": "好几处引用都指向「{title}」。我沿着它们走到这儿了。要不要挑一页，我们从那里理起？",
       "recalled": "我还记得我们挑的那一页。待会儿到屋里坐吧。",
       "confirmed": "好，就从这一页开始。等你想歇歇了，到屋里找我。",
-      "agreement": "挑一小段，把它理顺。可以添个小标题，也可以调换两句的顺序。",
-      "completed": "这段我们理过了。下次翻到这里，应该容易接得上。"
+      "agreement": "把这一页的一小段压缩一下，至少减少 40 字，意思不变。",
+      "task": { "kind": "reduce-text", "count": 40 },
+      "completed": "这段我们收紧了。下次翻到这里，应该更容易读完。"
     },
     "dialogues": {
       "beforeStartingPage": "visitor-by-the-table",
@@ -70,9 +71,10 @@
       "label": "查看旅伴",
       "nearby": "我走到「{title}」就停了下来。就在手边挑一页吧，我陪你走一段。想歇脚的话，我常坐在咖啡屋的炉边。",
       "recalled": "我们挑的路还在这儿。想歇脚的话，我在屋里。",
-      "confirmed": "好，我记住这条路了。等你留好那句话，回屋慢慢跟我说。",
-      "agreement": "在选好的那页写一句续读提示，例如「下次从第二节的例子接着看」。",
-      "revisit": "又走到「{title}」了。上回你留了句话，给自己指路。哪天想接着读，就从那儿开始。"
+      "confirmed": "好，我记住这条路了。等你把那处多余的内容删掉，回屋跟我说一声。",
+      "agreement": "在这页里删掉一个已经多余或重复的块。文本、列表项或空块都可以。",
+      "task": { "kind": "remove-blocks", "count": 1 },
+      "revisit": "又走到「{title}」了。上回你替这页清掉了一处多余的东西，读起来轻了些。"
     },
     "dialogues": {
       "beforeStartingPage": "partner-by-the-stove",
@@ -83,11 +85,12 @@
       {
         "id": "an-open-question",
         "map": {
-          "nearby": "我在「{title}」停了一会儿。读到一半时，总有些问题值得下次再想。要不要挑一页？",
-          "agreement": "在选好的那页记下一个你还想弄明白的问题。",
-          "confirmed": "好，就把问题留在这一页。等你愿意说了，炉边见。",
-          "recalled": "我们挑的那一页还在。想好了，就回炉边告诉我。",
-          "completed": "那个问题已经记在这儿了。哪天想接着走，就从这里出发。"
+          "nearby": "我在「{title}」停了一会儿。有些话可以再收紧一点。要不要挑一页？",
+          "agreement": "把这页的一段话压短，至少减少 40 字，保留原意。",
+          "task": { "kind": "reduce-text", "count": 40 },
+          "confirmed": "好，就把那段收紧。等你改完，炉边见。",
+          "recalled": "我们挑的那一页还在。压缩好了，就回炉边告诉我。",
+          "completed": "那段已经收紧了。哪天想接着走，就从这里出发。"
         },
         "dialogues": {
           "available": "partner-welcomes-back",
@@ -174,12 +177,12 @@
       "id": "visitor-asks-about-starting-page",
       "lines": [
         { "id": "remembered-road", "text": "我把本子带进来了。外头那条路，我还记得。" },
-        { "id": "asks-about-page", "text": "我们挑的那一页，有没有哪一小段现在读起来顺了些？" }
+        { "id": "asks-about-page", "text": "我们挑的那一页，有没有哪一段现在读起来更利落了？" }
       ],
       "choices": [
         {
           "id": "report",
-          "label": "我理好了",
+          "label": "我精简好了",
           "kind": "report-tidying",
           "target": "visitor-hears-report"
         },
@@ -233,12 +236,12 @@
       "id": "partner-asks-about-the-trail",
       "lines": [
         { "id": "kept-place", "text": "你的位子还空着。我刚把椅子往炉边挪了一点。" },
-        { "id": "asks-about-the-fork", "text": "我们挑的那一页，你留好下次接着看的那句话了吗？" }
+        { "id": "asks-about-the-fork", "text": "我们挑的那一页，你删掉多余的那处了吗？" }
       ],
       "choices": [
         {
           "id": "report",
-          "label": "我留好那句话了",
+          "label": "我删好了",
           "kind": "report-tidying",
           "target": "partner-hears-report"
         },
@@ -255,7 +258,7 @@
       "lines": [
         {
           "id": "acknowledges",
-          "text": "那句话就留在那里。下次翻到那页，你就知道从哪儿接着读了。来，椅子还暖着。",
+          "text": "那页清出来一块地方。少一点东西，路反而更清楚。来，椅子还暖着。",
           "sprite": "story-partner-looking.png"
         }
       ],
@@ -271,7 +274,7 @@
       "lines": [
         {
           "id": "remembers",
-          "text": "上次你给自己留了句续读的话，我还记得。来，这边还暖着。",
+          "text": "上次你替那页删掉了多余的东西，我还记得。来，这边还暖着。",
           "sprite": "story-partner-looking.png"
         }
       ],
@@ -311,7 +314,7 @@
       "lines": [
         {
           "id": "another-walk",
-          "text": "上次我们给下次的自己留了句话。这回，试着留一个还想弄明白的问题吧。打开旅人地图册，找我头像旁的「新约定」，我们在那里挑一页。",
+          "text": "上次我们替一页清掉了多余的东西。这回，试着把一段话压短吧。打开旅人地图册，找我头像旁的「新约定」，我们在那里挑一页。",
           "sprite": "story-partner-looking.png"
         }
       ],
@@ -319,11 +322,11 @@
     },
     {
       "id": "partner-asks-about-the-question",
-      "lines": [{ "id": "asks", "text": "我们后来挑的那一页，有想留到下次的问题吗？" }],
+      "lines": [{ "id": "asks", "text": "我们后来挑的那一页，有没有哪一段已经收紧了些？" }],
       "choices": [
         {
           "id": "report",
-          "label": "我把问题记下了",
+          "label": "我压缩好了",
           "kind": "report-tidying",
           "target": "partner-remembers-the-question"
         },
@@ -340,7 +343,7 @@
       "lines": [
         {
           "id": "remembers",
-          "text": "问题也可以是路标。下次想起来，再沿着它走。今天先坐会儿吧。",
+          "text": "句子短一点，路也会清楚一点。今天先坐会儿吧。",
           "sprite": "story-partner-looking.png"
         }
       ],

@@ -10,7 +10,11 @@ import type {
 import { calendarDay, type TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import type { ActivityLedgerSnapshot } from '../features/progress/domain/ActivityLedger.js';
 import type { GuildType } from '../features/task/domain/GuildProgress.js';
-import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
+import {
+  guildTaskKey,
+  taskRunFor,
+  type TaskRewardProgress,
+} from '../features/task/adapters/TaskRewardQueue.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
 import type { ActivityLedgerFlow } from './activityLedgerFlow.js';
 import type { DiagnosticOperation } from './Diagnostics.js';
@@ -84,7 +88,7 @@ export class ViewFlow {
         guild: {
           day: calendarDay(),
           round: state.guildRound,
-          run: state.taskRun,
+          run: taskRunFor(state, guildTaskKey),
           preferences: state.guildPreferences,
           history: host.savedGuildHistory?.map(({ type, completedAt }) => ({ type, completedAt })),
           completedTypes: host.savedGuildCompletedTypes,

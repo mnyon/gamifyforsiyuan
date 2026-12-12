@@ -21,23 +21,27 @@ function validateObjective(objective: Objective): void {
   }
   if (!Number.isSafeInteger(objective.count) || objective.count <= 0)
     throw new Error('任务目标数量不正确');
-  if (objective.kind === 'page-text-delta' && !objective.pageId)
+  if (
+    (objective.kind === 'page-text-delta' || objective.kind === 'page-block-delta') &&
+    !objective.pageId
+  )
     throw new Error('任务页面标识不能为空');
 }
 
-async function pageCharacterCount(source: Pick<TaskSource, 'getPageTextStats'>, id: string) {
+async function pageStats(source: Pick<TaskSource, 'getPageTextStats'>, id: string) {
   const stats = await source.getPageTextStats(id);
   if (stats === null) return null;
-  const { characterCount } = stats;
+  const { characterCount, blockCount } = stats;
   if (!Number.isSafeInteger(characterCount) || characterCount < 0)
     throw new Error('页面字符数不正确');
-  return characterCount;
+  if (!Number.isSafeInteger(blockCount) || blockCount < 0) throw new Error('页面块数不正确');
+  return { characterCount, blockCount };
 }
 
 async function prepareObjective(
   source: ObjectiveSource,
   objective: Objective,
-  baselines: Map<string, Promise<number | null>>,
+  baselines: Map<string, Promise<{ characterCount: number; blockCount: number } | null>>,
 ): Promise<ObjectiveProgress | null> {
   if ('items' in objective) {
     const results = await Promise.all(
@@ -47,13 +51,19 @@ async function prepareObjective(
     if (!items.length || (objective.kind === 'all' && items.length !== results.length)) return null;
     return { kind: objective.kind, items };
   }
-  if (objective.kind === 'page-text-delta') {
+  if (objective.kind === 'page-text-delta' || objective.kind === 'page-block-delta') {
     let sample = baselines.get(objective.pageId);
     if (!sample) {
-      sample = pageCharacterCount(source, objective.pageId);
+      sample = pageStats(source, objective.pageId);
       baselines.set(objective.pageId, sample);
     }
-    const baseline = await sample;
+    const stats = await sample;
+    const baseline =
+      stats === null
+        ? null
+        : objective.kind === 'page-text-delta'
+          ? stats.characterCount
+          : stats.blockCount;
     if (baseline === null || (objective.direction === 'decrease' && baseline < objective.count))
       return null;
     return { ...objective, baseline, value: 0 };
@@ -139,7 +149,8 @@ export async function startTask(
 
 function collectPages(progress: ObjectiveProgress, ids: Set<string>): void {
   if ('items' in progress) progress.items.forEach((item) => collectPages(item, ids));
-  if (progress.kind === 'page-text-delta') ids.add(progress.pageId);
+  if (progress.kind === 'page-text-delta' || progress.kind === 'page-block-delta')
+    ids.add(progress.pageId);
 }
 
 /** Sample each page once for the entire objective tree. The caller serializes observations. */
@@ -152,8 +163,17 @@ export async function refreshTaskText(
   const ids = new Set<string>();
   collectPages(run.objective, ids);
   if (!ids.size) return run;
-  const counts = await Promise.all(
-    [...ids].map(async (id) => [id, await pageCharacterCount(source, id)] as const),
+  const stats = await Promise.all(
+    [...ids].map(async (id) => {
+      const value = await pageStats(source, id);
+      return [
+        id,
+        {
+          characters: value?.characterCount ?? null,
+          blocks: value?.blockCount ?? null,
+        },
+      ] as const;
+    }),
   );
-  return applyTaskObservation(run, { kind: 'page-text', at, counts: new Map(counts) });
+  return applyTaskObservation(run, { kind: 'page-stats', at, stats: new Map(stats) });
 }

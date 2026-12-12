@@ -82,7 +82,6 @@ test('edit diagnostics distinguish blocked writers without per-keystroke noise',
   p.diagnostics = diagnostics;
   p.active = true;
   p.activity = invalidFixture({ record: () => ({ maintenance: 0, weight: 0 }) });
-  p.guildFlow.recordGuildEvidence = () => {};
   p.activityLedgerFlow.noteLocalActivity = () => {};
   p.view.maintainBlock = () => {};
   p.view.editingFeedback = () => {};

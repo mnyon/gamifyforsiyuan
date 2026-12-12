@@ -17,6 +17,7 @@ type Objective =
   | { kind: 'edit-blocks'; target: EditTarget; count: number }
   | { kind: 'change-characters'; target: EditTarget; metric: 'inserted' | 'deleted'; count: number }
   | { kind: 'page-text-delta'; pageId: string; direction: 'increase' | 'decrease'; count: number }
+  | { kind: 'page-block-delta'; pageId: string; direction: 'increase' | 'decrease'; count: number }
   | { kind: 'all' | 'any'; items: readonly [Objective, ...Objective[]] };
 ```
 
@@ -26,10 +27,11 @@ type Objective =
 | 编辑不同块 | 用 `findBlocks` 或 `findPages` 确定范围 | 消费现有可信编辑事件，每个被编辑的块计一次 |
 | 新增或删除文字 | 用同一套块或页面选择器 | 按编辑事件分别累计新增和删除字符 |
 | 页面净文本量变化 | `getPageTextStats` 保存字符数基线 | 再读页面字符数，按指定增减方向与基线比较。页面不存在时该目标进度归零 |
+| 页面块数量变化 | `getPageTextStats` 保存块数基线 | 再读页面块数，按指定增减方向与基线比较。页面不存在时该目标进度归零 |
 
 例如，完成最早的 10 条未完成 Todo 中的 3 条，并在指定页面新增 200 字，可以用 `all` 组合 `complete-todos` 和 `change-characters`。Todo 选择器用 `order: 'oldest'`、`limit: 10` 圈定候选。一次编辑可以同时推进「编辑一个块」和「新增 200 字」两个目标。同一事件重放时，同一目标只累计一次。`all` 等全部子项达成，`any` 等任一子项达成。整个任务实例只登记一次完成。
 
-`startTask` 从 `TaskSource` 读取候选和页面基线，目标不可组成时返回 `null`。`all` 中任一子项不可用时，整个目标不可用。`any` 保留可用子项。`applyTaskObservation` 按顺序接收已确认的 Todo 状态变化和文字编辑，重放同一次编辑时须使用同一个事件 ID。`refreshTaskText` 给同一目标树中的每个页面采样一次。净文本量随快照变化，组合任务全部达成前仍可回落。任务完成后，返回的 `TaskRun.completion` 固定为第一次达成时的结果。
+`startTask` 从 `TaskSource` 读取候选和页面基线，目标不可组成时返回 `null`。`all` 中任一子项不可用时，整个目标不可用。`any` 保留可用子项。`applyTaskObservation` 按顺序接收已确认的 Todo 状态变化、文字编辑和页面统计，重放同一次编辑时须使用同一个事件 ID。`refreshTaskText` 给同一目标树中的每个页面采样一次。净文本量和块数随快照变化，组合任务全部达成前仍可回落。任务完成后，返回的 `TaskRun.completion` 固定为第一次达成时的结果。
 
 ## Habitica 原生奖励
 
@@ -68,7 +70,7 @@ interface TaskCompletion {
 
 ### 与现有结算的衔接
 
-1. `stageTaskUpdate` 将任务实例、待打分记录和限时效果合入同一份进度快照，由插件现有的 `ProgressWriter` 保存。独立调用方也可以用 `saveTaskUpdate` 在同一步准备并保存快照。活动刚入队的基础奖励 ID 一并传入。完成奖励按账号和任务实例去重，额外打分按账号和原奖励 ID 去重。旧队列记录继续按每条一次处理。限时效果到期后，已登记的额外打分仍可补结算。
+1. `stageTaskUpdate` 将某个来源的任务实例、待打分记录和限时效果合入同一份进度快照，由插件现有的 `ProgressWriter` 保存。任务按稳定来源键保存在 `taskRuns` 中，目前协会使用 `guild`，地图故事使用 `story:<角色>:<约定>`；旧存档的单个 `taskRun` 仍可读取并视作 `guild`。独立调用方也可以用 `saveTaskUpdate` 在同一步准备并保存快照。活动刚入队的基础奖励 ID 一并传入。完成奖励按账号和任务实例去重，额外打分按账号和原奖励 ID 去重。旧队列记录继续按每条一次处理。限时效果到期后，已登记的额外打分仍可补结算。
 2. 每条打分记录独立走现有 `queued` → `sending` → `sent` / `uncertain` 流程。基础打分先处理，额外打分随后处理。每次请求前持久化该次打分的计数器及历史快照。若基础打分成功、额外打分超时，只核对额外打分。复用账号主窗口串行结算，结果不确定时沿用当前暂停与核对流程。专用习惯如果同时被用户或另一设备打分，计数器与历史变化只能作为核对证据。
 3. 任务完成数、原有活动达标数和实际打分次数各自按来源统计。额外打分直接写队列，活动门槛和限时额度由原始活动达标事件更新。GP 差额沿用当前结算结果，只在有可靠数据时展示。
 
