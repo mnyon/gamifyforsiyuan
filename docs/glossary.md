@@ -20,6 +20,12 @@
 | offer | 一张可领取的委托卡。 |
 | task run | 已领取并正在推进的任务实例。 |
 | objective | 任务验收目标，如完成 Todo、编辑块或净字数变化。 |
+| ReadingItem | 咖啡馆或地图角色指向的一篇阅读邀约；没有目标、完成状态或 Habitica 奖励。 |
+| ReadingWindow | 当前设备最近浏览页面的有界窗口，只保存页面 ID、时间和打开/编辑次数。 |
+| cafe presence | 咖啡馆当前时段的冻结角色与 ReadingItem；同一时段内不重新抽取。 |
+| map presence | 地图角色当前的冻结阅读项、消耗时间和冷却状态。 |
+| emotional interrupt | 当前时段出现 3 个不同强情感页面后，下一次打开咖啡馆强制少女出现的规则。 |
+| reading cooldown | 地图 Item 被打开后，角色在 2 小时或 5 个不同页面后重新出现的等待期。 |
 | uncertain | 远端写操作结果未知，必须人工核对，不能自动重试。 |
 | Companion | 角色、商店、背包、技能和宝箱相关功能。 |
 | action journal | 本机操作标记，用于恢复结果未知的购买、施法或装备。 |

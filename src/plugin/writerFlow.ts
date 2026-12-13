@@ -15,6 +15,7 @@ import type { TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
 import { EditTracker } from '../features/progress/presentation/EditTracker.js';
 import { updatedRows } from '../adapters/siyuan/queryRows.js';
+import { retireStoryTaskRuns } from '../features/task/application/retireStoryTaskRuns.js';
 import { errorMessage } from '../presentation/elements.js';
 import { diagnosticErrorKind } from './errorReporting.js';
 import { progressPreview } from '../features/progress/domain/TodoProgress.js';
@@ -50,6 +51,7 @@ export interface WriterFlowHost {
   };
   readTestState(): unknown;
   makeEngine(state: unknown): TodoProgress;
+  persist(): Promise<void>;
   requestSiYuan(path: string, body: object): Promise<unknown>;
   recordEdits(edits: BlockEdit[], now: number): void;
   scheduleScan(delay: number): void;
@@ -113,7 +115,17 @@ export class WriterFlow {
       const state = host.testMode ? host.readTestState() : await host.progressStorage.read();
       trace.complete('ok');
       if (host.disposed) return;
-      host.engine = host.makeEngine(state);
+      const migrated = state
+        ? retireStoryTaskRuns(state as { taskRuns?: Record<string, unknown> })
+        : { state, changed: false };
+      host.engine = host.makeEngine(migrated.state);
+      if (migrated.changed) {
+        try {
+          await host.persist();
+        } catch (error) {
+          host.report(error, 'progress.persist');
+        }
+      }
       host.activity = new ActivityProgress(host.engine.state);
       host.activity.day();
       trace.advance('activity');

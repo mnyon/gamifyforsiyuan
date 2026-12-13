@@ -7,8 +7,15 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { storyAssetName } from '../src/features/story/application/ParseStoryContent.js';
 import { verifyStoryInMap } from './verify-story-in-map.js';
+import { verifyReadingCafe } from './verify-reading-cafe.js';
+import { verifyReadingMap } from './verify-reading-map.js';
 import { verifyConnectionOnboarding } from './verify-connection-onboarding.js';
 import { verifyEmptyLibrary, verifySingleNoteLibrary } from './verify-story-small-library.js';
+import type { CafePresence } from '../src/features/story/domain/ReadingPresence.js';
+import type {
+  MapPresence,
+  ReadingPresenceState,
+} from '../src/features/story/domain/ReadingPresence.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(
@@ -181,6 +188,30 @@ try {
       let canOpenNotes = true;
       let connectionAttempts = 0;
       let view: InstanceType<typeof lib.GamifyView> | undefined;
+      let readingPresence: CafePresence | null = null;
+      let readingMapMode = false;
+      let readingMapPresences: Partial<Record<string, MapPresence>> = {};
+      const fakeReadingDirector = {
+        async resolveMap(pageIds: readonly string[]): Promise<ReadingPresenceState> {
+          const allowed = new Set(pageIds);
+          return {
+            map: Object.fromEntries(
+              Object.entries(readingMapPresences).filter(
+                ([, presence]) => presence && allowed.has(presence.item.pageId),
+              ),
+            ),
+            emotionalPageIds: [],
+          } as ReadingPresenceState;
+        },
+        async consumeMap(characterId: string, pageId: string): Promise<void> {
+          const current = readingMapPresences[characterId];
+          if (!current || current.item.pageId !== pageId) return;
+          readingMapPresences = {
+            ...readingMapPresences,
+            [characterId]: { ...current, consumedAt: Date.now() },
+          };
+        },
+      };
       const mount = (storyWorkspace: string) =>
         new lib.GamifyView({
           css: lib.PLUGIN_CSS,
@@ -189,6 +220,8 @@ try {
             new lib.LocalStoryStore(storyWorkspace, localStorage, navigator.locks),
             lib.DEFAULT_STORY_CONTENT,
           ),
+          resolveCafe: async () => readingPresence ?? undefined,
+          readingDirector: readingMapMode ? fakeReadingDirector : undefined,
           onConnect: async ({ userId, token }) => {
             if (userId !== 'fictional-user-id' || token !== 'fictional-api-token') {
               throw new Error('浏览器测试收到意外的连接信息');
@@ -245,6 +278,10 @@ try {
         __mapWrites: writes,
         __mapOpenedNotes: openedNotes,
         __allowMapNoteOpening: (allowed: boolean) => (canOpenNotes = allowed),
+        __setReadingPresence: (value: CafePresence | null) => (readingPresence = value),
+        __setReadingMapMode: (enabled: boolean) => (readingMapMode = enabled),
+        __setReadingMapPresences: (value: Partial<Record<string, MapPresence>>) =>
+          (readingMapPresences = value),
         __mapLayout: () => layout,
       });
     },
@@ -347,6 +384,8 @@ try {
     partnerAnchor,
     previewDirectory: path.join(root, 'dist/dev'),
   });
+  await verifyReadingCafe(page, pages[0], path.join(root, 'dist/dev'));
+  await verifyReadingMap(page, path.join(root, 'dist/dev'));
   const mapLog = await page.evaluate(
     () => (window as unknown as { __gamifyMapLog?: string[] }).__gamifyMapLog?.join('\n') ?? '',
   );

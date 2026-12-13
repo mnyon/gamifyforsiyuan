@@ -60,7 +60,6 @@ import { AdventureFlow } from './adventureFlow.js';
 import { ConnectionFlow } from './connectionFlow.js';
 import { GuildFlow } from './guildFlow.js';
 import { TaskRunFlow } from './taskRunFlow.js';
-import { StoryTaskFlow } from './storyTaskFlow.js';
 import { ProgressFlow } from './progressFlow.js';
 import { RewardFlow } from './rewardFlow.js';
 import { ActivityLedgerFlow } from './activityLedgerFlow.js';
@@ -69,6 +68,11 @@ import { ViewFlow } from './viewFlow.js';
 import { Story } from '../features/story/application/Story.js';
 import { DEFAULT_STORY_CONTENT } from '../features/story/application/DefaultStoryContent.js';
 import { LocalStoryStore } from '../features/story/adapters/LocalStoryStore.js';
+import { LocalReadingStateStore } from '../features/story/adapters/LocalReadingStateStore.js';
+import { ReadingFlow } from './readingFlow.js';
+import { ReadingDirector } from '../features/story/application/ReadingDirector.js';
+import { SiYuanReadingSignalReader } from '../adapters/siyuan/SiYuanReadingSignalReader.js';
+import { SiYuanKernelClient } from '../adapters/siyuan/SiYuanKernelClient.js';
 
 export default class GamifyForSiYuan extends Plugin {
   disposed = false;
@@ -97,6 +101,9 @@ export default class GamifyForSiYuan extends Plugin {
   engine!: TodoProgress;
   activity!: ActivityProgress;
   activityLedger?: ActivityLedgerSnapshot;
+  readingFlow?: ReadingFlow;
+  readingStore?: LocalReadingStateStore;
+  readingDirector?: ReadingDirector;
   progressStorage?: ProgressStorage;
   progressWriter?: ProgressWriter;
   audit?: RewardAuditLog;
@@ -110,7 +117,6 @@ export default class GamifyForSiYuan extends Plugin {
   private readonly connectionFlow = new ConnectionFlow(this);
   readonly guildFlow = new GuildFlow(this, new SiYuanTaskAdapter());
   readonly taskRunFlow = new TaskRunFlow(this, new SiYuanTaskAdapter());
-  readonly storyTaskFlow = new StoryTaskFlow(this, new SiYuanTaskAdapter());
   private readonly progressFlow = new ProgressFlow(this);
   private readonly rewardFlow = new RewardFlow(this);
   readonly activityLedgerFlow = new ActivityLedgerFlow(this);
@@ -169,6 +175,9 @@ export default class GamifyForSiYuan extends Plugin {
   openNote(pageId: string): boolean {
     return openSiYuanBlock(this.app, pageId);
   }
+  now(): number {
+    return Date.now();
+  }
   // --- Host lifecycle and initialization ---------------------------------
 
   async onload() {
@@ -180,9 +189,22 @@ export default class GamifyForSiYuan extends Plugin {
     )
       return;
     this.storeKey = `gamify-for-siyuan:${globalThis.siyuan?.config?.system?.workspaceDir || location.origin}`;
+    this.testMode = TEST_BUILD;
+    this.readingStore = new LocalReadingStateStore(
+      this.testMode ? this.storeKey + ':test' : this.storeKey,
+      localStorage,
+      supportsWebLocks() ? navigator.locks : undefined,
+    );
+    this.readingFlow = new ReadingFlow(this, this.readingStore);
+    this.readingDirector = new ReadingDirector(
+      this.readingStore,
+      new SiYuanReadingSignalReader(new SiYuanKernelClient()),
+      { now: () => this.now() },
+      { next: () => Math.random() },
+    );
+    this.readingFlow.start();
     this.localCredentials = new LocalCredentialsRepository(this.storeKey);
     this.credentials = this.localCredentials.read();
-    this.testMode = TEST_BUILD;
     this.isMobile = isMobileFrontend();
     const platform = this.isMobile ? 'mobile' : 'desktop';
     if (!this.testMode) {
@@ -228,6 +250,8 @@ export default class GamifyForSiYuan extends Plugin {
       mapCache: new SiYuanMapCacheStore(this.name),
       worldSeed: new SiYuanWorldSeedStore(this.name),
       worldLayout: new SiYuanWorldLayoutStore(this.name),
+      resolveCafe: () => this.readingDirector?.resolveCafe() ?? Promise.resolve(undefined),
+      readingDirector: this.readingDirector,
       story: new Story(
         new LocalStoryStore(
           this.testMode ? this.storeKey + ':test' : this.storeKey,
@@ -239,7 +263,6 @@ export default class GamifyForSiYuan extends Plugin {
           guildCommissionCompleted: this.savedGuildCommissionCompleted,
           guildCompletedTypes: this.savedGuildCompletedTypes,
         }),
-        this.storyTaskFlow,
       ),
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),
@@ -383,6 +406,7 @@ export default class GamifyForSiYuan extends Plugin {
     this.credentialsRepository().write(this.credentials);
   }
   recordEdits(edits: BlockEdit[], now: number) {
+    this.readingFlow?.recordEdit();
     this.progressFlow.recordEdits(edits, now);
   }
   // --- Adventurers Guild --------------------------------------------------

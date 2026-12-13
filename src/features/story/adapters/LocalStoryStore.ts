@@ -69,7 +69,7 @@ export class LocalStoryStore implements StoryStore {
       !value ||
       typeof value !== 'object' ||
       !('version' in value) ||
-      (value.version !== 2 && value.version !== 3 && value.version !== 4) ||
+      (value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5) ||
       !('completedConversations' in value) ||
       !Array.isArray(value.completedConversations) ||
       !value.completedConversations.every((id: unknown) => typeof id === 'string' && !!id)
@@ -81,7 +81,10 @@ export class LocalStoryStore implements StoryStore {
       if (isEncounter(value.encounter))
         return { encounters: { 'map-visitor': value.encounter }, completedConversations };
     }
-    if ((value.version === 3 || value.version === 4) && 'encounters' in value) {
+    if (
+      (value.version === 3 || value.version === 4 || value.version === 5) &&
+      'encounters' in value
+    ) {
       const { encounters } = value;
       if (
         encounters &&
@@ -101,7 +104,7 @@ export class LocalStoryStore implements StoryStore {
     const write = () => {
       const current = this.read();
       const next = change(current);
-      if (current !== next) this.storage.setItem(this.key, JSON.stringify({ version: 4, ...next }));
+      if (current !== next) this.storage.setItem(this.key, JSON.stringify({ version: 5, ...next }));
     };
     if (this.locks) await this.locks.request(this.key, write);
     else write();

@@ -8,7 +8,6 @@ import {
   type StoryFollowUp,
   type MapVisitorContent,
   type MapInvitationCopy,
-  type StoryTaskKind,
 } from '../../src/features/story/application/StoryContent.js';
 import { dialogueOptions } from './dialogues.js';
 import {
@@ -84,6 +83,16 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
           context.changed();
         },
       ),
+      selectField(
+        '阅读模式招呼（可留空，沿用选定起点前）',
+        dialogues.reading ?? '',
+        [['', '沿用选定起点前'], ...dialogueOptions(content)],
+        (value) => {
+          if (value) dialogues.reading = value;
+          else delete dialogues.reading;
+          context.changed();
+        },
+      ),
       set('选定起点后的招呼', dialogues.invited, (value) => {
         dialogues.invited = value;
       }),
@@ -102,6 +111,16 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
       set('常客招呼', cafe.firstDialogue, (value) => {
         cafe.firstDialogue = value;
       }),
+    ),
+    assetField(
+      '窗边常客地图头像（可留空，沿用立绘）',
+      cafe.regular.mapAvatar ?? '',
+      context,
+      (value) => {
+        if (value) cafe.regular.mapAvatar = value;
+        else delete cafe.regular.mapAvatar;
+      },
+      true,
     ),
     visitor('羊女士', sheep),
     visitor('旅伴', partner),
@@ -240,40 +259,6 @@ function editRevisit(copy: MapInvitationCopy, context: FormContext): HTMLElement
   );
 }
 
-function editTask(copy: MapInvitationCopy, context: FormContext): HTMLElement {
-  const setKind = (kind: string) => {
-    if (!kind) delete copy.task;
-    else
-      copy.task = {
-        kind: kind as StoryTaskKind,
-        count: copy.task?.count ?? (kind === 'reduce-text' ? 40 : 1),
-      };
-    context.changed();
-    context.render();
-  };
-  return fieldset(
-    '任务判定',
-    selectField(
-      '完成条件',
-      copy.task?.kind ?? '',
-      [
-        ['', '不使用任务引擎'],
-        ['reduce-text', '正文减少指定字数'],
-        ['remove-blocks', '块数量减少'],
-      ],
-      setKind,
-    ),
-    ...(copy.task
-      ? [
-          numberField('目标数量', copy.task.count, (value) => {
-            copy.task!.count = Math.max(1, Math.round(value));
-            context.changed();
-          }),
-        ]
-      : []),
-  );
-}
-
 export function editMap(content: StoryContent, context: FormContext): HTMLElement[] {
   const editVisitor = (name: string, visitor: MapVisitorContent) =>
     fieldset(
@@ -309,7 +294,6 @@ export function editMap(content: StoryContent, context: FormContext): HTMLElemen
         },
         true,
       ),
-      editTask(visitor.map, context),
       textField(
         '完成后回看初次约定（可留空）',
         visitor.map.completed ?? '',
@@ -361,7 +345,6 @@ function editFollowUps(
           true,
         ),
       ),
-      editTask(followUp.map, context),
       ...(
         [
           ['available', '可再次赴约时的屋内招呼'],

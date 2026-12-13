@@ -20,6 +20,9 @@ import { SemanticMapFlow } from './map/SemanticMapFlow.js';
 import { MapWorldSeed } from './map/MapWorldSeed.js';
 import { MapResultView } from './map/MapResultView.js';
 import { MapStory } from './map/MapStory.js';
+import { MapReading } from './map/MapReading.js';
+import type { ReadingDirector } from '../features/story/application/ReadingDirector.js';
+import { defaultReadingCharacters } from '../features/story/presentation/readingCopy.js';
 import type { Story } from '../features/story/application/Story.js';
 import type { MapDevApi, MapPanelToggle, MapSnapshot } from './map/types.js';
 import { MapCache, type MapCacheStore } from '../features/world/application/cache/MapCache.js';
@@ -44,6 +47,7 @@ export class MapPanel {
   private readonly mapViewport: MapViewport;
   private readonly result: MapResultView;
   private readonly storyMap?: MapStory;
+  private readonly readingMap?: MapReading;
   private storySemantics?: GenerateWorldMapCommand['semantics'];
   private readonly exporter: MapExporter;
   private readonly filterControls: MapFilterControls;
@@ -72,6 +76,7 @@ export class MapPanel {
     worldSeedStore?: WorldSeedStore,
     worldLayoutStore?: SemanticLayoutStore,
     story?: Story,
+    readingDirector?: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>,
   ) {
     this.cache = new MapCache(PERSISTENT_CACHE_TTL, cacheStore);
     this.worldSeed = new MapWorldSeed(worldSeedStore);
@@ -83,7 +88,19 @@ export class MapPanel {
       openNote: (pageId) => this.view.openNote(pageId),
       say: (message) => this.say(message),
     });
-    if (story)
+    if (readingDirector)
+      this.readingMap = new MapReading(
+        this.panel,
+        readingDirector,
+        story?.readingCharacters() ?? defaultReadingCharacters,
+        (pageId) => {
+          if (!this.view.openNote(pageId)) return false;
+          if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
+          return true;
+        },
+        (message) => this.say(message),
+      );
+    else if (story)
       this.storyMap = new MapStory(this.panel, story, (pageId) => {
         if (!this.view.openNote(pageId)) return false;
         if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
@@ -212,6 +229,13 @@ export class MapPanel {
   }
 
   refreshStory(): void {
+    if (this.readingMap) {
+      void this.readingMap.show(
+        this.mapViewport.stageElement,
+        this.isOpen ? this.storySemantics : undefined,
+      );
+      return;
+    }
     this.storyMap?.show(
       this.mapViewport.stageElement,
       this.isOpen ? this.storySemantics : undefined,
@@ -227,6 +251,7 @@ export class MapPanel {
   }
 
   private clearDrawing(): void {
+    this.readingMap?.clear();
     this.storyMap?.clear();
     this.mapViewport.clear();
   }
@@ -354,6 +379,7 @@ export class MapPanel {
     this.snapshot = undefined;
     this.storySemantics = undefined;
     this.panel.hidden = true;
+    this.readingMap?.clear();
     this.storyMap?.clear();
     this.result.clearChronicle();
     this.mapViewport.destroy();

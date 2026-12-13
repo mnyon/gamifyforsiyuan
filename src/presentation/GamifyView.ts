@@ -97,6 +97,8 @@ export class GamifyView {
     worldSeed,
     worldLayout,
     story,
+    resolveCafe,
+    readingDirector,
     coinSkinPreferences,
   }: ViewOptions) {
     this.onOpenNote = onOpenNote;
@@ -172,10 +174,13 @@ export class GamifyView {
       worldSeed,
       worldLayout,
       story,
+      readingDirector,
     );
     if (story) {
       this.storyRoom = new StoryRoom(this.root, story, {
         onReport: () => this.mapPanel.refreshStory(),
+        resolveCafe,
+        talk: (guest) => story.talkReading(guest),
         openNote: (pageId) => {
           if (!this.openNote(pageId)) return false;
           this.mapPanel.close();
@@ -184,7 +189,7 @@ export class GamifyView {
       });
       const cafe = required(this.root, '.cafe-entry');
       cafe.hidden = false;
-      cafe.onclick = () => this.storyRoom?.open();
+      cafe.onclick = () => void this.storyRoom?.open();
     }
     this.adventure = new AdventureView(this, {
       onLoad: onAdventureLoad,

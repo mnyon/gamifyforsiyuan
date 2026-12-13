@@ -1,0 +1,85 @@
+# 阅读邀约（ReadingItem）
+
+阅读邀约是咖啡馆和地图角色的非量化内容。它回答“接下来可以读哪一页”，
+不产生目标、完成状态或 Habitica 奖励。协会委托仍然由 `features/task` 负责。
+
+## 当前阶段
+
+M0–M7 已落地：
+
+- SiYuan 浏览事件已确认可用；
+- 阅读窗口、角色选择器、时段与冷却已实现；
+- 本地状态存储和页面信号读取已实现；
+- 咖啡馆已改为单角色 ReadingItem 体验，不显示旧任务进度或回报；
+- 地图已改为三位角色的 ReadingItem 体验，04:00 重置、消耗和冷却生效；
+- 旧故事任务引擎、`story:*` 任务运行和编辑器任务判定已退役；
+- 旧剧情约定只保留给剧情编辑器试玩，生产界面不再使用。
+- 角色名称、地图头像和阅读模式招呼来自故事配置；空候选页和跨时段换人有反馈。
+
+最终验收覆盖 `npm run check`、`npm run build`、`npm run verify:map`、
+`npm run verify:story` 和 `npm run verify:semantic`。地图/咖啡馆浏览器验证使用
+虚构笔记和账户，不请求真实 Habitica 数据。
+
+## SiYuan 事件
+
+插件监听：
+
+- `loaded-protyle-static`
+- `switch-protyle`
+
+事件 detail 中的 `protyle.block.rootID` 是页面 ID。桌面和移动端编辑器都会发送
+这两个事件。重复的初始加载事件由 `ReadingFlow` 在 5 秒内按页面去重。
+
+## 数据流
+
+```text
+protyle 事件
+  → ReadingFlow
+  → ReadingWindow
+  → ReadingSignalReader（仅窗口内页面）
+  → CharacterSelector
+  → CafePresence / MapPresence
+```
+
+窗口只保存页面 ID、最近访问时间和打开/编辑次数，不保存正文。页面信号在需要
+冻结在场状态时才读取，并且只查询窗口内页面。
+
+## 选择规则
+
+- 少女：情感词密度；深夜提高权重；强情感页面可触发 interrupt。
+- 旅伴：长笔记、结构失衡。
+- 羊女士：极少块数、Table/Image 密度。
+- 公共：大量块但没有足够标题层级；模板、索引、导航和归档页排除。
+
+咖啡馆基础权重为少女 0.6，其余按窗口需求分配；同一时段锁定同一位角色。
+地图每天本地时间 04:00 重置，未点击的角色保持原位；明确打开推荐页后进入
+2 小时或 5 个不同页面的冷却。
+
+少女也属于地图候选角色，不再只出现在咖啡馆。
+
+## 代码位置
+
+| 路径 | 职责 |
+| --- | --- |
+| `src/features/story/domain/ReadingWindow.ts` | 有界阅读窗口 |
+| `src/features/story/domain/ReadingSignal.ts` | 页面结构、情感和权重 |
+| `src/features/story/domain/ReadingSelection.ts` | 角色候选与加权选择 |
+| `src/features/story/domain/ReadingSchedule.ts` | 时段、04:00 日界与冷却 |
+| `src/features/story/domain/ReadingPresence.ts` | 咖啡馆/地图在场状态 |
+| `src/features/story/application/ReadingDirector.ts` | 读取信号并冻结在场状态 |
+| `src/features/story/adapters/LocalReadingStateStore.ts` | 版本化本机存储 |
+| `src/adapters/siyuan/SiYuanReadingSignalReader.ts` | 窗口页面信号查询 |
+| `src/plugin/readingFlow.ts` | 浏览事件采集 |
+| `src/features/story/presentation/StoryRoom.ts` | 单角色咖啡馆与 ReadingItem 展示 |
+| `src/presentation/map/MapReading.ts` | 地图 ReadingItem 标记、气泡和消耗 |
+| `src/features/story/presentation/readingCopy.ts` | 阅读理由和缺省角色视觉 |
+| `tools/verify-reading-cafe.ts` | 单角色咖啡馆浏览器验证 |
+| `tools/verify-reading-map.ts` | 地图 ReadingItem 浏览器验证 |
+
+## 边界
+
+- 阅读窗口和在场状态先按本机保存，不做跨设备同步。
+- 地图 Item 只从当前可见聚落中选页；任意页面锚点需要另立地图层。
+- 正文和情感词不进入诊断日志或持久化状态。
+- 编辑采集通过 `ReadingFlow.recordEdit()` 接入现有编辑记录，只记录当前页面 ID，
+  不读取正文。

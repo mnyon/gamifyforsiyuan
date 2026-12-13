@@ -10,6 +10,7 @@ export interface PluginShutdownHost {
   activitySaveTimer?: ReturnType<typeof setTimeout>;
   editing?: { stop(): void };
   activityLedgerFlow: { stop(): void };
+  readingFlow?: { stop(): void };
   timer?: ReturnType<typeof setInterval>;
   stopQueueTimer(): void;
   scanTimer?: ReturnType<typeof setTimeout>;
@@ -46,6 +47,7 @@ export function beginPluginShutdown(host: PluginShutdownHost): void {
 
   host.editing?.stop();
   host.activityLedgerFlow.stop();
+  host.readingFlow?.stop();
   clearInterval(host.timer);
   host.timer = undefined;
   host.stopQueueTimer();

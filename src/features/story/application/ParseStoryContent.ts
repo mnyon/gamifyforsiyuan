@@ -3,7 +3,6 @@ import {
   storyChoiceKinds,
   storyGuestIds,
   storyGuildCompletions,
-  storyTaskKinds,
   type MapVisitorContent,
   type StoryCharacter,
   type StoryContent,
@@ -12,7 +11,6 @@ import {
   type StoryLayer,
   type StoryPlacement,
   type StoryRoomNote,
-  type StoryTask,
 } from './StoryContent.js';
 
 export const storyAssetName = /^story-[a-z0-9]+(?:-[a-z0-9]+)*\.png$/;
@@ -88,20 +86,14 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     };
   }
 
-  function pageTask(value: unknown, path: string): StoryTask {
-    const task = record(value, path);
-    const kind = storyTaskKinds.find((candidate) => candidate === task.kind);
-    if (!kind) return invalid(path + '.kind', '请选择精简正文或删除块');
-    if (!Number.isSafeInteger(task.count) || (task.count as number) <= 0)
-      return invalid(path + '.count', '数量应为正整数');
-    return { kind, count: task.count as number };
-  }
-
   function character(value: unknown, path: string): StoryCharacter {
     const guest = record(value, path);
     return {
       label: text(guest.label, path + '.label'),
       ...(guest.name !== undefined && { name: text(guest.name, path + '.name') }),
+      ...(guest.mapAvatar !== undefined && {
+        mapAvatar: asset(guest.mapAvatar, path + '.mapAvatar'),
+      }),
       art: layer(guest.art, path + '.art'),
     };
   }
@@ -214,7 +206,6 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
         recalled: text(map.recalled, path + '.map.recalled'),
         completed: text(map.completed, path + '.map.completed'),
         ...(map.revisit !== undefined && { revisit: text(map.revisit, path + '.map.revisit') }),
-        ...(map.task !== undefined && { task: pageTask(map.task, path + '.map.task') }),
       },
       dialogues: { available, invited, reported },
     };
@@ -228,7 +219,12 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       visits.beforeStartingPage === undefined
         ? undefined
         : dialogueId(visits.beforeStartingPage, path + '.dialogues.beforeStartingPage');
+    const reading =
+      visits.reading === undefined
+        ? undefined
+        : dialogueId(visits.reading, path + '.dialogues.reading');
     if (beforeStartingPage) checkForReportChoices([beforeStartingPage], name + '选定起点前的对话');
+    if (reading) checkForReportChoices([reading], name + '阅读模式对话');
     const followUps =
       entry.followUps === undefined
         ? undefined
@@ -253,10 +249,10 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
           completed: text(map.completed, path + '.map.completed'),
         }),
         ...(map.revisit !== undefined && { revisit: text(map.revisit, path + '.map.revisit') }),
-        ...(map.task !== undefined && { task: pageTask(map.task, path + '.map.task') }),
       },
       dialogues: {
         ...(beforeStartingPage && { beforeStartingPage }),
+        ...(reading && { reading }),
         invited,
         reported: dialogueId(visits.reported, path + '.dialogues.reported'),
       },

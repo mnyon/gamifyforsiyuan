@@ -14,6 +14,7 @@ import {
   type MapVisitorProgress,
   type StoryProgress,
 } from '../domain/StoryProgress.js';
+import type { CafePresence } from '../domain/ReadingPresence.js';
 import {
   reachableDialogues,
   storyGuildCompletions,
@@ -25,30 +26,12 @@ import {
   type StoryGuest,
   type StoryRoomFacts,
   type StoryRoomView,
-  type StoryTask,
-  type StoryTaskStatus,
+  type ReadingCharacterVisuals,
 } from './StoryContent.js';
 
 export interface StoryStore {
   read(): StoryProgress;
   update(change: (current: StoryProgress) => StoryProgress): Promise<void>;
-}
-
-export interface StoryTaskProgress {
-  current: number;
-  target: number;
-  completed: boolean;
-}
-
-export interface StoryTaskPort {
-  start(input: { key: string; pageId: string; task: StoryTask }): Promise<void>;
-  cancel(key: string): Promise<void>;
-  refresh(key: string): Promise<StoryTaskProgress | undefined>;
-  status(key: string): StoryTaskProgress | undefined;
-}
-
-export function storyTaskKey(visitor: MapVisitorId, followUpId?: string): string {
-  return `story:${visitor}:${followUpId ?? 'first'}`;
 }
 
 export interface StoryStartingPage {
@@ -59,7 +42,6 @@ export interface StoryStartingPage {
 export interface StoryMapEncounter extends StoryEncounter {
   startingPage?: StoryStartingPage;
   agreement?: string;
-  task?: StoryTaskStatus;
   completed?: string;
   avatar: string;
   label: string;
@@ -97,7 +79,6 @@ export class Story {
     private readonly store: StoryStore,
     private readonly content: StoryContent,
     private readonly readRoomFacts?: () => StoryRoomFacts,
-    private readonly tasks?: StoryTaskPort,
   ) {
     this.dialogues = new Map(content.dialogues.map((dialogue) => [dialogue.id, dialogue]));
   }
@@ -118,7 +99,7 @@ export class Story {
       );
       if (!encounter) continue;
       const { avatar, label } = content.map;
-      const { nearby, recalled, confirmed, agreement, completed, task } =
+      const { nearby, recalled, confirmed, agreement, completed } =
         followUp?.content.map ?? content.map;
       result.push({
         ...encounter,
@@ -127,7 +108,6 @@ export class Story {
           title: locations.find(({ pageId }) => pageId === progress.pageId)?.title,
         },
         agreement,
-        task: this.taskStatus(task, encounter.visitor, followUp?.content.id),
         completed: progress?.reported ? completed : undefined,
         avatar,
         label,
@@ -166,62 +146,49 @@ export class Story {
   }
 
   async select(encounter: StoryEncounter, pageId: string): Promise<void> {
-    const key = storyTaskKey(encounter.visitor, encounter.followUpId);
-    const task = this.taskFor(encounter.visitor, encounter.followUpId);
-    let started = false;
-    if (task && this.tasks) {
-      await this.tasks.start({ key, pageId, task });
-      started = true;
-    }
-    try {
-      await this.store.update((current) => {
-        const visitor = current.encounters[encounter.visitor];
-        const { followUpId } = encounter;
-        const previous = followUpId ? followUpProgress(visitor, followUpId) : visitor;
-        if (
-          !previous &&
-          followUpId !== currentFollowUp(this.mapVisitor(encounter.visitor), visitor)?.content.id
-        )
-          throw new Error('这次约定暂时不可用。');
-        return recordEncounter(
-          current,
-          encounter.visitor,
-          chooseStartingPage(previous, encounter, pageId),
-          followUpId,
-        );
-      });
-    } catch (error) {
-      if (started) await this.tasks?.cancel(key);
-      throw error;
-    }
+    await this.store.update((current) => {
+      const visitor = current.encounters[encounter.visitor];
+      const { followUpId } = encounter;
+      const previous = followUpId ? followUpProgress(visitor, followUpId) : visitor;
+      if (
+        !previous &&
+        followUpId !== currentFollowUp(this.mapVisitor(encounter.visitor), visitor)?.content.id
+      )
+        throw new Error('这次约定暂时不可用。');
+      return recordEncounter(
+        current,
+        encounter.visitor,
+        chooseStartingPage(previous, encounter, pageId),
+        followUpId,
+      );
+    });
   }
 
-  room(): StoryRoomView {
+  room(presence?: CafePresence): StoryRoomView {
     const progress = this.store.read();
     const { cafe } = this.content;
     const reunion = this.cafeReunion(progress);
-    const regular: StoryGuest = { ...cafe.regular, id: 'cafe-regular' };
-    const guests: StoryGuest[] = [
-      reunion ? { ...regular, art: { ...regular.art, asset: reunion.sprite } } : regular,
-    ];
+    const guildNote = this.readRoomFacts?.().guildCommissionCompleted ? cafe.guildNote : undefined;
+    if (presence)
+      return {
+        background: cafe.background,
+        guests: [this.guestFor(presence.characterId, reunion)],
+        props: presence.characterId === 'cafe-regular' ? (reunion?.props ?? []) : [],
+        guildNote,
+        ...(presence.item && { readingItem: presence.item }),
+      };
+    const guests: StoryGuest[] = [this.guestFor('cafe-regular', reunion)];
     for (const id of mapVisitorIds) {
       const visitor = this.mapVisitor(id);
       if (this.visitorGreeting(visitor, progress.encounters[id]))
         guests.push({ ...visitor.guest, id });
     }
-    const guildNote = this.readRoomFacts?.().guildCommissionCompleted ? cafe.guildNote : undefined;
     return { background: cafe.background, guests, props: reunion?.props ?? [], guildNote };
   }
 
   talk(guest: StoryGuest['id']): StoryConversation | undefined {
     const progress = this.store.read();
-    const completed = this.readRoomFacts?.().guildCompletedTypes ?? [];
-    const guildTopics = storyGuildCompletions.flatMap((type) => {
-      const topic = this.content.cafe.guildTopics?.[type];
-      return topic?.guest === guest && completed.includes(type)
-        ? [{ label: topic.label, dialogue: this.dialogueById(topic.dialogue) }]
-        : [];
-    });
+    const guildTopics = this.guildTopicsFor(guest);
     if (guest === 'cafe-regular')
       return {
         ...this.dialogueById(
@@ -236,10 +203,54 @@ export class Story {
       greeting && {
         ...this.dialogueById(greeting.id),
         followUpId: greeting.followUpId,
-        agreement: this.pendingAgreement(guest, visitor, visitorProgress, greeting.followUpId),
+        agreement: this.pendingAgreement(visitor, visitorProgress, greeting.followUpId),
         guildTopics,
       }
     );
+  }
+
+  /** Cafe reading mode deliberately bypasses legacy agreements and report choices. */
+  talkReading(guest: StoryGuest['id']): StoryConversation | undefined {
+    const guildTopics = this.guildTopicsFor(guest);
+    if (guest === 'cafe-regular')
+      return {
+        ...this.dialogueById(
+          this.cafeReunion(this.store.read())?.dialogue ?? this.content.cafe.firstDialogue,
+        ),
+        guildTopics,
+      };
+    const visitor = this.mapVisitor(guest);
+    const dialogueId = visitor.dialogues.reading ?? visitor.dialogues.beforeStartingPage;
+    if (!dialogueId) return undefined;
+    const dialogue = this.dialogueById(dialogueId);
+    return {
+      ...dialogue,
+      choices: dialogue.choices.filter(({ kind }) => kind !== 'report-tidying'),
+      guildTopics,
+    };
+  }
+
+  readingCharacters(): ReadingCharacterVisuals {
+    const regularName = this.content.cafe.regular.name ?? '少女';
+    const sheepName = this.content.sheep.guest.name ?? '羊女士';
+    const partnerName = this.content.partner.guest.name ?? '旅伴';
+    return {
+      'cafe-regular': {
+        name: regularName,
+        avatar: this.content.cafe.regular.mapAvatar ?? this.content.cafe.regular.art.asset,
+        label: `查看${regularName}`,
+      },
+      'map-visitor': {
+        name: sheepName,
+        avatar: this.content.sheep.map.avatar,
+        label: this.content.sheep.map.label,
+      },
+      'trail-partner': {
+        name: partnerName,
+        avatar: this.content.partner.map.avatar,
+        label: this.content.partner.map.label,
+      },
+    };
   }
 
   chooseGuildTopic(dialogueId: string, choiceId: string): StoryDialogue {
@@ -260,7 +271,6 @@ export class Story {
     const agreement =
       choice.kind !== 'report-tidying' && guest !== 'cafe-regular'
         ? this.pendingAgreement(
-            guest,
             this.mapVisitor(guest),
             this.store.read().encounters[guest],
             followUpId,
@@ -277,12 +287,6 @@ export class Story {
         : visitor.dialogues.invited;
       if (!invited || !reachableDialogues([invited], this.dialogues, true).has(dialogueId))
         throw new Error('请在对应约定的交谈中回报。');
-      const task = this.taskFor(guest, followUpId);
-      if (task && this.tasks) {
-        const key = storyTaskKey(guest, followUpId);
-        const status = await this.tasks.refresh(key);
-        if (status && !status.completed) throw new Error('这项整理还没有完成。');
-      }
       await this.store.update((progress) => {
         const visitorProgress = progress.encounters[guest];
         const previous = followUpId
@@ -298,8 +302,23 @@ export class Story {
     return visitor === 'map-visitor' ? this.content.sheep : this.content.partner;
   }
 
+  private guestFor(id: StoryGuest['id'], reunion: ReturnType<Story['cafeReunion']>): StoryGuest {
+    if (id !== 'cafe-regular') return { ...this.mapVisitor(id).guest, id };
+    const regular: StoryGuest = { ...this.content.cafe.regular, id };
+    return reunion ? { ...regular, art: { ...regular.art, asset: reunion.sprite } } : regular;
+  }
+
+  private guildTopicsFor(guest: StoryGuest['id']): NonNullable<StoryConversation['guildTopics']> {
+    const completed = this.readRoomFacts?.().guildCompletedTypes ?? [];
+    return storyGuildCompletions.flatMap((type) => {
+      const topic = this.content.cafe.guildTopics?.[type];
+      return topic?.guest === guest && completed.includes(type)
+        ? [{ label: topic.label, dialogue: this.dialogueById(topic.dialogue) }]
+        : [];
+    });
+  }
+
   private pendingAgreement(
-    visitorId: MapVisitorId,
     visitor: MapVisitorContent,
     progress: MapVisitorProgress | undefined,
     followUpId?: string,
@@ -313,31 +332,8 @@ export class Story {
       mapCopy && {
         pageId: selected.pageId,
         text: mapCopy.agreement,
-        task: this.taskStatus(mapCopy.task, visitorId, followUpId),
       }
     );
-  }
-
-  private taskFor(visitor: MapVisitorId, followUpId?: string): StoryTask | undefined {
-    const content = this.mapVisitor(visitor);
-    return followUpId
-      ? content.followUps?.find(({ id }) => id === followUpId)?.map.task
-      : content.map.task;
-  }
-
-  private taskStatus(
-    task: StoryTask | undefined,
-    visitor: MapVisitorId,
-    followUpId?: string,
-  ): StoryTaskStatus | undefined {
-    if (!task || !this.tasks) return undefined;
-    const progress = this.tasks.status(storyTaskKey(visitor, followUpId));
-    return {
-      label: task.kind === 'reduce-text' ? '精简正文' : '删除内容块',
-      current: progress?.current ?? 0,
-      target: task.count,
-      completed: progress?.completed ?? false,
-    };
   }
 
   private visitorGreeting(content: MapVisitorContent, progress: MapVisitorProgress | undefined) {

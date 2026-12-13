@@ -2,6 +2,10 @@
 
 A café, a note map, and daily commissions inside SiYuan.
 
+The café and map characters now point to a page from your recent reading window.
+These encounters are read-next invitations, not completable tasks; the Guild remains
+the place for measurable commissions and Habitica rewards.
+
 Visit the café, explore your note map, use local editing feedback, and take on Todo, writing, or trimming commissions without an account. Connect Habitica with your User ID and API Token to use your Habitica character and earn account rewards.
 
 ![Your Habitica character in SiYuan](images/01-companion.png)

@@ -1,12 +1,27 @@
 /** The host supplies these APIs. Keep this contract limited to the APIs this plugin uses. */
 declare module 'siyuan' {
+  export interface ProtylePluginEventDetail {
+    protyle?: {
+      block?: {
+        rootID?: string;
+      };
+    };
+  }
   export class Plugin {
     name: string;
     app: object;
     setting: { open(): void };
     eventBus: {
       on(name: 'ws-main', listener: (event: CustomEvent<{ cmd?: string }>) => void): void;
+      on(
+        name: 'loaded-protyle-static' | 'loaded-protyle-dynamic' | 'switch-protyle',
+        listener: (event: CustomEvent<ProtylePluginEventDetail>) => void,
+      ): void;
       off(name: 'ws-main', listener: (event: CustomEvent<{ cmd?: string }>) => void): void;
+      off(
+        name: 'loaded-protyle-static' | 'loaded-protyle-dynamic' | 'switch-protyle',
+        listener: (event: CustomEvent<ProtylePluginEventDetail>) => void,
+      ): void;
     };
     addIcons(svg: string): void;
     addDock(options: {

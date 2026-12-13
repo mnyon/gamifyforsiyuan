@@ -25,9 +25,14 @@ src/
     application/      # Entity、端口、生成用例与笔记到命令的映射
     adapters/         # 思源采集、算法适配器、SVG 渲染
     createWorldMapGenerator.ts  # 浏览器装配根
+  features/story/
+    domain/           # 故事进展、阅读窗口、ReadingItem、时段与冷却
+    application/      # 故事投影、ReadingDirector、端口
+    adapters/         # 本机故事记录与阅读状态
+    presentation/     # StoryRoom、阅读文案和素材
   adapters/
     habitica/         # HTTP 客户端、缓存、限流、所用响应字段校验
-    siyuan/           # JSON 文件传输、TODO/更新时间查询、外部时间统计读取
+    siyuan/           # JSON 文件传输、TODO/更新时间查询、阅读信号读取
     TransportObserver.ts # 思源与 Habitica 的脱敏传输观测类型
   presentation/       # GamifyView 壳层、CaretLight 编辑光、RewardEffects 奖励反馈、SceneFeedback 场景反馈、flow 活动丝绸带、avatar 图层构建、DOM 访问与图标；基础/活动/反馈/冒险/布局 CSS 由 css.ts 装配
   plugin/
@@ -36,6 +41,7 @@ src/
     adventureFlow.ts  # 角色、商店、技能、背包和宝箱流程
     connectionFlow.ts # 共享/本机凭据与 Habitica 会话
     guildFlow.ts      # 冒险家协会观察与命令
+    readingFlow.ts    # 页面打开/编辑事件写入本机阅读窗口
     progressFlow.ts   # Todo 扫描、编辑记录、持久化与本地点击校正
     rewardFlow.ts     # 奖励结算、核对、队列计时与重连退避
     viewFlow.ts       # 主视图渲染、打开和手动刷新
@@ -70,7 +76,14 @@ progress.json 保持 version 1、原有字段与奖励规则。奖励收据允�
 
 协会通过 `TaskSource` 读取待办与笔记数据。组合根提供当前可用的奖励账号，协会按抽取时的轮次归属领取委托。本地待办、续写、精简和账号委托共用目标推进与持久化，只有账号委托的完成记录会登记到 Habitica 奖励队列。协会印记按已完成类型写入同一份进度快照，展示读取已保存的状态。
 
-咖啡屋从组合根读取已保存的协会印记类型，并由故事配置将印记投影为可选话题。话题可以浏览台词和分支，交谈进度和地图约定的写入仍由原有动作负责。
+咖啡屋和地图角色由 `ReadingDirector` 从本机阅读窗口、页面结构信号和时段/冷却规则
+解析为冻结的 cafe presence 与 map presence。展示层只消费这些冻结结果；页面打开和
+编辑由 `readingFlow.ts` 记录，正文和情感词不进入进度文件。协会印记仍由故事配置
+投影为咖啡馆话题。
+
+旧故事约定只保留给剧情编辑器试玩。`story:*` 任务运行已退役，启动时由
+`retireStoryTaskRuns()` 从 `progress.json` 清理；故事存档升级为 v5，继续读取
+v1–v4 并保留已完成对话和旧页面记录。
 
 连接层持有可选的 Habitica 会话，并处理认证失败、临时断线与恢复。协会使用已有账号委托的归属继续本地记录，远端结算要求当前会话可用。手动刷新优先落地思源进度，再刷新可用的账号能力。
 
@@ -79,6 +92,9 @@ progress.json 保持 version 1、原有字段与奖励规则。奖励收据允�
 奖励与连接的核对历史写入 `data/storage/petal/gamify-for-siyuan/reward-audit.json`（最近 200 条，不含 User ID、Token 或笔记正文）。后台补齐队列按 1/2/5/10 分钟退避重连；凭据被拒绝后停止自动重连，等待用户重新连接。
 
 金币外观写入 `data/storage/petal/gamify-for-siyuan/appearance.json`，并保存带时间戳的本机缓存；启动时选择较新的副本，写入失败时保留较新的本机选择。
+
+阅读窗口、咖啡馆在场状态和地图冷却保存在当前设备的本机存储中，不写入
+`progress.json`，也不随工作空间同步。其中只保存页面 ID、时间、选择结果和冷却状态。
 
 旅人地图册的世界种子写入 `data/storage/petal/gamify-for-siyuan/world-seed.json`。种子首次生成时创建，之后笔记和引用变化只更新地图语义与世界志，不重新随机地形；删除该文件会主动建立新的世界骨架。
 
@@ -108,6 +124,10 @@ npm run build              # dist/package.zip
 npm run build:test         # dist/package-test.zip
 npm run verify:activity    # 桌面/手机输入、IME、光标、金币与清理
 npm run verify:adventure   # 桌面/手机技能、背包、商店、宝箱
+npm run verify:map         # 地图、咖啡馆 ReadingItem 与窄屏
+npm run verify:story       # 剧情编辑器路由、试玩、保存冲突
+npm run verify:semantic    # 语义布局预览
+npm run verify:chronicle   # 世界志配置与渲染
 ```
 
 check 分别使用 tsconfig.json、tsconfig.tools.json、tsconfig.tests.json，全部继承 strict。测试中的损坏 JSON 通过 unknown 或显式 invalidFixture 输入，不用 any、ts-ignore 或 ts-nocheck 隐藏错误；局部宿主替身只实现该场景实际使用的接口。

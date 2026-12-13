@@ -5,6 +5,8 @@
     "firstDialogue": "cafe-greeting",
     "regular": {
       "label": "和窗边的常客交谈",
+      "name": "少女",
+      "mapAvatar": "story-regular-looking.png",
       "art": { "asset": "story-regular-quiet.png", "x": 43, "y": 24, "width": 25 }
     },
     "reunion": {
@@ -51,11 +53,11 @@
       "recalled": "我还记得我们挑的那一页。待会儿到屋里坐吧。",
       "confirmed": "好，就从这一页开始。等你想歇歇了，到屋里找我。",
       "agreement": "把这一页的一小段压缩一下，至少减少 40 字，意思不变。",
-      "task": { "kind": "reduce-text", "count": 40 },
       "completed": "这段我们收紧了。下次翻到这里，应该更容易读完。"
     },
     "dialogues": {
       "beforeStartingPage": "visitor-by-the-table",
+      "reading": "reading-sheep-by-the-table",
       "invited": "visitor-asks-about-starting-page",
       "reported": "visitor-remembers-report"
     }
@@ -73,11 +75,11 @@
       "recalled": "我们挑的路还在这儿。想歇脚的话，我在屋里。",
       "confirmed": "好，我记住这条路了。等你把那处多余的内容删掉，回屋跟我说一声。",
       "agreement": "在这页里删掉一个已经多余或重复的块。文本、列表项或空块都可以。",
-      "task": { "kind": "remove-blocks", "count": 1 },
       "revisit": "又走到「{title}」了。上回你替这页清掉了一处多余的东西，读起来轻了些。"
     },
     "dialogues": {
       "beforeStartingPage": "partner-by-the-stove",
+      "reading": "reading-partner-by-the-stove",
       "invited": "partner-asks-about-the-trail",
       "reported": "partner-remembers-the-trail"
     },
@@ -87,7 +89,6 @@
         "map": {
           "nearby": "我在「{title}」停了一会儿。有些话可以再收紧一点。要不要挑一页？",
           "agreement": "把这页的一段话压短，至少减少 40 字，保留原意。",
-          "task": { "kind": "reduce-text", "count": 40 },
           "confirmed": "好，就把那段收紧。等你改完，炉边见。",
           "recalled": "我们挑的那一页还在。压缩好了，就回炉边告诉我。",
           "completed": "那段已经收紧了。哪天想接着走，就从这里出发。"
@@ -174,6 +175,14 @@
       "choices": []
     },
     {
+      "id": "reading-sheep-by-the-table",
+      "lines": [
+        { "id": "folded-pages", "text": "桌上的餐巾我叠好了。刚翻到一页很轻的字，像还没坐稳。" },
+        { "id": "points-softly", "text": "要不要去看看？不看也没关系，它会在那儿。" }
+      ],
+      "choices": []
+    },
+    {
       "id": "visitor-asks-about-starting-page",
       "lines": [
         { "id": "remembered-road", "text": "我把本子带进来了。外头那条路，我还记得。" },
@@ -229,6 +238,14 @@
           "text": "这边暖一点。我把椅子挪过来了，来坐吧。等你有一页想接着读，就到旅人地图册找我的头像。",
           "sprite": "story-partner-looking.png"
         }
+      ],
+      "choices": []
+    },
+    {
+      "id": "reading-partner-by-the-stove",
+      "lines": [
+        { "id": "warm-seat", "text": "炉边暖一点。我刚翻到一页，觉得你会想看一眼。" },
+        { "id": "wait-for-you", "text": "不用急着走。想读的时候，再打开就好。" }
       ],
       "choices": []
     },

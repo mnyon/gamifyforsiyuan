@@ -1,4 +1,5 @@
 import { mapVisitorIds } from '../domain/StoryProgress.js';
+import type { ReadingCharacterId, ReadingItem } from '../domain/ReadingTypes.js';
 
 export interface StoryPlacement {
   x: number;
@@ -33,8 +34,18 @@ interface StoryGuildTopic {
 export interface StoryCharacter {
   label: string;
   name?: string;
+  /** Optional map avatar; cafe art is used when omitted. */
+  mapAvatar?: string;
   art: StoryLayer;
 }
+
+export interface ReadingCharacterVisual {
+  name: string;
+  avatar: string;
+  label: string;
+}
+
+export type ReadingCharacterVisuals = Readonly<Record<ReadingCharacterId, ReadingCharacterVisual>>;
 
 export interface StoryGuest extends StoryCharacter {
   id: (typeof storyGuestIds)[number];
@@ -45,6 +56,7 @@ export interface StoryRoomView {
   props: readonly StoryLayer[];
   guests: readonly StoryGuest[];
   guildNote?: StoryRoomNote;
+  readingItem?: ReadingItem;
 }
 
 export interface StoryLine {
@@ -83,23 +95,8 @@ export function reachableDialogues(
 
 export interface StoryConversation extends StoryDialogue {
   followUpId?: string;
-  agreement?: { pageId: string; text?: string; task?: StoryTaskStatus };
+  agreement?: { pageId: string; text?: string };
   guildTopics?: readonly { label: string; dialogue: StoryDialogue }[];
-}
-
-export const storyTaskKinds = ['reduce-text', 'remove-blocks'] as const;
-export type StoryTaskKind = (typeof storyTaskKinds)[number];
-
-export interface StoryTask {
-  kind: StoryTaskKind;
-  count: number;
-}
-
-export interface StoryTaskStatus {
-  label: string;
-  current: number;
-  target: number;
-  completed: boolean;
 }
 
 export interface MapInvitationCopy {
@@ -107,7 +104,6 @@ export interface MapInvitationCopy {
   recalled: string;
   confirmed: string;
   agreement?: string;
-  task?: StoryTask;
   completed?: string;
   revisit?: string;
 }
@@ -124,7 +120,12 @@ export interface MapVisitorContent {
     avatar: string;
     label: string;
   };
-  dialogues: { beforeStartingPage?: string; invited: string; reported: string };
+  dialogues: {
+    beforeStartingPage?: string;
+    reading?: string;
+    invited: string;
+    reported: string;
+  };
   followUps?: StoryFollowUp[];
 }
 

@@ -6,7 +6,6 @@ import { DEFAULT_STORY_CONTENT } from '../src/features/story/application/Default
 import { parseStoryContent } from '../src/features/story/application/ParseStoryContent.js';
 import { LocalStoryStore } from '../src/features/story/adapters/LocalStoryStore.js';
 import type { StoryGuildCompletion } from '../src/features/story/application/StoryContent.js';
-import type { StoryTaskPort, StoryTaskProgress } from '../src/features/story/application/Story.js';
 
 const locations = [
   { pageId: 'c', regionId: 'north', title: 'Third page', incomingReferences: 4, childCount: 0 },
@@ -144,57 +143,15 @@ test('guild topics require known completion types, guests and read-only dialogue
   );
 });
 
-test('map tasks start on page selection and gate the story report until complete', async () => {
+test('legacy story selection and report no longer start or gate a task run', async () => {
   const storage = memoryStorage();
   const store = new LocalStoryStore('workspace', storage);
-  const statuses = new Map<string, StoryTaskProgress>();
-  const starts: Array<{ key: string; pageId: string; kind: string; count: number }> = [];
-  const tasks: StoryTaskPort = {
-    async start({ key, pageId, task }) {
-      starts.push({ key, pageId, kind: task.kind, count: task.count });
-      statuses.set(key, { current: 0, target: task.count, completed: false });
-    },
-    async cancel(key) {
-      statuses.delete(key);
-    },
-    async refresh(key) {
-      return statuses.get(key);
-    },
-    status(key) {
-      return statuses.get(key);
-    },
-  };
-  const story = new Story(store, DEFAULT_STORY_CONTENT, undefined, tasks);
+  const story = new Story(store, DEFAULT_STORY_CONTENT);
   const partner = story.map(locations).find(({ visitor }) => visitor === 'trail-partner');
   assert.ok(partner);
-  assert.deepEqual(partner.task, {
-    label: '删除内容块',
-    current: 0,
-    target: 1,
-    completed: false,
-  });
   await story.select(partner, partner.anchor.pageId);
-  assert.deepEqual(starts, [
-    {
-      key: 'story:trail-partner:first',
-      pageId: partner.anchor.pageId,
-      kind: 'remove-blocks',
-      count: 1,
-    },
-  ]);
   const pending = story.talk('trail-partner');
-  assert.equal(pending?.agreement?.task?.completed, false);
-  await assert.rejects(
-    story.choose('trail-partner', 'partner-asks-about-the-trail', 'report'),
-    /还没有完成/,
-  );
-  statuses.set('story:trail-partner:first', {
-    current: 1,
-    target: 1,
-    completed: true,
-  });
-  const completed = story.talk('trail-partner');
-  assert.equal(completed?.agreement?.task?.completed, true);
+  assert.equal(pending?.agreement?.pageId, partner.anchor.pageId);
   await story.choose('trail-partner', 'partner-asks-about-the-trail', 'report');
   assert.equal(story.talk('trail-partner')?.id, 'partner-welcomes-back');
 });
@@ -445,9 +402,9 @@ test('the story parser identifies invalid branches, duplicate IDs, missing image
   assert.throws(() => parseStoryContent(draft, new Set()), /找不到素材/);
   draft.cafe.regular.art.x = 99;
   assert.throws(() => parseStoryContent(draft), /cafe.regular.art.*画面内/);
-  const withTask = structuredClone(DEFAULT_STORY_CONTENT);
-  withTask.partner.map.task = { kind: 'remove-blocks', count: 0 };
-  assert.throws(() => parseStoryContent(withTask), /partner.map.task.count.*正整数/);
+  const readingReport = structuredClone(DEFAULT_STORY_CONTENT);
+  readingReport.sheep.dialogues.reading = readingReport.sheep.dialogues.invited;
+  assert.throws(() => parseStoryContent(readingReport), /阅读模式对话/);
 });
 
 test('a branch with a map report cannot be reached from either cafe regular greeting', () => {
@@ -615,7 +572,7 @@ test('a completed v3 agreement makes the next map invitation available without r
   await reopened.choose('trail-partner', dialogue.id, 'report', dialogue.followUpId);
   await reopened.choose('trail-partner', dialogue.id, 'report', dialogue.followUpId);
   assert.equal(storage.writes, 3);
-  assert.equal(JSON.parse(storage.getItem('workspace:story') ?? '{}').version, 4);
+  assert.equal(JSON.parse(storage.getItem('workspace:story') ?? '{}').version, 5);
   assert.deepEqual(store.read().encounters['trail-partner'], {
     ...first,
     followUps: { [followUpId]: { anchorPageId: 'a', pageId: 'c', reported: true } },

@@ -233,15 +233,6 @@ export class MapStory {
       agreement.textContent = encounter.agreement;
       this.card.append(agreement);
     }
-    if (encounter.task) {
-      const task = encounter.task;
-      const progress = document.createElement('p');
-      progress.className = 'story-task-progress';
-      progress.textContent = task.completed
-        ? `${task.label}已完成，可以回咖啡屋回报。`
-        : `${task.label}进度：${task.current} / ${task.target}`;
-      this.card.append(progress);
-    }
     if (startingPage) {
       line.textContent = encounter.completed ?? encounter.recalled;
       this.addStartingPageButton(startingPage, line);
