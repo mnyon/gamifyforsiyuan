@@ -68,20 +68,26 @@ const sql = (stmt: string) => {
   const visiblePages = pages.slice(0, pageCount);
   const fullLibrary = pageCount === pages.length;
   if (stmt.includes('COUNT(*) AS pages')) {
+    const updated = visiblePages.map((page) => page.updated).sort();
     return [
       {
         pages: visiblePages.length,
-        updated_total: '12012012000000',
-        updated_min: '20260201000000',
-        updated_max: '20260201000000',
+        updated_total: String(
+          visiblePages.reduce((sum, page) => sum + Number(page.updated || 0), 0),
+        ),
+        updated_min: updated[0] ?? '',
+        updated_max: updated.at(-1) ?? '',
         title_chars: 24,
         path_chars: 36,
-        tag_entries: 6,
-        asset_entries: 0,
-        ids: visiblePages.map((page) => page.id).join('|'),
+        min_id: visiblePages[0]?.id ?? '',
+        max_id: visiblePages.at(-1)?.id ?? '',
       },
     ];
   }
+  if (stmt.includes('COUNT(*) AS total FROM spans') && !stmt.includes('json_group_array'))
+    return [{ total: 6 }];
+  if (stmt.includes('COUNT(*) AS total FROM assets') && !stmt.includes('json_group_array'))
+    return [{ total: 0 }];
   if (stmt.includes('pairs.source_box')) return fullLibrary ? regionReferences : [];
   if (stmt.includes('SELECT id,box,content AS title')) {
     const cursor = /AND id>'([^']+)'/.exec(stmt)?.[1];
@@ -420,6 +426,28 @@ try {
   await verifyEmptyLibrary(page);
   pageCount = 1;
   await verifySingleNoteLibrary(page, pages[0]);
+  const cacheWritesBefore = await page.evaluate(
+    () => (window as unknown as { __mapWrites: { cache: number } }).__mapWrites.cache,
+  );
+  pages[0].updated = '20260301000000';
+  await page.evaluate(
+    (workspace) =>
+      (window as unknown as { __remountMapView(key: string): void }).__remountMapView(workspace),
+    'verify-content-only-map',
+  );
+  await page.locator('.map-toggle').click();
+  await page
+    .locator('.map-panel .map-status')
+    .filter({ hasText: '正文变化不影响地图结构' })
+    .waitFor();
+  assert.equal(
+    await page.evaluate(
+      () => (window as unknown as { __mapWrites: { cache: number } }).__mapWrites.cache,
+    ),
+    cacheWritesBefore,
+  );
+  await page.locator('.map-panel [data-close]').click();
+  pages[0].updated = '20260201000000';
   await verifyConnectionOnboarding(page);
   assert.deepEqual(errors, []);
   console.log('Formal semantic map open passed');

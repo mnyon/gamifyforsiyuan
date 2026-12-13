@@ -129,7 +129,7 @@ https://kenney.nl/assets/cartography-pack
 
 素材或排布规则改变会改变 SVG 输出，因此必须让旧缓存失效：
 
-- 当前地图缓存 key 版本为 `map-v16`；
+- 当前地图缓存 key 版本为 `map-v18`；
 - 后续添加素材包时，应把 `symbolPackId` 一并写入缓存 key；
 - 不要只依赖缓存 TTL。
 

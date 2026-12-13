@@ -131,16 +131,18 @@ copy(JSON.stringify(window.__gamifyMapLog, null, 2))
 
 埋点应保持低噪声：只在状态变化时记录，不要在每个 `pointermove` 上刷日志。
 
-地图缓存可查看 `fingerprint-cache-hit`、`fingerprint-miss` 和
-`fingerprint-failed`。它们分别表示轻量指纹命中、内容已变化需要完整采集，
-以及当前内核不支持该优化而回退到正常采集。
+地图缓存可查看 `stale-cache-hit`、`fingerprint-cache-hit`、`fingerprint-miss`、
+`fingerprint-failed`、`refresh-scheduled` 和 `refresh-started`。
+`stale-cache-hit` 表示已经先显示上次地图，随后才做指纹校验；`fingerprint-miss`
+表示进入刷新策略，`refresh-scheduled` 记录延迟毫秒数，`refresh-started` 表示后台
+刷新真正开始；`fingerprint-failed` 表示当前内核不支持该优化而回退。
 
 ### 地图开发者命令
 
 地图打开后，控制台可使用：
 
 ```js
-window.__gamifyMapDev.refresh();
+window.__gamifyMapDev.refresh(); // 强制立即刷新，忽略智能延迟和冷却
 window.__gamifyMapDev.resetView();
 window.__gamifyMapDev.exportSvg();
 window.__gamifyMapDev.exportPng();

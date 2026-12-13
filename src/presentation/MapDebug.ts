@@ -17,12 +17,15 @@ export type MapDebugEvent =
   | 'hit:leave'
   | 'open-note'
   | 'print'
+  | 'refresh-scheduled'
+  | 'refresh-started'
   | 'semantic-layout'
   | 'semantic-layout-failed'
   | 'show'
   | 'snapshot-export'
   | 'snapshot-hit'
   | 'snapshot-import'
+  | 'stale-cache-hit'
   | 'world-seed-read-failed'
   | 'world-seed-write-failed';
 
@@ -69,12 +72,15 @@ const EVENT_NAMES = new Set<MapDebugEvent>([
   'hit:leave',
   'open-note',
   'print',
+  'refresh-scheduled',
+  'refresh-started',
   'semantic-layout',
   'semantic-layout-failed',
   'show',
   'snapshot-export',
   'snapshot-hit',
   'snapshot-import',
+  'stale-cache-hit',
   'world-seed-read-failed',
   'world-seed-write-failed',
 ]);

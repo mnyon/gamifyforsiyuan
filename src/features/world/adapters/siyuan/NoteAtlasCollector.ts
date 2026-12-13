@@ -6,93 +6,43 @@
  * knows SiYuan SQL/API shapes.
  */
 import type { NoteAtlas, NoteLink, NoteRegionReference } from '../../domain/NoteAtlas.js';
+import type { MapFingerprint } from '../../application/cache/MapFingerprint.js';
 import {
   beginTransport,
   failedTransportOutcome,
   siyuanEndpoint,
 } from '../../../../adapters/TransportObserver.js';
+import {
+  assertActive,
+  batchSize,
+  count,
+  id,
+  object,
+  quote,
+  rows,
+  sql,
+  string,
+  text,
+  type ProgressOptions,
+  type SiYuanPost,
+} from './NoteAtlasSql.js';
+import { enrichPageStats, readPageMetadata } from './NoteAtlasPageStats.js';
 
-export interface SiYuanPost {
-  (path: string, body: object): Promise<unknown>;
-}
-const batchSize = 256;
-const idPattern = /^\d{14}-[a-z0-9]{7}$/;
+export type { SiYuanPost } from './NoteAtlasSql.js';
 
-export interface CollectNoteAtlasOptions {
+const summaryBatchSize = 20_000;
+const referenceSummaryLimit = 100_000;
+const edgeBatchSize = 5_000;
+
+export interface CollectNoteAtlasOptions extends ProgressOptions {
   /** 'summary' skips full edge materialisation and fills incoming counts instead. */
   references?: 'full' | 'summary';
-  onProgress?: (message: string) => void;
-  shouldStop?: () => boolean;
 }
 
-export interface NoteAtlasFingerprint {
-  pageCount: number;
-  referenceCount: number;
+export interface NoteAtlasFingerprint extends MapFingerprint {
   /** Compact content digest used as the first cache key. */
   digest: string;
 }
-
-type ProgressOptions = Pick<CollectNoteAtlasOptions, 'onProgress' | 'shouldStop'>;
-
-function assertActive(options: ProgressOptions): void {
-  if (!options.shouldStop?.()) return;
-  const error = new Error('采集已取消');
-  error.name = 'AbortError';
-  throw error;
-}
-
-function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('Invalid SiYuan response');
-  return value as Record<string, unknown>;
-}
-
-function rows(value: unknown) {
-  if (!Array.isArray(value)) throw new Error('Invalid SiYuan row list');
-  return value.map(object);
-}
-
-function string(value: unknown) {
-  if (typeof value !== 'string') throw new Error('Invalid SiYuan text field');
-  return value;
-}
-
-function text(value: unknown) {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' && Number.isSafeInteger(value)) return String(value);
-  throw new Error('Invalid SiYuan text field');
-}
-
-function id(value: unknown) {
-  if (typeof value !== 'string' || !idPattern.test(value)) throw new Error('Invalid SiYuan ID');
-  return value;
-}
-
-function count(value: unknown) {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
-    throw new Error('Invalid SiYuan count');
-  return value;
-}
-
-const quote = (value: string) => "'" + id(value) + "'";
-
-function sql(post: SiYuanPost, stmt: string) {
-  return post('/api/query/sql', { stmt, mode: 'readonly' }).then(rows);
-}
-
-function timestamp(value: unknown): string | undefined {
-  return typeof value === 'string' && /^\d{14}$/.test(value) ? value : undefined;
-}
-
-function parentPageId(value: unknown, pageId: string): string | null | undefined {
-  if (typeof value !== 'string') return;
-  const parts = value.split('/').filter(Boolean);
-  if (parts.pop() !== pageId + '.sy') return;
-  const parent = parts.at(-1);
-  return parent === undefined ? null : idPattern.test(parent) ? parent : undefined;
-}
-
-const json = (value: unknown): unknown => JSON.parse(string(value));
 
 export function createSiYuanPost(): SiYuanPost {
   return async (path, body) => {
@@ -216,19 +166,31 @@ export async function readNoteLinks(
 export async function readIncomingCounts(
   post: SiYuanPost,
   notebookIds: readonly string[],
+  options: ProgressOptions = {},
 ): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   if (!notebookIds.length) return counts;
   const scope = [...new Set(notebookIds)].map(quote).join(',');
-  const rows = await sql(
-    post,
-    `SELECT t.root_id AS id,COUNT(*) AS total
-     FROM refs r JOIN blocks s ON s.id=r.root_id JOIN blocks t ON t.id=r.def_block_id
-     JOIN blocks d ON d.id=t.root_id
-     WHERE s.type='d' AND d.type='d' AND s.box IN (${scope}) AND d.box IN (${scope}) AND r.root_id<>t.root_id
-     GROUP BY t.root_id ORDER BY t.root_id`,
-  );
-  for (const row of rows) counts.set(id(row.id), count(row.total));
+  let after = '';
+  for (;;) {
+    assertActive(options);
+    const cursor = after ? ` AND t.root_id>${quote(after)}` : '';
+    const rows = await sql(
+      post,
+      `SELECT t.root_id AS id,COUNT(*) AS total
+       FROM refs r JOIN blocks s ON s.id=r.root_id JOIN blocks t ON t.id=r.def_block_id
+       JOIN blocks d ON d.id=t.root_id
+       WHERE s.type='d' AND d.type='d' AND s.box IN (${scope}) AND d.box IN (${scope}) AND r.root_id<>t.root_id${cursor}
+       GROUP BY t.root_id ORDER BY t.root_id LIMIT ${summaryBatchSize}`,
+    );
+    for (const row of rows) {
+      const pageId = id(row.id);
+      if (pageId <= after) throw new Error('SiYuan incoming cursor did not advance');
+      counts.set(pageId, count(row.total));
+      after = pageId;
+    }
+    if (rows.length < summaryBatchSize) break;
+  }
   return counts;
 }
 
@@ -261,9 +223,11 @@ export interface NoteReferenceSummary {
 export async function readReferenceSummary(
   post: SiYuanPost,
   notebookIds: readonly string[],
+  options: ProgressOptions = {},
 ): Promise<NoteReferenceSummary> {
   if (!notebookIds.length) return { referenceCount: 0, regionReferences: [] };
-  const scope = [...new Set(notebookIds)].map(quote).join(',');
+  assertActive(options);
+  const allowed = new Set(notebookIds);
   const rows = await sql(
     post,
     `SELECT pairs.source_box AS source,pairs.target_box AS target,COUNT(*) AS total
@@ -271,17 +235,19 @@ export async function readReferenceSummary(
        SELECT s.box AS source_box,d.box AS target_box
        FROM refs r JOIN blocks s ON s.id=r.root_id JOIN blocks t ON t.id=r.def_block_id
        JOIN blocks d ON d.id=t.root_id
-       WHERE s.type='d' AND d.type='d' AND s.box IN (${scope}) AND d.box IN (${scope}) AND r.root_id<>t.root_id
+       WHERE s.type='d' AND d.type='d' AND r.root_id<>t.root_id
        GROUP BY r.root_id,t.root_id
      ) pairs
      GROUP BY pairs.source_box,pairs.target_box
-     ORDER BY pairs.source_box,pairs.target_box`,
+     ORDER BY pairs.source_box,pairs.target_box
+     LIMIT ${referenceSummaryLimit}`,
   );
   let referenceCount = 0;
   const regionReferences: NoteRegionReference[] = [];
   for (const row of rows) {
     const sourceNotebookId = id(row.source);
     const targetNotebookId = id(row.target);
+    if (!allowed.has(sourceNotebookId) || !allowed.has(targetNotebookId)) continue;
     const total = count(row.total);
     referenceCount += total;
     if (sourceNotebookId !== targetNotebookId) {
@@ -295,14 +261,51 @@ export async function readReferenceSummary(
 export async function readRegionReferenceCounts(
   post: SiYuanPost,
   notebookIds: readonly string[],
+  options: ProgressOptions = {},
 ): Promise<NoteRegionReference[]> {
-  return (await readReferenceSummary(post, notebookIds)).regionReferences;
+  return (await readReferenceSummary(post, notebookIds, options)).regionReferences;
 }
 
 /**
  * Read only the data needed to identify an unchanged atlas. This is the cache
  * fast path: it avoids page metadata, tag, asset and incoming-count batches.
  */
+function fingerprintHash(version: string, values: readonly string[]): string {
+  let hash = 0x811c9dc5;
+  const feed = (value: string) => {
+    for (let index = 0; index < value.length; index++) {
+      hash ^= value.charCodeAt(index);
+      hash = Math.imul(hash, 0x01000193);
+    }
+  };
+  feed(version);
+  for (const value of values) feed('\u0000' + value);
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function emptyFingerprint(): NoteAtlasFingerprint {
+  const notebookDigest = fingerprintHash('atlas-notebooks-v1', []);
+  const structuralDigest = fingerprintHash('atlas-structural-v1', []);
+  const contentDigest = fingerprintHash('atlas-content-v1', []);
+  return {
+    pageCount: 0,
+    referenceCount: 0,
+    notebookDigest,
+    structuralDigest,
+    contentDigest,
+    minId: '',
+    maxId: '',
+    tagEntries: 0,
+    assetEntries: 0,
+    updatedTotal: '0',
+    updatedMin: '',
+    updatedMax: '',
+    titleChars: 0,
+    pathChars: 0,
+    digest: structuralDigest,
+  };
+}
+
 export async function readNoteAtlasFingerprint(
   post: SiYuanPost,
   options: ProgressOptions = {},
@@ -314,12 +317,11 @@ export async function readNoteAtlasFingerprint(
     .map((row) => ({ id: id(row.id), name: string(row.name) }))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (!notebooks.length) {
-    return { pageCount: 0, referenceCount: 0, digest: '0' };
+    return emptyFingerprint();
   }
 
-  const scope = notebooks.map((book) => quote(book.id)).join(',');
   const notebookIds = notebooks.map((book) => book.id);
-  const [stats, referenceSummary] = await Promise.all([
+  const [stats, tagStats, assetStats, referenceSummary] = await Promise.all([
     sql(
       post,
       `SELECT COUNT(*) AS pages,
@@ -328,50 +330,66 @@ export async function readNoteAtlasFingerprint(
         COALESCE(MAX(updated),'') AS updated_max,
         COALESCE(SUM(length(content)),0) AS title_chars,
         COALESCE(SUM(length(path)),0) AS path_chars,
-        (SELECT COUNT(*) FROM spans WHERE box IN (${scope})
-          AND content<>'' AND instr(' ' || type || ' ', ' tag ')>0) AS tag_entries,
-        (SELECT COUNT(*) FROM assets WHERE box IN (${scope}) AND path<>'') AS asset_entries,
-        (SELECT group_concat(id,'|') FROM (
-          SELECT id FROM blocks WHERE type='d' AND box IN (${scope}) ORDER BY id
-        )) AS ids
-       FROM blocks WHERE type='d' AND box IN (${scope})`,
+        COALESCE(MIN(id),'') AS min_id,
+        COALESCE(MAX(id),'') AS max_id
+       FROM blocks WHERE type='d'`,
     ),
-    readReferenceSummary(post, notebookIds),
+    sql(
+      post,
+      `SELECT COUNT(*) AS total FROM spans
+       WHERE content<>'' AND instr(' ' || type || ' ', ' tag ')>0`,
+    ),
+    sql(post, `SELECT COUNT(*) AS total FROM assets WHERE path<>''`),
+    readReferenceSummary(post, notebookIds, options),
   ]);
   if (stats.length !== 1) throw new Error('Invalid SiYuan atlas fingerprint');
+  if (tagStats.length !== 1 || assetStats.length !== 1)
+    throw new Error('Invalid SiYuan atlas fingerprint');
 
   const row = stats[0];
   const pageCount = count(row.pages);
-  const ids = row.ids === null ? '' : string(row.ids).split('|').filter(Boolean).sort().join('|');
   const updatedTotal = text(row.updated_total);
   const updatedMin = text(row.updated_min);
   const updatedMax = text(row.updated_max);
   const titleChars = count(row.title_chars);
   const pathChars = count(row.path_chars);
-  const tagEntries = count(row.tag_entries);
-  const assetEntries = count(row.asset_entries);
+  const minId = text(row.min_id);
+  const maxId = text(row.max_id);
+  const tagEntries = count(tagStats[0].total);
+  const assetEntries = count(assetStats[0].total);
   const { referenceCount, regionReferences } = referenceSummary;
 
-  let hash = 0x811c9dc5;
-  const feed = (value: string) => {
-    for (let index = 0; index < value.length; index++) {
-      hash ^= value.charCodeAt(index);
-      hash = Math.imul(hash, 0x01000193);
-    }
-  };
-  feed('atlas-fingerprint-v1');
-  for (const notebook of notebooks) feed(`n:${notebook.id}:${notebook.name}`);
-  feed(
-    `p:${pageCount}:${updatedTotal}:${updatedMin}:${updatedMax}:${titleChars}:${pathChars}:${tagEntries}:${assetEntries}:${referenceCount}`,
+  const notebookDigest = fingerprintHash(
+    'atlas-notebooks-v1',
+    notebooks.map((notebook) => `${notebook.id}:${notebook.name}`),
   );
-  feed(`ids:${ids}`);
-  for (const reference of regionReferences) {
-    feed(`rr:${reference.sourceNotebookId}:${reference.targetNotebookId}:${reference.count}`);
-  }
+  const structuralDigest = fingerprintHash('atlas-structural-v1', [
+    `nb:${notebookDigest}`,
+    `p:${pageCount}:${minId}:${maxId}:${referenceCount}:${tagEntries}:${assetEntries}:${titleChars}:${pathChars}`,
+    ...regionReferences.map(
+      (reference) =>
+        `rr:${reference.sourceNotebookId}:${reference.targetNotebookId}:${reference.count}`,
+    ),
+  ]);
+  const contentDigest = fingerprintHash('atlas-content-v1', [
+    `c:${updatedTotal}:${updatedMin}:${updatedMax}`,
+  ]);
   return {
     pageCount,
     referenceCount,
-    digest: (hash >>> 0).toString(16).padStart(8, '0'),
+    notebookDigest,
+    structuralDigest,
+    contentDigest,
+    minId,
+    maxId,
+    tagEntries,
+    assetEntries,
+    updatedTotal,
+    updatedMin,
+    updatedMax,
+    titleChars,
+    pathChars,
+    digest: structuralDigest,
   };
 }
 
@@ -393,23 +411,48 @@ export async function readNoteLinksBetween(
       .slice(start, start + batchSize)
       .map(quote)
       .join(',');
-    const rows = await sql(
-      post,
-      `SELECT r.root_id AS source,t.root_id AS target,COUNT(*) AS weight,
-        SUM(CASE WHEN t.id=t.root_id THEN 1 ELSE 0 END) AS direct
-       FROM refs r JOIN blocks s ON s.id=r.root_id JOIN blocks t ON t.id=r.def_block_id
-       JOIN blocks d ON d.id=t.root_id
-       WHERE s.type='d' AND d.type='d' AND s.box IN (${scope}) AND d.box IN (${scope})
-         AND r.root_id<>t.root_id AND r.root_id IN (${batch}) AND t.root_id IN (${allPages})
-       GROUP BY r.root_id,t.root_id ORDER BY r.root_id,t.root_id`,
-    );
-    for (const row of rows) {
-      const sourceId = id(row.source);
-      const targetId = id(row.target);
-      const weight = count(row.weight);
-      const directCount = count(row.direct);
-      if (!weight || directCount > weight) throw new Error('Invalid SiYuan reference aggregate');
-      references.push({ sourceId, targetId, count: weight, directCount });
+    let afterEdge: { sourceId: string; targetId: string } | undefined;
+    for (;;) {
+      assertActive(options);
+      const cursor = afterEdge
+        ? ` AND (r.root_id>${quote(afterEdge.sourceId)} OR (r.root_id=${quote(afterEdge.sourceId)} AND t.root_id>${quote(afterEdge.targetId)}))`
+        : '';
+      const rows = await sql(
+        post,
+        `SELECT r.root_id AS source,t.root_id AS target,COUNT(*) AS weight,
+          SUM(CASE WHEN t.id=t.root_id THEN 1 ELSE 0 END) AS direct
+         FROM refs r JOIN blocks s ON s.id=r.root_id JOIN blocks t ON t.id=r.def_block_id
+         JOIN blocks d ON d.id=t.root_id
+         WHERE s.type='d' AND d.type='d' AND s.box IN (${scope}) AND d.box IN (${scope})
+           AND r.root_id<>t.root_id AND r.root_id IN (${batch}) AND t.root_id IN (${allPages})${cursor}
+         GROUP BY r.root_id,t.root_id ORDER BY r.root_id,t.root_id LIMIT ${edgeBatchSize}`,
+      );
+      const ordered = [...rows].sort(
+        (a, b) =>
+          (String(a.source) < String(b.source)
+            ? -1
+            : String(a.source) > String(b.source)
+              ? 1
+              : 0) ||
+          (String(a.target) < String(b.target) ? -1 : String(a.target) > String(b.target) ? 1 : 0),
+      );
+      for (const row of ordered) {
+        const sourceId = id(row.source);
+        const targetId = id(row.target);
+        if (
+          afterEdge &&
+          (sourceId < afterEdge.sourceId ||
+            (sourceId === afterEdge.sourceId && targetId <= afterEdge.targetId))
+        ) {
+          throw new Error('SiYuan reference cursor did not advance');
+        }
+        const weight = count(row.weight);
+        const directCount = count(row.direct);
+        if (!weight || directCount > weight) throw new Error('Invalid SiYuan reference aggregate');
+        afterEdge = { sourceId, targetId };
+        references.push({ sourceId, targetId, count: weight, directCount });
+      }
+      if (rows.length < edgeBatchSize) break;
     }
     options.onProgress?.(
       `正在读取聚落引用：${Math.min(start + batchSize, pages.length)}/${pages.length}`,
@@ -432,105 +475,14 @@ export async function collectNoteAtlas(
   const notebooks = rows(catalog.notebooks)
     .filter((row) => !row.closed)
     .map((row) => ({ id: id(row.id), name: string(row.name) }));
-  const pages: NoteAtlas['pages'] = [];
-  if (!notebooks.length) return { notebooks, pages, references: [] };
+  if (!notebooks.length) return { notebooks, pages: [], references: [] };
   options.onProgress?.(`已发现 ${notebooks.length} 个笔记本`);
 
-  const scope = notebooks.map((book) => quote(book.id)).join(',');
-  let afterPage = '';
-  for (;;) {
-    assertActive(options);
-    const cursor = afterPage ? ' AND id>' + quote(afterPage) : '';
-    const batch = await sql(
-      post,
-      `SELECT id,box,content AS title,hpath,path AS storage_path,created,updated FROM blocks WHERE type='d' AND box IN (${scope})${cursor} ORDER BY id LIMIT ${batchSize}`,
-    );
-    if (!batch.length) break;
-    for (const row of batch) {
-      const pageId = id(row.id);
-      if (pageId <= afterPage) throw new Error('SiYuan page cursor did not advance');
-      pages.push({
-        id: pageId,
-        notebookId: id(row.box),
-        title: string(row.title),
-        characters: 0,
-        path: row.hpath == null ? undefined : string(row.hpath),
-        created: timestamp(row.created),
-        updated: timestamp(row.updated),
-        parentPageId: parentPageId(row.storage_path, pageId),
-      });
-      afterPage = pageId;
-    }
-    options.onProgress?.(`正在读取文档：已读取 ${pages.length} 篇`);
-  }
-
-  for (let start = 0; start < pages.length; start += batchSize) {
-    assertActive(options);
-    const batch = pages.slice(start, start + batchSize);
-    const ids = batch.map((page) => quote(page.id)).join(',');
-    const inBatch = `box IN (${scope}) AND root_id IN (${ids})`;
-    const [sizes, tags, assets] = await Promise.all([
-      sql(
-        post,
-        `SELECT root_id AS id,SUM(chars) AS chars,
-         SUM(CASE WHEN type<>'d' THEN total ELSE 0 END) AS body_blocks,
-         json_group_object(type,total) FILTER (WHERE type<>'d') AS block_counts
-       FROM (SELECT root_id,type,COUNT(*) AS total,COALESCE(SUM(length(content)),0) AS chars
-             FROM blocks WHERE ${inBatch} GROUP BY root_id,type ORDER BY root_id,type)
-       GROUP BY root_id ORDER BY root_id LIMIT ${batchSize}`,
-      ),
-      sql(
-        post,
-        `SELECT root_id AS id,json_group_array(content) AS tags
-       FROM (SELECT DISTINCT root_id,content FROM spans WHERE ${inBatch}
-             AND content<>'' AND instr(' ' || type || ' ', ' tag ')>0 ORDER BY root_id,content)
-       GROUP BY root_id ORDER BY root_id LIMIT ${batchSize}`,
-      ),
-      sql(
-        post,
-        `SELECT root_id AS id,json_group_array(json_object('path',path,'count',total)) AS assets
-       FROM (SELECT root_id,path,COUNT(*) AS total FROM assets WHERE ${inBatch}
-             AND path<>'' GROUP BY root_id,path ORDER BY root_id,path)
-       GROUP BY root_id ORDER BY root_id LIMIT ${batchSize}`,
-      ),
-    ]);
-    const byId = new Map(sizes.map((row) => [id(row.id), row]));
-    const tagsById = new Map(
-      tags.map((row) => {
-        const values = json(row.tags);
-        if (!Array.isArray(values)) throw new Error('Invalid SiYuan tags');
-        return [id(row.id), values.map(string)];
-      }),
-    );
-    const assetsById = new Map(
-      assets.map((row) => [
-        id(row.id),
-        rows(json(row.assets)).map((asset) => ({
-          path: string(asset.path),
-          count: count(asset.count),
-        })),
-      ]),
-    );
-    for (const page of batch) {
-      page.tags = tagsById.get(page.id) ?? [];
-      page.assets = assetsById.get(page.id) ?? [];
-      const size = byId.get(page.id);
-      if (!size) continue;
-      page.characters = count(size.chars);
-      page.bodyBlocks = count(size.body_blocks);
-      page.blockCounts = Object.fromEntries(
-        Object.entries(object(json(size.block_counts))).map(([type, total]) => [
-          type,
-          count(total),
-        ]),
-      );
-    }
-    options.onProgress?.(
-      `正在统计页面：${Math.min(start + batchSize, pages.length)}/${pages.length}`,
-    );
-  }
-
+  const notebookIds = new Set(notebooks.map((book) => book.id));
+  const pages = await readPageMetadata(post, notebookIds, options);
   if (!pages.length) return { notebooks, pages, references: [] };
+  await enrichPageStats(post, pages, options);
+
   const capturedPages = new Set(pages.map((page) => page.id));
 
   if (options.references === 'summary') {
@@ -538,8 +490,8 @@ export async function collectNoteAtlas(
     options.onProgress?.('正在汇总引用关系…');
     const notebookIds = notebooks.map((book) => book.id);
     const [incoming, referenceSummary] = await Promise.all([
-      readIncomingCounts(post, notebookIds),
-      readReferenceSummary(post, notebookIds),
+      readIncomingCounts(post, notebookIds, options),
+      readReferenceSummary(post, notebookIds, options),
     ]);
     const { referenceCount, regionReferences } = referenceSummary;
     for (const page of pages) page.incomingReferences = incoming.get(page.id) ?? 0;

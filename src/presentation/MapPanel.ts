@@ -26,6 +26,7 @@ import { defaultReadingCharacters } from '../features/story/presentation/reading
 import type { Story } from '../features/story/application/Story.js';
 import type { MapDevApi, MapPanelToggle, MapSnapshot } from './map/types.js';
 import { MapCache, type MapCacheStore } from '../features/world/application/cache/MapCache.js';
+import type { MapRefreshPlan } from '../features/world/application/cache/MapRefreshPolicy.js';
 import type { ChronicleFacts } from '../features/world/application/chronicle/ChronicleFacts.js';
 import type { Timings } from '../features/world/application/shared/GenerationTelemetry.js';
 import type { NoteAtlas } from '../features/world/domain/NoteAtlas.js';
@@ -60,6 +61,8 @@ export class MapPanel {
   private readonly semanticMap: SemanticMapFlow;
   private readonly openFlow: MapOpenFlow;
   private busy = false;
+  private refreshDirty = false;
+  private refreshTimer?: number;
   private run = 0;
   private controller?: AbortController;
   private lastCommand?: GenerateWorldMapCommand;
@@ -193,6 +196,10 @@ export class MapPanel {
       setLoading: (value) => this.mapViewport.setLoading(value),
       clear: () => this.clearDrawing(),
       clearChronicle: () => this.result.clearChronicle(),
+      scheduleRefresh: (plan) => this.scheduleRefresh(plan),
+      markRefreshed: () => {
+        this.refreshDirty = false;
+      },
     });
     required(this.panel, '[data-export-image]').onclick = () => this.exporter.exportImage();
     required(this.panel, '[data-close]').onclick = () => this.close(true);
@@ -269,7 +276,37 @@ export class MapPanel {
 
   // --- Panel lifecycle ----------------------------------------------------
   async open(force = false): Promise<void> {
-    if (!force && this.snapshot && Date.now() - this.snapshot.storedAt <= SNAPSHOT_TTL) {
+    return this.runOpen(force, false);
+  }
+
+  private scheduleRefresh(plan: MapRefreshPlan): void {
+    this.clearRefreshTimer();
+    this.refreshDirty = plan.action === 'schedule';
+    if (plan.action !== 'schedule') return;
+    const delay = Math.max(0, plan.delayMs);
+    this.refreshTimer = window.setTimeout(() => {
+      this.refreshTimer = undefined;
+      if (!this.isOpen || this.busy || this.view.destroyed) return;
+      void this.runOpen(true, true).finally(() => {
+        this.refreshDirty = false;
+      });
+    }, delay);
+  }
+
+  private clearRefreshTimer(): void {
+    if (this.refreshTimer === undefined) return;
+    window.clearTimeout(this.refreshTimer);
+    this.refreshTimer = undefined;
+  }
+
+  private async runOpen(force: boolean, background: boolean): Promise<void> {
+    this.clearRefreshTimer();
+    if (
+      !force &&
+      !this.refreshDirty &&
+      this.snapshot &&
+      Date.now() - this.snapshot.storedAt <= SNAPSHOT_TTL
+    ) {
       mapDebug('snapshot-hit', { pages: this.snapshot.pages });
       this.view.reportDiagnostic({
         event: 'map',
@@ -311,22 +348,33 @@ export class MapPanel {
       }
       return;
     }
+    if (background) {
+      mapDebug('refresh-started', { hasSnapshot: Boolean(this.snapshot) });
+    }
     this.filterRunner.abort();
-    this.currentAtlas = undefined;
-    this.filterControls.hide();
-    this.lastCommand = undefined;
+    if (!background) {
+      this.currentAtlas = undefined;
+      this.filterControls.hide();
+      this.lastCommand = undefined;
+    }
     const run = ++this.run;
     const controller = new AbortController();
     this.controller = controller;
     const active = () => run === this.run && !this.view.destroyed && !controller.signal.aborted;
     this.busy = true;
     this.trigger.disabled = true;
-    this.reveal();
-    this.mapViewport.setLoading(true);
-    this.lastSvg = undefined;
-    this.say('正在检查地图缓存……');
+    if (background) {
+      this.say('正在更新地图……');
+    } else {
+      this.reveal();
+      this.mapViewport.setLoading(true);
+      this.lastSvg = undefined;
+      this.say('正在检查地图缓存……');
+    }
     try {
-      await this.openFlow.open(force, active, controller.signal);
+      await this.openFlow.open(force, active, controller.signal, {
+        preserveOnFailure: background,
+      });
     } finally {
       if (run === this.run) {
         this.busy = false;
@@ -346,6 +394,7 @@ export class MapPanel {
 
   // --- Close and teardown -------------------------------------------------
   close(restoreFocus = false): boolean {
+    this.clearRefreshTimer();
     if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
     this.mapViewport.cancelPendingClick();
     this.trigger.disabled = false;
@@ -363,6 +412,7 @@ export class MapPanel {
   }
 
   destroy(): void {
+    this.clearRefreshTimer();
     const global = globalThis as { __gamifyMapDev?: MapDevApi };
     if (global.__gamifyMapDev === this.devApi) delete global.__gamifyMapDev;
     this.devApi = undefined;

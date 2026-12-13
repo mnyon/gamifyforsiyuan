@@ -63,6 +63,10 @@ export async function verifySingleNoteLibrary(
   await map.click();
 
   const panel = page.locator('.map-panel');
+  await panel
+    .locator('.map-status')
+    .filter({ hasText: /(?:已生成|已从缓存加载) · 1 篇笔记/ })
+    .waitFor();
   const marker = panel.locator('[data-story-visitor="trail-partner"]');
   await marker.getByRole('button', { name: '查看旅伴' }).click();
   assert.equal(await marker.getAttribute('data-anchor-page-id'), note.id);
