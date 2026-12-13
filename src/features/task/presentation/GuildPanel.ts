@@ -78,6 +78,11 @@ export interface GuildSnapshot {
   localOnly: boolean;
 }
 
+export interface GuildRenderOptions {
+  /** Hide the completed run card after its celebration and show the guild board instead. */
+  completedRunDismissed?: boolean;
+}
+
 function progressOf(goal: ObjectiveProgress): string {
   if ('items' in goal) return goal.items.map(progressOf).join(' · ');
   if ('matchedIds' in goal)
@@ -148,12 +153,15 @@ export function renderGuild(
   snapshot: GuildSnapshot,
   submit: (command: GuildCommand) => void,
   openBlock: (id: string) => boolean,
+  { completedRunDismissed = false }: GuildRenderOptions = {},
 ) {
   const { day, round, run, busy, enabled, preferences, localOnly } = snapshot;
+  const visibleRun = completedRunDismissed ? undefined : run;
   const list = panel.querySelector('.guild-offers')!;
   const actions = panel.querySelector('.guild-actions')!;
   const hint = panel.querySelector('.guild-heading p')!;
   const controls = panel.querySelector<HTMLElement>('.guild-preferences')!;
+  panel.dataset.completed = String(completedRunDismissed);
   panel.querySelector('.back')!.textContent = localOnly ? '← 返回' : '← 返回角色';
   renderMarks(panel, snapshot.completedTypes);
   renderHistory(panel, snapshot.history);
@@ -185,31 +193,41 @@ export function renderGuild(
     return node;
   };
   const fresh = canDrawGuildRound(day, round, run);
+  const completed = !!run?.completion;
+  const drawLabel = completed ? '抽取下一轮委托' : '抽取今日委托';
   hint.textContent = !enabled
     ? '请等待主窗口的进度载入后再操作。'
-    : run?.completion && !fresh
-      ? '今日委托已完成，下一轮明天开放。'
-      : run && !run.completion
+    : completed && !completedRunDismissed
+      ? '本次委托已完成，可以继续抽取下一轮。'
+      : run && !completed
         ? '进行中的委托可以免费放弃。'
         : !round || fresh
           ? localOnly
-            ? '从思源笔记和未完成的待办中抽取今日委托。'
-            : '抽取今日委托，选择其中一张。'
+            ? completed
+              ? '从思源笔记和未完成的待办中抽取下一轮委托。'
+              : '从思源笔记和未完成的待办中抽取今日委托。'
+            : completed
+              ? '抽取下一轮委托，选择其中一张。'
+              : '抽取今日委托，选择其中一张。'
           : round.rerolled
             ? '本轮免费重抽已用完。'
             : '选择一张委托，本轮可免费重抽一次。';
   const localDraw = fresh ? localOnly : round?.local === true;
   const canDraw = localDraw || guildTypesEnabled(preferences).length > 0;
-  if (fresh && canDraw) actions.append(button('抽取今日委托', { kind: 'draw' }));
+  if (fresh && canDraw) actions.append(button(drawLabel, { kind: 'draw' }));
   else if (!fresh && round && !run && !round.rerolled && canDraw)
     actions.append(button('免费重抽', { kind: 'reroll', roundId: round.id }));
-  if (!canDraw && !run && enabled) hint.textContent = '开启至少一种任务类型才能抽取新委托。';
+  if (!canDraw && enabled && (!run || completed))
+    hint.textContent = completed
+      ? '开启至少一种任务类型才能抽取下一轮委托。'
+      : '开启至少一种任务类型才能抽取新委托。';
   if (!round || (fresh && !run)) return;
   if (!run && round.cards && round.cards.length < 3 && canDraw)
     hint.textContent = '当前候选较少，可从现有任务中选择。';
   if (!run && !fresh && localOnly && !round.local && enabled)
     hint.textContent = '可继续领取本轮委托，Habitica 奖励将在重连后结算。';
-  for (const id of run ? [run.definitionId] : round.offerIds) {
+  const offerIds = completedRunDismissed ? [] : run ? [run.definitionId] : round.offerIds;
+  for (const id of offerIds) {
     const offer = guildOffer(id, round);
     const cardDetails = guildCard(round, id);
     if (!offer) continue;
@@ -276,18 +294,19 @@ export function renderGuild(
       note.textContent = '打开笔记';
       copy.append(note);
     }
-    if (run) {
+    if (visibleRun) {
       const progress = document.createElement('p');
       progress.className = 'guild-progress';
-      progress.textContent = run.completion
-        ? run.accountId === null
+      progress.textContent = visibleRun.completion
+        ? visibleRun.accountId === null
           ? '任务已完成 · 已记入本地进度'
-          : run.rewards.some((spec) => spec.kind === 'habitica-score')
+          : visibleRun.rewards.some((spec) => spec.kind === 'habitica-score')
             ? '任务已完成 · 已登记 Habitica 奖励'
             : '任务已完成 · 已登记限时奖励加成'
-        : progressOf(run.objective);
+        : progressOf(visibleRun.objective);
       copy.append(progress);
-      if (!run.completion) copy.append(button('放弃任务', { kind: 'abandon', runId: run.id }));
+      if (!visibleRun.completion)
+        copy.append(button('放弃任务', { kind: 'abandon', runId: visibleRun.id }));
     } else if (round.skipped.includes(id)) {
       const skipped = document.createElement('p');
       skipped.className = 'guild-progress';
@@ -302,5 +321,5 @@ export function renderGuild(
     list.append(card);
   }
   if (!run && round.rerolled && round.skipped.length === round.offerIds.length)
-    hint.textContent = '本轮委托已全部跳过，下一轮明天开放。';
+    hint.textContent = '本轮委托已全部跳过，明天可再抽取。';
 }

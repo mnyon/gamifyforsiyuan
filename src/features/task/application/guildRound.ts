@@ -348,7 +348,10 @@ export function drawGuildRound(
 }
 
 export function canDrawGuildRound(day: string, round?: GuildRound, run?: TaskRun): boolean {
-  return !round || (round.day < day && (!run || !!run.completion));
+  // Completing the claimed run opens the next round immediately. Without a
+  // completion, a drawn round stays in place until it is claimed or the day
+  // changes, so the free reroll and abandonment rules cannot be bypassed.
+  return !round || !!run?.completion || (round.day < day && !run);
 }
 
 export function validateGuildRound(value: unknown): asserts value is GuildRound {

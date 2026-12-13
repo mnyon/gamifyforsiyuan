@@ -7,6 +7,7 @@ import {
   type GuildSnapshot,
 } from '../../task/presentation/GuildPanel.js';
 import type { GuildCommand } from '../../task/application/guildRound.js';
+import { calendarDay } from '../../progress/domain/TodoProgress.js';
 import type {
   CompanionUser,
   CompanionContent,
@@ -56,6 +57,9 @@ export class AdventureView {
   private readonly guildButton: HTMLButtonElement;
   private readonly onGuildCommand?: AdventureOptions['onGuildCommand'];
   private guildSignature = '';
+  private readonly guildCelebrated = new Set<string>();
+  private readonly guildDismissed = new Set<string>();
+  private guildCompletionTimer?: number;
   private guild?: GuildSnapshot;
   element: HTMLDivElement;
   overlay: HTMLDivElement;
@@ -279,26 +283,53 @@ export class AdventureView {
   }
   private updateGuild() {
     if (this.page !== 'guild' || !this.guild || !this.onGuildCommand) return;
-    const signature = JSON.stringify(this.guild);
-    if (this.guildSignature === signature) return;
-    this.guildSignature = signature;
+    const { day, run } = this.guild;
+    const completionKey = run?.completion ? `${run.id}:${run.completion.completedAt}` : undefined;
+    const completedDay = run?.completion ? calendarDay(run.completion.completedAt) : undefined;
+    const staleCompletion = !!completionKey && !!completedDay && completedDay < day;
+    const completedRunDismissed =
+      !!completionKey && (staleCompletion || this.guildDismissed.has(completionKey));
+    const signature = JSON.stringify([this.guild, completedRunDismissed]);
+    if (this.guildSignature !== signature) {
+      this.guildSignature = signature;
+      const panel = required(this.element, '.adventure-guild');
+      renderGuild(
+        panel,
+        this.guild,
+        (command) => {
+          const status = required(panel, '.guild-status');
+          status.textContent = '';
+          void this.onGuildCommand?.(command).catch((error) => {
+            status.textContent = errorMessage(error);
+          });
+        },
+        (id) => {
+          if (!this.view.openNote(id)) return false;
+          this.view.close();
+          return true;
+        },
+        { completedRunDismissed },
+      );
+    }
+    if (
+      completionKey &&
+      !staleCompletion &&
+      !this.guildCelebrated.has(completionKey) &&
+      !this.view.card.hidden
+    ) {
+      this.guildCelebrated.add(completionKey);
+      this.celebrateGuildCompletion(completionKey);
+    }
+  }
+  private celebrateGuildCompletion(completionKey: string) {
     const panel = required(this.element, '.adventure-guild');
-    renderGuild(
-      panel,
-      this.guild,
-      (command) => {
-        const status = required(panel, '.guild-status');
-        status.textContent = '';
-        void this.onGuildCommand?.(command).catch((error) => {
-          status.textContent = errorMessage(error);
-        });
-      },
-      (id) => {
-        if (!this.view.openNote(id)) return false;
-        this.view.close();
-        return true;
-      },
-    );
+    this.view.guildComplete(panel);
+    clearTimeout(this.guildCompletionTimer);
+    this.guildCompletionTimer = window.setTimeout(() => {
+      this.guildCompletionTimer = undefined;
+      this.guildDismissed.add(completionKey);
+      this.updateGuild();
+    }, 3200);
   }
   update({
     user,
@@ -438,6 +469,7 @@ export class AdventureView {
     this.chestOverlay.reveal();
   }
   destroy() {
+    clearTimeout(this.guildCompletionTimer);
     this.chestOverlay.destroy();
     document.removeEventListener('keydown', this.keydown, true);
   }

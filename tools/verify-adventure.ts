@@ -10,6 +10,7 @@ import {
   adventureUser,
   adventureShops,
 } from '../tests/fixtures/adventure-fixture.js';
+import type { GuildSnapshot } from '../src/features/task/presentation/GuildPanel.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(
   process.env.GAMIFY_RENDER_NODE_MODULES
@@ -579,6 +580,74 @@ try {
       await localGuildPanel.getByRole('button', { name: '抽取今日委托' }).isVisible(),
       true,
     );
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const completedGuild = await page.evaluate((): GuildSnapshot => {
+      const completedAt = Date.now();
+      const run: NonNullable<GuildSnapshot['run']> = {
+        accountId: null,
+        id: 'guild-complete-test',
+        definitionId: 'todo-1',
+        startedAt: completedAt - 60_000,
+        observedAt: completedAt,
+        objective: {
+          kind: 'page-text-delta',
+          pageId: 'guild-complete-page',
+          direction: 'increase',
+          count: 40,
+          baseline: 0,
+          value: 40,
+        },
+        rewards: [],
+        editEventIds: [],
+        completion: {
+          accountId: null,
+          taskRunId: 'guild-complete-test',
+          completedAt,
+          rewards: [],
+        },
+      };
+      const round: NonNullable<GuildSnapshot['round']> = {
+        id: 'guild-complete-round',
+        day: '2026-12-12',
+        offerIds: ['todo-1'],
+        skipped: [],
+        rerolled: false,
+        local: true,
+      };
+      const base = { round, run, busy: false, enabled: true, localOnly: true };
+      return { ...base, day: '2026-12-12' };
+    });
+    await page.evaluate((guild: GuildSnapshot) => {
+      demo.view.update({ state: demo.state, adventure: { guild } });
+    }, completedGuild);
+    assert.equal(await localGuildPanel.locator('.guild-offer').count(), 1);
+    assert.match(await localGuildPanel.locator('.guild-progress').innerText(), /任务已完成/);
+    assert.equal(
+      await localGuildPanel.getByText('本次委托已完成，可以继续抽取下一轮。').isVisible(),
+      true,
+    );
+    assert.equal(
+      await localGuildPanel.getByRole('button', { name: '抽取下一轮委托' }).isVisible(),
+      true,
+    );
+    await page.waitForFunction(
+      () => demo.view.root.querySelectorAll('.particles .confetti').length > 0,
+    );
+    await page.waitForFunction(
+      () => demo.view.root.querySelectorAll('.adventure-guild .guild-offer').length === 0,
+      undefined,
+      { timeout: 5000 },
+    );
+    assert.equal(
+      await localGuildPanel.getByText('从思源笔记和未完成的待办中抽取下一轮委托。').isVisible(),
+      true,
+    );
+    assert.equal(await localGuildPanel.evaluate((panel) => panel.dataset.completed), 'true');
+    assert.equal(
+      await localGuildPanel.getByRole('button', { name: '抽取下一轮委托' }).isVisible(),
+      true,
+    );
+    assert.equal(await localGuildPanel.locator('.guild-offer').count(), 0);
     await localGuildPanel.getByRole('button', { name: '返回' }).click();
     assert.equal(await guildEntry.isVisible(), true);
     assert.equal(await localGuildPanel.isVisible(), false);

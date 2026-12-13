@@ -202,11 +202,11 @@ for (const [scenario, title] of Object.entries(scenarios)) {
     await p.scan();
     assert.equal(saved, beforeReplay);
     if (scenario === 'local') {
-      now += 24 * 60 * 60 * 1000;
       done = false;
       await p.guildFlow.guildCommand({ kind: 'draw' });
       const nextRound = parseProgress(JSON.parse(saved));
       assert.notEqual(nextRound.guildRound?.id, round.id);
+      assert.equal(nextRound.guildRound?.day, round.day);
       assert.equal(taskRunFor(nextRound, guildTaskKey), undefined);
       assert.deepEqual(nextRound.guildHistory, completed.guildHistory);
       assert.deepEqual(start().savedGuildHistory, completed.guildHistory);

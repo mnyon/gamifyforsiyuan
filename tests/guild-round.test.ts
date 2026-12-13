@@ -319,6 +319,25 @@ test('abandonment retains the round and skips one card; reroll is free once and 
   assert.equal(canDrawGuildRound(context.day, restored), false);
   assert.equal(canDrawGuildRound('2026-12-04', restored), true);
   assert.equal(canDrawGuildRound('2026-12-04', round, active.run), false);
+  assert.ok(active.run);
+  const completedRun = {
+    ...active.run,
+    completion: {
+      accountId: active.run.accountId,
+      taskRunId: active.run.id,
+      completedAt: context.now(),
+      rewards: active.run.rewards,
+    },
+  };
+  assert.equal(canDrawGuildRound(context.day, round, completedRun), true);
+  const redraw = await prepareGuildCommand(
+    source,
+    { round, run: completedRun },
+    { kind: 'draw' },
+    context,
+  );
+  assert.notEqual(redraw.round.id, round.id);
+  assert.equal(redraw.run, undefined);
 });
 
 test('a workspace edit can complete a claimed task and restore reward and preference history together', async () => {

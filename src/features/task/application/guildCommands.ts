@@ -52,7 +52,8 @@ export async function prepareGuildCommand(
     };
   };
   if (command.kind === 'draw') {
-    if (!canDrawGuildRound(day, round, run)) throw new Error('今天的委托已抽取');
+    if (!canDrawGuildRound(day, round, run))
+      throw new Error(run && !run.completion ? '请先完成或放弃当前委托' : '今天的委托已抽取');
     return draw();
   }
   if (!round) throw new Error('委托已变更，请重新查看');

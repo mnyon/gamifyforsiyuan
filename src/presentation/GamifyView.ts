@@ -416,6 +416,9 @@ export class GamifyView {
     this.effects.rewardFeedback(gold, context);
     this.scene.cheer();
   }
+  guildComplete(panel: HTMLElement) {
+    this.effects.guildComplete(panel);
+  }
   meteor() {
     this.scene.meteor();
   }
