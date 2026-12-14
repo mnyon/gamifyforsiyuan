@@ -1,4 +1,4 @@
-import type { BlockEdit } from '../features/progress/domain/types.js';
+import type { BlockEdit, ProgressState } from '../features/progress/domain/types.js';
 import type { FeedbackContext } from '../presentation/types.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
@@ -10,7 +10,7 @@ import { RewardAuditLog } from '../features/progress/adapters/RewardAuditLog.js'
 import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
 import type { ActivityLedgerFlow } from './activityLedgerFlow.js';
 import type { DiagnosticErrorKind, Diagnostics } from './Diagnostics.js';
-import type { DiagnosticFlow } from './diagnosticFlow.js';
+import type { DiagnosticFlow, WriterTrace } from './diagnosticFlow.js';
 import type { TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
 import { EditTracker } from '../features/progress/presentation/EditTracker.js';
@@ -18,6 +18,7 @@ import { updatedRows } from '../adapters/siyuan/queryRows.js';
 import { retireStoryTaskRuns } from '../features/task/application/retireStoryTaskRuns.js';
 import { errorMessage } from '../presentation/elements.js';
 import { diagnosticErrorKind } from './errorReporting.js';
+import { ProgressStorageRecoveryRequiredError } from '../features/progress/application/ProgressRecovery.js';
 import { progressPreview } from '../features/progress/domain/TodoProgress.js';
 
 export interface WriterFlowHost {
@@ -63,9 +64,46 @@ export interface WriterFlowHost {
   render(): void;
 }
 
+type ProgressLoadOutcome = { kind: 'ready'; state: ProgressState | null } | { kind: 'stopped' };
+
 /** Initialization and editor observation setup for the single active writer. */
 export class WriterFlow {
   constructor(private readonly host: WriterFlowHost) {}
+
+  private async loadProgress(trace: WriterTrace): Promise<ProgressLoadOutcome> {
+    const host = this.host;
+    if (host.testMode) {
+      trace.complete('ok');
+      return { kind: 'ready', state: host.readTestState() as ProgressState | null };
+    }
+    const storage = host.progressStorage;
+    if (!storage) throw new Error('进度存储未初始化');
+    while (!host.disposed) {
+      try {
+        const state = await storage.read();
+        host.view.closeProgressRecovery();
+        trace.complete('ok');
+        return { kind: 'ready', state };
+      } catch (error) {
+        if (!(error instanceof ProgressStorageRecoveryRequiredError)) throw error;
+        if (host.disposed) return { kind: 'stopped' };
+        const choice = await host.view.requestProgressRecovery(error.recovery);
+        if (host.disposed || choice === null) return { kind: 'stopped' };
+        try {
+          const state = await storage.recover(choice, error.recovery.token);
+          host.view.closeProgressRecovery();
+          trace.complete('ok');
+          return { kind: 'ready', state };
+        } catch (recoveryError) {
+          if (host.disposed) return { kind: 'stopped' };
+          if (!(recoveryError instanceof ProgressStorageRecoveryRequiredError))
+            await host.view.progressRecoveryFailed(recoveryError);
+          // Re-read below: a failed recovery may have changed one file and its token.
+        }
+      }
+    }
+    return { kind: 'stopped' };
+  }
 
   async initialize(): Promise<void> {
     const host = this.host;
@@ -112,9 +150,9 @@ export class WriterFlow {
         trace.complete('ok');
       }
       trace.advance('progress');
-      const state = host.testMode ? host.readTestState() : await host.progressStorage.read();
-      trace.complete('ok');
-      if (host.disposed) return;
+      const loaded = await this.loadProgress(trace);
+      if (loaded.kind === 'stopped' || host.disposed) return;
+      const state = loaded.state;
       const migrated = state
         ? retireStoryTaskRuns(state as { taskRuns?: Record<string, unknown> })
         : { state, changed: false };

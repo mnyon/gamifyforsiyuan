@@ -7,9 +7,14 @@ import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
 import {
   createProgressBackup,
   parseProgressBackup,
+  progressChecksum,
   ProgressStorageConflictError,
   ProgressStorageCorruptError,
 } from '../src/features/progress/adapters/progressBackup.js';
+import {
+  ProgressStorageRecoveryRequiredError,
+  type ProgressRecovery,
+} from '../src/features/progress/application/ProgressRecovery.js';
 
 const NAME = 'gamify-for-siyuan';
 const MAIN = '/data/storage/petal/gamify-for-siyuan/progress.json';
@@ -18,6 +23,20 @@ const CONNECTION = '/data/storage/petal/gamify-for-siyuan/connection.json';
 
 function fileWrites(disk: ReturnType<typeof memorySiYuan>) {
   return disk.writes.filter((write) => !write.directory);
+}
+
+async function recoveryRequired(operation: Promise<unknown>): Promise<ProgressRecovery> {
+  try {
+    await operation;
+  } catch (error) {
+    if (error instanceof ProgressStorageRecoveryRequiredError) return error.recovery;
+    throw error;
+  }
+  assert.fail('expected progress recovery to be required');
+}
+
+function recoveryArchives(disk: ReturnType<typeof memorySiYuan>) {
+  return fileWrites(disk).filter((write) => write.path.includes('/progress.recovery-'));
 }
 
 function rewarded(statuses: Array<'queued' | 'sending' | 'uncertain' | 'sent'>) {
@@ -53,41 +72,202 @@ test('first write verifies the backup before replacing the main progress file', 
   assert.deepEqual(await storage.read(), state);
 });
 
-test('truncated main JSON recovers from a valid backup without writing during read', async () => {
+test('damaged main waits for an explicit archived recovery from the valid backup', async () => {
   const disk = memorySiYuan();
   const state = rewarded(['sending', 'queued', 'sent']);
-  disk.setRaw(MAIN, '{"version":1,"target":');
-  disk.setJson(BACKUP, createProgressBackup(state, 7));
-  const damagedMain = disk.files.get(MAIN);
+  const damagedMain = '{"version":1,"target":';
+  const originalBackup = JSON.stringify(createProgressBackup(state, 7));
+  disk.setRaw(MAIN, damagedMain);
+  disk.setRaw(BACKUP, originalBackup);
   const writesBefore = disk.writes.length;
   const storage = new ProgressStorage(NAME, disk.fetcher);
 
-  const recovered = await storage.read();
+  const recovery = await recoveryRequired(storage.read());
 
-  assert.deepEqual(
-    recovered?.rewards.map((reward) => reward.status),
-    ['uncertain', 'queued', 'sent'],
-  );
+  assert.equal(recovery.reason, 'main-damaged');
+  assert.equal(recovery.candidates.main.available, false);
+  assert.equal(recovery.candidates.main.problem, 'syntax');
+  assert.equal(recovery.candidates.backup.available, true);
+  assert.deepEqual(recovery.candidates.backup.rewards, {
+    queued: 1,
+    sending: 1,
+    uncertain: 0,
+    sent: 1,
+  });
   assert.equal(disk.files.get(MAIN), damagedMain);
   assert.equal(disk.writes.length, writesBefore);
 
-  recovered!.target = 21;
-  await storage.write(recovered!);
+  const recovered = await storage.recover('backup', recovery.token);
+
+  assert.deepEqual(
+    recovered.rewards.map((reward) => reward.status),
+    ['uncertain', 'queued', 'sent'],
+  );
   assert.deepEqual(await storage.read(), recovered);
+  assert.deepEqual(parseProgressBackup(JSON.parse(disk.files.get(BACKUP)!)).state, recovered);
   assert.equal(parseProgressBackup(JSON.parse(disk.files.get(BACKUP)!)).generation, 8);
+  const [archive] = recoveryArchives(disk);
+  assert.ok(archive);
+  assert.deepEqual(
+    fileWrites(disk).map((write) => write.path),
+    [archive.path, BACKUP, MAIN],
+  );
+  const archived = JSON.parse(disk.files.get(archive.path)!);
+  assert.equal(archived.choice, 'backup');
+  assert.equal(archived.candidates.main.rawText, damagedMain);
+  assert.equal(archived.candidates.backup.rawText, originalBackup);
+  assert.equal(archived.candidates.main.summary.problem, 'syntax');
 });
 
-test('a truncated backup never replaces a valid main file', async () => {
+test('a damaged backup waits for confirmation before rebuilding from the valid main', async () => {
   const disk = memorySiYuan();
   const state = newProgress();
+  state.target = 5;
   disk.setJson(MAIN, state);
   disk.setRaw(BACKUP, '{"format":"gamify-progress-backup"');
   const storage = new ProgressStorage(NAME, disk.fetcher);
 
-  await assert.rejects(storage.read(), ProgressStorageCorruptError);
+  const recovery = await recoveryRequired(storage.read());
+
+  assert.equal(recovery.reason, 'backup-damaged');
+  assert.equal(recovery.candidates.main.available, true);
+  assert.equal(recovery.candidates.backup.problem, 'syntax');
   assert.deepEqual(JSON.parse(disk.files.get(MAIN)!), state);
+  const recovered = await storage.recover('main', recovery.token);
+  assert.equal(recovered.target, 5);
+  assert.equal(parseProgressBackup(JSON.parse(disk.files.get(BACKUP)!)).state.target, 5);
+  assert.equal(recoveryArchives(disk).length, 1);
 });
 
+test('a null progress document is recoverable when the other snapshot is intact', async () => {
+  for (const damaged of ['main', 'backup'] as const) {
+    const disk = memorySiYuan();
+    const state = newProgress();
+    state.target = damaged === 'main' ? 14 : 15;
+    if (damaged === 'main') {
+      disk.setRaw(MAIN, 'null');
+      disk.setJson(BACKUP, createProgressBackup(state, 3));
+    } else {
+      disk.setJson(MAIN, state);
+      disk.setRaw(BACKUP, 'null');
+    }
+    const storage = new ProgressStorage(NAME, disk.fetcher);
+
+    const recovery = await recoveryRequired(storage.read());
+
+    assert.equal(recovery.candidates[damaged].available, false);
+    assert.equal(
+      recovery.candidates[damaged].problem,
+      damaged === 'main' ? 'schema' : 'backup-invalid',
+    );
+    assert.equal(recovery.candidates[damaged === 'main' ? 'backup' : 'main'].available, true);
+    const recovered = await storage.recover(damaged === 'main' ? 'backup' : 'main', recovery.token);
+    assert.equal(recovered.target, state.target);
+    assert.deepEqual(await storage.read(), recovered);
+    assert.deepEqual(parseProgressBackup(JSON.parse(disk.files.get(BACKUP)!)).state, recovered);
+  }
+
+  const disk = memorySiYuan();
+  disk.setRaw(MAIN, 'null');
+  disk.setRaw(BACKUP, 'null');
+  const storage = new ProgressStorage(NAME, disk.fetcher);
+  await assert.rejects(storage.read(), ProgressStorageCorruptError);
+});
+
+test('archive failure leaves both original progress documents untouched', async () => {
+  const disk = memorySiYuan();
+  const backupState = newProgress();
+  backupState.target = 6;
+  const damagedMain = '{"version":1';
+  const originalBackup = JSON.stringify(createProgressBackup(backupState, 2));
+  disk.setRaw(MAIN, damagedMain);
+  disk.setRaw(BACKUP, originalBackup);
+  const fetcher = stubFetch(async (url, options) => {
+    const form = options.body instanceof FormData ? options.body : null;
+    if (url === '/api/file/putFile' && String(form?.get('path')).includes('/progress.recovery-'))
+      return { ok: true, status: 200, json: async () => ({ code: -1, msg: 'archive denied' }) };
+    return disk.fetcher(url, options);
+  });
+  const storage = new ProgressStorage(NAME, fetcher);
+  const recovery = await recoveryRequired(storage.read());
+
+  await assert.rejects(storage.recover('backup', recovery.token), /archive denied/);
+
+  assert.equal(disk.files.get(MAIN), damagedMain);
+  assert.equal(disk.files.get(BACKUP), originalBackup);
+  assert.equal(recoveryArchives(disk).length, 0);
+});
+
+test('a rebuild failure after archiving preserves the verified recovery archive', async () => {
+  const disk = memorySiYuan();
+  const backupState = newProgress();
+  backupState.target = 6;
+  const damagedMain = '{"version":1';
+  const originalBackup = JSON.stringify(createProgressBackup(backupState, 2));
+  disk.setRaw(MAIN, damagedMain);
+  disk.setRaw(BACKUP, originalBackup);
+  const fetcher = stubFetch(async (url, options) => {
+    const form = options.body instanceof FormData ? options.body : null;
+    if (url === '/api/file/putFile' && form?.get('path') === BACKUP)
+      return { ok: true, status: 200, json: async () => ({ code: -1, msg: 'backup locked' }) };
+    return disk.fetcher(url, options);
+  });
+  const storage = new ProgressStorage(NAME, fetcher);
+  const recovery = await recoveryRequired(storage.read());
+
+  await assert.rejects(storage.recover('backup', recovery.token), /backup locked/);
+
+  assert.equal(disk.files.get(MAIN), damagedMain);
+  assert.equal(disk.files.get(BACKUP), originalBackup);
+  assert.equal(recoveryArchives(disk).length, 1);
+});
+
+test('a recovery token becomes stale when either candidate changes', async () => {
+  const disk = memorySiYuan();
+  const mainState = newProgress();
+  mainState.target = 2;
+  const backupState = newProgress();
+  backupState.target = 9;
+  disk.setJson(MAIN, mainState);
+  disk.setJson(BACKUP, createProgressBackup(backupState, 3));
+  const storage = new ProgressStorage(NAME, disk.fetcher);
+  const recovery = await recoveryRequired(storage.read());
+  const changedMain = newProgress();
+  changedMain.target = 11;
+  disk.setJson(MAIN, changedMain);
+  const filesBefore = new Map(disk.files);
+
+  await assert.rejects(
+    storage.recover('backup', recovery.token),
+    (error: unknown) =>
+      error instanceof ProgressStorageRecoveryRequiredError &&
+      error.recovery.token !== recovery.token,
+  );
+
+  assert.deepEqual(disk.files, filesBefore);
+  assert.equal(recoveryArchives(disk).length, 0);
+});
+
+test('choosing the main file rebuilds a matching backup with the next generation', async () => {
+  const disk = memorySiYuan();
+  const mainState = newProgress();
+  mainState.target = 2;
+  const backupState = newProgress();
+  backupState.target = 9;
+  disk.setJson(MAIN, mainState);
+  disk.setJson(BACKUP, createProgressBackup(backupState, 3));
+  const storage = new ProgressStorage(NAME, disk.fetcher);
+  const recovery = await recoveryRequired(storage.read());
+
+  const recovered = await storage.recover('main', recovery.token);
+
+  const envelope = parseProgressBackup(JSON.parse(disk.files.get(BACKUP)!));
+  assert.equal(recovered.target, 2);
+  assert.equal(envelope.generation, 4);
+  assert.deepEqual(envelope.state, recovered);
+  assert.equal(envelope.checksum, progressChecksum(JSON.parse(disk.files.get(MAIN)!)));
+  assert.equal(recoveryArchives(disk).length, 1);
+});
 test('main and backup both truncated fails closed', async () => {
   const disk = memorySiYuan();
   disk.setRaw(MAIN, '{"version":1');
@@ -97,33 +277,56 @@ test('main and backup both truncated fails closed', async () => {
   await assert.rejects(storage.read(), ProgressStorageCorruptError);
 });
 
-test('main and backup checksum disagreement fails closed', async () => {
+test('checksum disagreement exposes both candidates and rebuilds from the chosen backup', async () => {
   const disk = memorySiYuan();
   const mainState = newProgress();
-  const backupState = newProgress();
+  mainState.target = 2;
+  const backupState = rewarded(['sending', 'queued']);
   backupState.target = 9;
   disk.setJson(MAIN, mainState);
   disk.setJson(BACKUP, createProgressBackup(backupState, 3));
   const storage = new ProgressStorage(NAME, disk.fetcher);
 
-  await assert.rejects(storage.read(), ProgressStorageConflictError);
+  const recovery = await recoveryRequired(storage.read());
+
+  assert.equal(recovery.reason, 'checksum-mismatch');
+  assert.equal(recovery.candidates.main.target, 2);
+  assert.equal(recovery.candidates.backup.target, 9);
+  const recovered = await storage.recover('backup', recovery.token);
+  assert.equal(recovered.target, 9);
+  assert.equal(recovered.rewards[0].status, 'uncertain');
+  assert.deepEqual(await storage.read(), recovered);
 });
 
-test('schema-incompatible main JSON is rejected before backup recovery is considered', async () => {
+test('schema-incompatible main can be recovered from an intact backup', async () => {
   const disk = memorySiYuan();
+  const backupState = newProgress();
+  backupState.target = 8;
   disk.setJson(MAIN, { version: 2, target: 3 });
-  disk.setJson(BACKUP, createProgressBackup(newProgress(), 1));
+  disk.setJson(BACKUP, createProgressBackup(backupState, 1));
   const storage = new ProgressStorage(NAME, disk.fetcher);
 
-  await assert.rejects(storage.read(), /格式不正确/);
+  const recovery = await recoveryRequired(storage.read());
+
+  assert.equal(recovery.candidates.main.problem, 'schema');
+  assert.equal(recovery.candidates.backup.available, true);
+  assert.equal((await storage.recover('backup', recovery.token)).target, 8);
 });
 
-test('a missing main file with an existing backup fails closed', async () => {
+test('a missing main file waits for explicit restoration from the backup', async () => {
   const disk = memorySiYuan();
-  disk.setJson(BACKUP, createProgressBackup(newProgress(), 1));
+  const backupState = newProgress();
+  backupState.target = 7;
+  disk.setJson(BACKUP, createProgressBackup(backupState, 4));
   const storage = new ProgressStorage(NAME, disk.fetcher);
 
-  await assert.rejects(storage.read(), ProgressStorageConflictError);
+  const recovery = await recoveryRequired(storage.read());
+
+  assert.equal(recovery.reason, 'missing-main');
+  assert.equal(recovery.candidates.main.problem, 'missing');
+  assert.equal(recovery.candidates.backup.available, true);
+  assert.equal((await storage.recover('backup', recovery.token)).target, 7);
+  assert.deepEqual(JSON.parse(disk.files.get(MAIN)!), await storage.read());
 });
 
 test('legacy main progress remains readable and gains a backup on its first write', async () => {
@@ -184,7 +387,8 @@ test('a first-write main failure leaves a backup that blocks unsafe later reads'
 
   assert.equal(disk.files.has(MAIN), false);
   assert.equal(disk.files.has(BACKUP), true);
-  await assert.rejects(storage.read(), ProgressStorageConflictError);
+  const recovery = await recoveryRequired(storage.read());
+  assert.equal(recovery.reason, 'missing-main');
 });
 
 test('damaged progress is preserved and cannot be overwritten silently', async () => {

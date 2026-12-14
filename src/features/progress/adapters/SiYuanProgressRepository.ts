@@ -1,6 +1,16 @@
-import { JsonFileStore, type FileFetcher } from '../../../adapters/siyuan/JsonFileStore.js';
+import {
+  JsonDocumentSyntaxError,
+  JsonFileStore,
+  type FileFetcher,
+} from '../../../adapters/siyuan/JsonFileStore.js';
 import type { ProgressRepository } from '../application/persistence.js';
-import type { ProgressState } from '../domain/types.js';
+import {
+  ProgressStorageRecoveryRequiredError,
+  type ProgressRecovery,
+  type ProgressRecoveryCandidate,
+  type ProgressRecoveryChoice,
+} from '../application/ProgressRecovery.js';
+import type { ProgressState, RewardStatus } from '../domain/types.js';
 import type { TaskRewardProgress } from '../../task/adapters/TaskRewardQueue.js';
 import { parseProgress } from './progressSchema.js';
 import {
@@ -13,162 +23,295 @@ import {
   type ProgressBackup,
 } from './progressBackup.js';
 
+interface CandidateData extends ProgressRecoveryCandidate {
+  text: string | null;
+  state?: TaskRewardProgress;
+  envelope?: ProgressBackup;
+}
+interface RecoveryData {
+  recovery: ProgressRecovery;
+  main: CandidateData;
+  backup: CandidateData;
+}
 type Inspection =
   | { kind: 'empty'; checksum: null; state: null; backup: null }
   | { kind: 'legacy'; checksum: string; state: TaskRewardProgress; backup: null }
   | {
-      kind: 'valid' | 'recovered';
+      kind: 'valid';
       checksum: string;
       state: TaskRewardProgress;
       backup: ProgressBackup;
-    };
+    }
+  | { kind: 'recovery'; data: RecoveryData };
+type Reading =
+  | { kind: 'missing'; text: null }
+  | { kind: 'ok'; value: unknown; text: string }
+  | { kind: 'syntax'; text: string | null };
 
-function syntaxError(error: unknown): boolean {
-  if (error instanceof SyntaxError) return true;
-  if (typeof error !== 'object' || error === null) return false;
-  const name = Reflect.get(error, 'name');
-  return name === 'SyntaxError' || name === 'JsonDocumentSyntaxError';
+function summary(
+  source: 'main' | 'backup',
+  state: TaskRewardProgress | undefined,
+  generation: number | null,
+  checksum: string | null,
+  problem?: ProgressRecoveryCandidate['problem'],
+): CandidateData {
+  const rewards: Record<RewardStatus, number> = {
+    queued: 0,
+    sending: 0,
+    uncertain: 0,
+    sent: 0,
+  };
+  for (const reward of state?.rewards ?? []) rewards[reward.status]++;
+  return {
+    source,
+    available: state !== undefined,
+    ...(problem && { problem }),
+    target: state?.target ?? null,
+    total: state?.total ?? 0,
+    rewards,
+    activityDays: Object.keys(state?.activity?.days ?? {}).length,
+    generation,
+    checksum,
+    text: null,
+    ...(state && { state }),
+  };
+}
+function damaged(
+  source: 'main' | 'backup',
+  problem: ProgressRecoveryCandidate['problem'],
+  text: string | null,
+): CandidateData {
+  return { ...summary(source, undefined, null, null, problem), text };
+}
+function fingerprint(text: string | null): string {
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(text ?? '<missing>')) {
+    hash ^= BigInt(byte);
+    hash = BigInt.asUintN(64, hash * 0x100000001b3n);
+  }
+  return hash.toString(16).padStart(16, '0');
+}
+function recoveryReason(main: CandidateData, backup: CandidateData): ProgressRecovery['reason'] {
+  if (!main.available) return main.problem === 'missing' ? 'missing-main' : 'main-damaged';
+  if (!backup.available) return 'backup-damaged';
+  return 'checksum-mismatch';
+}
+function publicCandidate(candidate: CandidateData): ProgressRecoveryCandidate {
+  return {
+    source: candidate.source,
+    available: candidate.available,
+    ...(candidate.problem && { problem: candidate.problem }),
+    target: candidate.target,
+    total: candidate.total,
+    rewards: candidate.rewards,
+    activityDays: candidate.activityDays,
+    generation: candidate.generation,
+    checksum: candidate.checksum,
+  };
 }
 
-/**
- * Version-1 main document plus one bounded, checksummed backup.
- * Reads recover only a syntactically truncated main file; writes preserve a valid prior backup on failure.
- */
+/** Version-1 main document plus one checksummed backup with explicit, archived recovery. */
 export class SiYuanProgressRepository implements ProgressRepository {
   private readonly main: JsonFileStore;
   private readonly backup: JsonFileStore;
   private observed?: string | null;
-
   constructor(name: string, fetcher?: FileFetcher) {
     const transport = fetcher ?? ((input, init) => fetch(input, init));
     this.main = new JsonFileStore(name, 'progress.json', transport);
     this.backup = new JsonFileStore(name, 'progress.backup.json', transport);
   }
-
   get path(): string {
     return this.main.path;
   }
-
   get fetcher(): FileFetcher {
     return this.main.fetcher;
   }
-
   set fetcher(value: FileFetcher) {
     this.main.fetcher = value;
     this.backup.fetcher = value;
   }
-
+  private async reading(store: JsonFileStore): Promise<Reading> {
+    try {
+      const document = await store.readDocument();
+      return document
+        ? { kind: 'ok', value: document.value, text: document.text }
+        : { kind: 'missing', text: null };
+    } catch (error) {
+      if (error instanceof JsonDocumentSyntaxError)
+        return { kind: 'syntax', text: error.sourceText ?? null };
+      throw error;
+    }
+  }
   private async inspect(): Promise<Inspection> {
-    let mainValue: unknown | null;
-    let backupValue: unknown | null;
-    let mainSyntaxDamaged = false;
-    let backupSyntaxDamaged = false;
-
-    try {
-      mainValue = await this.main.read();
-    } catch (error) {
-      if (!syntaxError(error)) throw error;
-      mainValue = null;
-      mainSyntaxDamaged = true;
+    const [main, backup] = await Promise.all([this.reading(this.main), this.reading(this.backup)]);
+    let mainCandidate: CandidateData;
+    if (main.kind === 'missing') mainCandidate = damaged('main', 'missing', null);
+    else if (main.kind === 'syntax') mainCandidate = damaged('main', 'syntax', main.text);
+    else {
+      try {
+        const state = parseProgress(main.value);
+        mainCandidate = {
+          ...summary('main', state, null, progressChecksum(state)),
+          text: main.text,
+        };
+      } catch {
+        mainCandidate = damaged('main', 'schema', main.text);
+      }
     }
-    try {
-      backupValue = await this.backup.read();
-    } catch (error) {
-      if (!syntaxError(error)) throw error;
-      backupValue = null;
-      backupSyntaxDamaged = true;
+    let backupCandidate: CandidateData;
+    if (backup.kind === 'missing') backupCandidate = damaged('backup', 'missing', null);
+    else if (backup.kind === 'syntax') backupCandidate = damaged('backup', 'syntax', backup.text);
+    else {
+      try {
+        const envelope = parseProgressBackup(backup.value);
+        const state = envelope.state;
+        backupCandidate = {
+          ...summary('backup', state, envelope.generation, envelope.checksum),
+          text: backup.text,
+          envelope,
+        };
+      } catch {
+        backupCandidate = damaged('backup', 'backup-invalid', backup.text);
+      }
     }
-
-    if (mainValue === null && !mainSyntaxDamaged && backupValue === null && !backupSyntaxDamaged) {
-      return { kind: 'empty', checksum: null, state: null, backup: null };
+    if (!mainCandidate.available && !backupCandidate.available) {
+      if (mainCandidate.problem === 'missing' && backupCandidate.problem === 'missing')
+        return { kind: 'empty', checksum: null, state: null, backup: null };
+      throw new ProgressStorageCorruptError();
     }
-    if (mainValue === null && !mainSyntaxDamaged) {
-      throw new ProgressStorageConflictError(
-        '主进度文件缺失但备份仍存在，已停止读取以保护已有记录',
-      );
-    }
-    if (mainSyntaxDamaged) {
-      if (backupValue === null || backupSyntaxDamaged) throw new ProgressStorageCorruptError();
-      const backup = parseProgressBackup(backupValue);
-      const state = recoverProgressBackup(backup);
+    if (mainCandidate.available && backupCandidate.available) {
+      if (mainCandidate.checksum === backupCandidate.checksum) {
+        return {
+          kind: 'valid',
+          checksum: mainCandidate.checksum!,
+          state: mainCandidate.state!,
+          backup: backupCandidate.envelope!,
+        };
+      }
+    } else if (mainCandidate.available && backupCandidate.problem === 'missing') {
       return {
-        kind: 'recovered',
-        checksum: progressChecksum(state),
-        state,
-        backup,
+        kind: 'legacy',
+        checksum: mainCandidate.checksum!,
+        state: mainCandidate.state!,
+        backup: null,
       };
     }
-
-    const state = parseProgress(mainValue);
-    const checksum = progressChecksum(state);
-    if (backupValue === null && !backupSyntaxDamaged) {
-      return { kind: 'legacy', checksum, state, backup: null };
-    }
-    if (backupSyntaxDamaged) throw new ProgressStorageCorruptError();
-
-    const backup = parseProgressBackup(backupValue);
-    if (backup.checksum !== checksum) {
-      throw new ProgressStorageConflictError(
-        '主进度文件与备份内容不一致，已停止读取以保护已有记录',
-      );
-    }
-    return { kind: 'valid', checksum, state, backup };
+    const token = fingerprint(mainCandidate.text) + fingerprint(backupCandidate.text);
+    const data: RecoveryData = {
+      recovery: {
+        token,
+        reason: recoveryReason(mainCandidate, backupCandidate),
+        candidates: {
+          main: publicCandidate(mainCandidate),
+          backup: publicCandidate(backupCandidate),
+        },
+      },
+      main: mainCandidate,
+      backup: backupCandidate,
+    };
+    return { kind: 'recovery', data };
   }
-
   async read(): Promise<ProgressState | null> {
     const current = await this.inspect();
+    if (current.kind === 'recovery')
+      throw new ProgressStorageRecoveryRequiredError(current.data.recovery);
     this.observed = current.checksum;
     return current.state;
   }
-
-  private async restoreBackup(current: Inspection): Promise<void> {
-    const fallback =
-      current.backup ?? (current.state ? createProgressBackup(current.state, 1) : null);
-    if (!fallback) return;
-    try {
-      await this.backup.write(fallback);
-      const value = await this.backup.read();
-      if (value === null) return;
-      const restored = parseProgressBackup(value);
-      if (restored.checksum !== fallback.checksum) return;
-    } catch {
-      // The primary write/re-read error remains the actionable failure.
-    }
-  }
-
   private async verifyBackup(expected: ProgressBackup): Promise<void> {
     const value = await this.backup.read();
     if (value === null) throw new ProgressStorageConflictError('进度备份写入后无法读回');
     const actual = parseProgressBackup(value);
-    if (actual.generation !== expected.generation || actual.checksum !== expected.checksum) {
+    if (actual.generation !== expected.generation || actual.checksum !== expected.checksum)
       throw new ProgressStorageConflictError('进度备份写入后校验不一致');
-    }
   }
-
   private async verifyMain(expectedChecksum: string): Promise<void> {
     const value = await this.main.read();
     if (value === null) throw new ProgressStorageConflictError('主进度文件写入后无法读回');
-    const actualChecksum = progressChecksum(parseProgress(value));
-    if (actualChecksum !== expectedChecksum) {
+    if (progressChecksum(parseProgress(value)) !== expectedChecksum)
       throw new ProgressStorageConflictError('主进度文件写入后校验不一致');
+  }
+  private async restoreBackup(current: Inspection): Promise<void> {
+    const fallback =
+      current.kind === 'legacy'
+        ? createProgressBackup(current.state, 1)
+        : current.kind === 'valid'
+          ? current.backup
+          : null;
+    if (!fallback) return;
+    try {
+      await this.backup.write(fallback);
+      await this.verifyBackup(fallback);
+    } catch {
+      // The primary write error remains actionable; the archive/recovery path owns conflicts.
     }
   }
-
+  private async archive(data: RecoveryData, choice: ProgressRecoveryChoice): Promise<void> {
+    const archive = {
+      format: 'gamify-progress-recovery-archive',
+      formatVersion: 1,
+      archivedAt: new Date().toISOString(),
+      token: data.recovery.token,
+      reason: data.recovery.reason,
+      choice,
+      paths: { main: this.main.path, backup: this.backup.path },
+      candidates: {
+        main: { summary: publicCandidate(data.main), rawText: data.main.text },
+        backup: { summary: publicCandidate(data.backup), rawText: data.backup.text },
+      },
+    };
+    const suffix = Date.now() + '-' + data.recovery.token.slice(0, 8);
+    const name = this.path.split('/')[4];
+    const archiveStore = new JsonFileStore(
+      name,
+      'progress.recovery-' + suffix + '.json',
+      this.fetcher,
+    );
+    await archiveStore.write(archive);
+    const readBack = await archiveStore.read();
+    if (JSON.stringify(readBack) !== JSON.stringify(archive))
+      throw new ProgressStorageConflictError('恢复归档写入后校验不一致');
+  }
+  async recover(choice: ProgressRecoveryChoice, expectedToken: string): Promise<ProgressState> {
+    const current = await this.inspect();
+    if (current.kind !== 'recovery')
+      throw new ProgressStorageConflictError('进度文件已变化，请重新读取后再确认');
+    if (current.data.recovery.token !== expectedToken)
+      throw new ProgressStorageRecoveryRequiredError(current.data.recovery);
+    const selected = choice === 'main' ? current.data.main : current.data.backup;
+    if (!selected.available || !selected.state)
+      throw new ProgressStorageConflictError('所选进度文件不可用，请选择另一份');
+    await this.archive(current.data, choice);
+    const state =
+      choice === 'backup'
+        ? structuredClone(recoverProgressBackup(selected.envelope!))
+        : structuredClone(selected.state);
+    const generation = (current.data.backup.generation ?? 0) + 1;
+    const nextBackup = createProgressBackup(state, generation);
+    await this.backup.write(nextBackup);
+    await this.verifyBackup(nextBackup);
+    await this.main.write(state);
+    await this.verifyMain(nextBackup.checksum);
+    const [main, backup] = await Promise.all([this.main.read(), this.backup.read()]);
+    if (main === null || backup === null)
+      throw new ProgressStorageConflictError('恢复后无法读回进度文件');
+    const mainChecksum = progressChecksum(parseProgress(main));
+    const backupChecksumAfter = parseProgressBackup(backup).checksum;
+    if (mainChecksum !== backupChecksumAfter)
+      throw new ProgressStorageConflictError('恢复后主进度与备份仍不一致');
+    this.observed = mainChecksum;
+    return structuredClone(state);
+  }
   async write(state: ProgressState): Promise<void> {
     const document = parseProgress(state);
     const checksum = progressChecksum(document);
     const current = await this.inspect();
-
-    if (this.observed === undefined && current.kind !== 'empty') {
+    if (current.kind === 'recovery')
+      throw new ProgressStorageRecoveryRequiredError(current.data.recovery);
+    if (this.observed === undefined && current.kind !== 'empty')
       throw new ProgressStorageConflictError('写入前未确认现有进度，已停止以保护已有记录');
-    }
-    if (this.observed !== undefined && this.observed !== current.checksum) {
+    if (this.observed !== undefined && this.observed !== current.checksum)
       throw new ProgressStorageConflictError('其他设备已更新进度文件，已停止本次写入');
-    }
-    if (current.kind === 'recovered' && this.observed === undefined) {
-      throw new ProgressStorageCorruptError();
-    }
-
     const generation = (current.backup?.generation ?? 0) + 1;
     const nextBackup = createProgressBackup(document, generation);
     let backupTouched = false;

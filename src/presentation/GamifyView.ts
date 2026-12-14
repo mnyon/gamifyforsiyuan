@@ -8,6 +8,11 @@ import { required } from './elements.js';
 import { ConnectionSettings } from './ConnectionSettings.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { ProgressState } from '../features/progress/domain/types.js';
+import type {
+  ProgressRecovery,
+  ProgressRecoveryChoice,
+} from '../features/progress/application/ProgressRecovery.js';
+import { ProgressRecoveryPanel } from './ProgressRecoveryPanel.js';
 import type { CompanionUser } from '../features/companion/domain/types.js';
 import type {
   AdventureOptions,
@@ -66,6 +71,7 @@ export class GamifyView {
   private readonly coinSkinSettings: CoinSkinSettings;
   private readonly connectionSettings: ConnectionSettings;
   private readonly mapPanel: MapPanel;
+  private readonly progressRecovery: ProgressRecoveryPanel;
   private readonly onOpenNote?: (pageId: string) => boolean | void;
   private readonly onDiagnostic?: (event: ViewDiagnosticEvent) => void;
   scene: SceneFeedback;
@@ -132,6 +138,7 @@ export class GamifyView {
     this.sky = new SceneSky(this);
     document.body.append(this.host);
     this.card = required(this.root, '.card');
+    this.progressRecovery = new ProgressRecoveryPanel(this.root);
     this.flow = new SilkWaves(
       this.host,
       required(this.root, '.flow-band'),
@@ -197,6 +204,7 @@ export class GamifyView {
       onAction: onAdventureAction,
     });
     this.outside = (event) => {
+      if (this.progressRecovery.isOpen) return;
       if (
         !event.composedPath().includes(this.host) &&
         !(event.target instanceof Element ? event.target : null)?.closest(
@@ -206,6 +214,7 @@ export class GamifyView {
         this.close();
     };
     this.escape = (event) => {
+      if (this.progressRecovery.isOpen) return;
       if (event.key === 'Escape' && !this.card.hidden) {
         if (this.mapPanel.exitImmersive()) return;
         if (this.mapPanel.close(true)) return;
@@ -234,6 +243,19 @@ export class GamifyView {
     if (show && !this.host.classList.contains('mobile')) this.connectionSettings.focusGuide();
   }
 
+  requestProgressRecovery(recovery: ProgressRecovery): Promise<ProgressRecoveryChoice | null> {
+    return this.progressRecovery.request(recovery);
+  }
+  progressRecoveryFailed(error: unknown) {
+    this.progressRecovery.fail(error);
+  }
+  closeProgressRecovery() {
+    this.progressRecovery.close();
+  }
+  cancelProgressRecovery() {
+    this.progressRecovery.cancel();
+  }
+
   openNote(pageId: string): boolean {
     if (!this.onOpenNote) return false;
     return this.onOpenNote(pageId) !== false;
@@ -254,7 +276,7 @@ export class GamifyView {
     this.unlockSound();
   }
   close() {
-    if (this.adventure?.performing) return;
+    if (this.progressRecovery.isOpen || this.adventure?.performing) return;
     this.adventure?.dismiss(true);
     this.mapPanel.close();
     this.coinSkinSettings.close();
@@ -432,6 +454,7 @@ export class GamifyView {
     this.effects.feedback(message, celebrate, point, emitStars);
   }
   destroy() {
+    this.progressRecovery.destroy();
     this.storyRoom?.destroy();
     this.mapPanel.destroy();
     this.coinSkinSettings.close();

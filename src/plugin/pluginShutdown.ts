@@ -25,7 +25,7 @@ export interface PluginShutdownHost {
   unloadPersistence?: Promise<void>;
   diagnosticFlow: Pick<DiagnosticFlow, 'dispose'>;
   audit?: Pick<RewardAuditLog, 'flush'>;
-  view?: Pick<GamifyView, 'destroy'>;
+  view?: Pick<GamifyView, 'destroy' | 'cancelProgressRecovery'>;
   lockAbort?: AbortController;
   releaseLock?: () => void;
   mobileTaskStyle?: HTMLStyleElement;
@@ -40,6 +40,7 @@ export interface PluginShutdownHost {
 export function beginPluginShutdown(host: PluginShutdownHost): void {
   if (host.disposed) return;
   host.disposed = true;
+  host.view?.cancelProgressRecovery();
 
   const pendingActivitySave = !!host.activitySaveTimer && !host.storageFailed;
   if (host.activitySaveTimer) clearTimeout(host.activitySaveTimer);

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
 import { Diagnostics } from '../src/plugin/Diagnostics.js';
 import { invalidFixture, memorySiYuan } from './support.js';
+import { createProgressBackup } from '../src/features/progress/adapters/progressBackup.js';
+import type { ProgressRecovery } from '../src/features/progress/application/ProgressRecovery.js';
 import { plugin, progressStub } from './plugin-harness.js';
 
 test('SiYuan kernel property cannot shadow the plugin HTTP method', () => {
@@ -278,7 +280,7 @@ test('corrupt persisted progress stops writer initialization before observations
   p.name = 'gamify-for-siyuan';
   p.testMode = false;
   p.credentials = { userId: 'local', token: 'local' };
-  await assert.rejects(p.initializeWriter(), /格式不正确/);
+  await assert.rejects(p.initializeWriter(), /进度文件或备份已损坏/);
   assert.deepEqual(calls, [
     {
       url: '/api/file/getFile',
@@ -332,6 +334,117 @@ test('truncated JSON progress reports the schema diagnostic code instead of unkn
   assert.equal(p.writerFailureCode, 'GM-WRITER-PROGRESS-SCHEMA');
 });
 
+test('damaged main progress pauses startup until the user selects the intact backup', async () => {
+  const disk = memorySiYuan();
+  const backupState = newProgress();
+  backupState.target = 17;
+  disk.setRaw('/data/storage/petal/gamify-for-siyuan/progress.json', '{"version":1');
+  disk.setJson(
+    '/data/storage/petal/gamify-for-siyuan/progress.backup.json',
+    createProgressBackup(backupState, 5),
+  );
+  let observed!: (records: Array<{ target: object; oldValue: string }>) => void;
+  const p = plugin(false, {
+    fetch: disk.fetcher,
+    document: {
+      body: {},
+      addEventListener() {},
+      removeEventListener() {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+    },
+    MutationObserver: class {
+      constructor(callback: typeof observed) {
+        observed = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+    setInterval: () => 0,
+    clearInterval() {},
+  });
+  p.name = 'gamify-for-siyuan';
+  p.testMode = false;
+  p.credentials = { userId: 'fictional-account', token: 'fictional-token' };
+  let chooseRecovery!: (choice: 'main' | 'backup' | null) => void;
+  let announceRecovery!: (recovery: ProgressRecovery) => void;
+  const recoveryRequested = new Promise<ProgressRecovery>((resolve) => {
+    announceRecovery = resolve;
+  });
+  p.view.requestProgressRecovery = (recovery) => {
+    announceRecovery(recovery);
+    return new Promise((resolve) => {
+      chooseRecovery = resolve;
+    });
+  };
+  p.view.progressRecoveryFailed = async (error) => {
+    throw error;
+  };
+  let connections = 0;
+  p.connect = async () => {
+    connections++;
+  };
+  p.restoreSharedConnection = async () => false;
+  p.scan = async () => {};
+  p.scheduleScan = () => {};
+  p.eventBus = invalidFixture({ on() {} });
+
+  const initialization = p.initializeWriter();
+  const recovery = await recoveryRequested;
+  assert.equal(recovery.reason, 'main-damaged');
+  assert.equal(recovery.candidates.backup.target, 17);
+  assert.equal(p.writerReady, false);
+
+  chooseRecovery('backup');
+  await initialization;
+
+  assert.equal(p.writerReady, true);
+  assert.equal(p.engine.state.target, 17);
+  assert.equal(connections, 1);
+  assert.equal(typeof observed, 'function');
+  p.editing!.stop();
+});
+
+test('onunload cancels a pending progress recovery and releases the writer lock', async () => {
+  const disk = memorySiYuan();
+  const backupState = newProgress();
+  disk.setRaw('/data/storage/petal/gamify-for-siyuan/progress.json', '{"version":1');
+  disk.setJson(
+    '/data/storage/petal/gamify-for-siyuan/progress.backup.json',
+    createProgressBackup(backupState, 1),
+  );
+  const p = plugin(false, { fetch: disk.fetcher });
+  p.name = 'gamify-for-siyuan';
+  p.testMode = false;
+  p.credentials = { userId: 'fictional-account', token: 'fictional-token' };
+  let cancelRequest!: () => void;
+  let announceRequest!: () => void;
+  const recoveryRequested = new Promise<void>((resolve) => {
+    announceRequest = resolve;
+  });
+  p.view.requestProgressRecovery = () =>
+    new Promise((resolve) => {
+      cancelRequest = () => resolve(null);
+      announceRequest();
+    });
+  p.view.cancelProgressRecovery = () => cancelRequest?.();
+  p.restoreSharedConnection = async () => false;
+  let released = false;
+  p.releaseLock = () => {
+    released = true;
+  };
+
+  const initialization = p.initializeWriter();
+  await recoveryRequested;
+  assert.equal(p.writerReady, false);
+
+  p.onunload();
+  await initialization;
+  await p.unloadPersistence;
+
+  assert.equal(p.writerReady, false);
+  assert.equal(released, true);
+});
 test('plugin checkbox observation is ready while the startup Habitica connection is pending', async () => {
   let observed!: (records: Array<{ target: object; oldValue: string }>) => void,
     feedback:

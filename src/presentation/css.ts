@@ -10,6 +10,7 @@ import coin from './styles.coin.css';
 import skins from './coin-skins/styles.css';
 import map from './map/styles.css';
 import guild from '../features/task/presentation/guild.css';
+import recovery from './styles.recovery.css';
 import story from '../features/story/presentation/story.css';
 import mobile from './mobile.css';
 
@@ -28,5 +29,6 @@ export const PLUGIN_CSS = [
   map,
   guild,
   story,
+  recovery,
   mobile,
 ].join('\n');

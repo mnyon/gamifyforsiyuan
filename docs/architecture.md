@@ -101,10 +101,12 @@ v1–v4 并保留已完成对话和旧页面记录。
 语义优先布局的锚点和人工大陆分组分别写入 `world-layout.json` 与 `world-topology.json`。布局锚点按稳定 ID 复用，用于让编辑笔记后的地图保持局部演变；这些文件不包含笔记正文。
 
 ProgressWriter 在调用时复制状态，按顺序保存。每次写入先保存
-`data/storage/petal/gamify-for-siyuan/progress.backup.json`，再替换
-`progress.json`；主文件 JSON 语法损坏时只读取备份，schema 不兼容或主文件缺失时不使用备份。
-恢复会把已进入 `sending` 的奖励改为 `uncertain`，并保持 `queued` 不变；恢复读取本身不写文件。
-保存失败或其他设备进度变更会停止排队写入；已发出的请求无法撤回。这不是跨设备事务或并发合并机制。
+`data/storage/petal/gamify-for-siyuan/progress.backup.json`，再替换 `progress.json`。主文件与备份不一致、
+任一文件损坏或主文件缺失时，启动暂停并展示显式恢复面板，让用户选择仍可用的主文件或备份。
+恢复前先把两份原始文本归档到 `progress.recovery-<timestamp>-<token>.json` 并读回校验，再重建两份文件；
+归档或重建失败时保留原文件并允许重试。两份都不可用时不构造新进度。
+从备份恢复会把已进入 `sending` 的奖励改为 `uncertain`，并保持 `queued` 不变；不会自动重试 Habitica，
+恢复成功后继续正常初始化和连接流程。保存失败或其他设备进度变更仍会停止排队写入；这不是跨设备事务或并发合并机制。
 
 活动丝绸使用独立的 `data/storage/petal/gamify-for-siyuan/activity/<设备标识>.json` 分片。每台设备只写自己的日汇总，读取时按设备去重、按天合并；分片包含编辑量、维护量、Todo 完成数和涉及块数。目录不可读或分片损坏时退回本机活动数据，不影响奖励进度。
 

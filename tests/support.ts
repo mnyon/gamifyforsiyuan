@@ -3,6 +3,7 @@ export interface StubResponse {
   ok?: boolean;
   status?: number;
   json?(): Promise<unknown>;
+  text?(): Promise<string>;
   headers?: { get(name: string): string | null };
 }
 export interface RequestOptions extends RequestInit {
@@ -21,6 +22,8 @@ export function stubFetch(
     const status = result.status ?? (result.ok === false ? 500 : 200);
     const response = new Response(null, { status });
     if (result.json) response.json = result.json;
+    if (result.text) response.text = result.text;
+    else if (result.json) response.text = async () => JSON.stringify(await result.json!());
     if (result.headers)
       response.headers.set('Retry-After', result.headers.get('Retry-After') || '');
     return response;
@@ -93,7 +96,12 @@ export function memorySiYuan(): MemorySiYuan {
       const text = files.get(path);
       return text === undefined
         ? { status: 202 }
-        : { ok: true, status: 200, json: async () => JSON.parse(text) };
+        : {
+            ok: true,
+            status: 200,
+            json: async () => JSON.parse(text),
+            text: async () => text,
+          };
     }
     if (url === '/api/file/putFile') {
       const form = options.body as FormData;
