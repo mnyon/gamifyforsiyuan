@@ -204,7 +204,26 @@ test('onunload still releases the writer lock when persistence fails', async () 
   assert.equal(released, true);
 });
 
-test('external progress update cancels queued plugin writes without restarting the writer', async () => {
+test('host data notifications without a progress change leave the writer active', async () => {
+  const p = plugin(false);
+  p.testMode = false;
+  p.engine.state = newProgress();
+  let checks = 0;
+  p.progressStorage = progressStub({
+    hasExternalProgressChange: async () => {
+      checks++;
+      return false;
+    },
+  });
+
+  await p.onDataChanged();
+
+  assert.equal(checks, 1);
+  assert.equal(p.storageFailed, false);
+  assert.equal(p.message, '');
+});
+
+test('confirmed external progress change pauses the writer and is recorded', async () => {
   const p = plugin(false);
   const values = new Map<string, string>();
   const diagnostics = new Diagnostics(
@@ -219,29 +238,15 @@ test('external progress update cancels queued plugin writes without restarting t
   Reflect.deleteProperty(p, 'persist');
   p.testMode = false;
   p.engine.state = newProgress();
-  let release!: () => void;
-  const writes: number[] = [];
   p.progressStorage = progressStub({
-    write: async (snapshot) => {
-      writes.push(snapshot.total);
-      await new Promise<void>((resolve) => (release = resolve));
-    },
+    hasExternalProgressChange: async () => true,
   });
-  p.engine.state.total = 1;
-  const first = p.persist();
-  p.engine.state.total = 2;
-  const second = p.persist();
-  const results = Promise.allSettled([first, second]);
-  await new Promise<void>((resolve) => setImmediate(resolve));
-  p.onDataChanged();
-  release!();
-  const [a, b] = await results;
-  assert.equal(a.status, 'fulfilled');
-  assert.equal(b.status, 'rejected');
-  assert.deepEqual(writes, [1]);
+
+  await p.onDataChanged();
+
   assert.equal(p.storageFailed, true);
+  assert.match(p.message, /其他设备或窗口/);
   await assert.rejects(p.persist(), /已暂停奖励/);
-  assert.deepEqual(writes, [1]);
   const blocked = JSON.parse(diagnostics.export()).entries.filter(
     (entry: { event: string }) => entry.event === 'progress.blocked',
   );

@@ -27,6 +27,7 @@ export type DiagnosticOperation =
   | 'todo.scan'
   | 'editor.prefetch'
   | 'progress.persist'
+  | 'progress.verify'
   | 'guild.sample'
   | 'reward.resolve'
   | 'reward.flush'

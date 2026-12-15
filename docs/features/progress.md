@@ -24,6 +24,7 @@
 - `progress.backup.json`：每次替换主文件前写入同一份已校验快照。主文件与备份不一致、任一文件损坏或主文件缺失时，启动会暂停浏览、奖励和 Habitica 连接，展示恢复面板，由用户显式选择仍可用的主文件或备份，不静默挑选或覆盖。
 - 恢复前先把两份原始文本写入 `progress.recovery-<timestamp>-<token>.json` 并读回校验，再重建主文件和备份；归档或重建失败时保留原文件，用户可以重试。两份都不可用时仍按失败关闭处理并保留 `GM-WRITER-PROGRESS-SCHEMA`。
 - 从备份恢复时，`sending` 奖励会改为 `uncertain`，`queued` 保持不变；不会自动重试可能已到达 Habitica 的写请求。恢复成功后继续初始化并执行 Habitica 连接流程。
+- 思源 `onDataChanged` 只表示插件私有存储可能发生变化。插件会等待本地写入结束后重新读取主文件与备份，并与已观察的校验值比较；本机写入、活动账本、外观或审计文件变化不会暂停奖励，只有进度内容确实变化或需要恢复时才记录 `external-change`。
 - 本地协会轮次保存 `local: true`，任务实例保存 `accountId: null` 和空奖励列表。完成记录写入同一份快照与近期委托记录。Habitica 轮次仍校验任务所属账号及已登记奖励，连接新账号不会改变已有本地轮次的归属。
 - 奖励状态：`queued` → `sending` → `sent` / `uncertain`。
 - 协会从已确认保存的 `guildHistory` 展示最近 12 条完成记录。新记录包含 `completedAt`，没有该字段的旧记录仍可按类型查看。

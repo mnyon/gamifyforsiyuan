@@ -421,6 +421,67 @@ test('two repositories that observed the same state cannot both write it', async
   assert.deepEqual(await b.read(), first);
 });
 
+test('storage notifications only report an external change when progress content differs', async () => {
+  const disk = memorySiYuan();
+  const state = newProgress();
+  state.target = 2;
+  disk.setJson(MAIN, state);
+  disk.setJson(BACKUP, createProgressBackup(state, 1));
+  const storage = new ProgressStorage(NAME, disk.fetcher);
+  await storage.read();
+
+  assert.equal(await storage.hasExternalProgressChange(), false);
+  disk.setJson('/data/storage/petal/gamify-for-siyuan/activity/device.json', {
+    day: '2026-12-15',
+  });
+  assert.equal(await storage.hasExternalProgressChange(), false);
+
+  const local = structuredClone(state);
+  local.target = 3;
+  await storage.write(local);
+  assert.equal(await storage.hasExternalProgressChange(), false);
+
+  const external = structuredClone(local);
+  external.target = 5;
+  disk.setJson(MAIN, external);
+  disk.setJson(BACKUP, createProgressBackup(external, 3));
+  assert.equal(await storage.hasExternalProgressChange(), true);
+
+  disk.setRaw(MAIN, '{"version":1');
+  assert.equal(await storage.hasExternalProgressChange(), true);
+});
+
+test('an in-progress local write cannot look like an external progress change', async () => {
+  const disk = memorySiYuan();
+  const state = newProgress();
+  state.target = 1;
+  disk.setJson(MAIN, state);
+  disk.setJson(BACKUP, createProgressBackup(state, 1));
+  let mainWriteStarted!: () => void;
+  const started = new Promise<void>((resolve) => (mainWriteStarted = resolve));
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => (release = resolve));
+  const fetcher = stubFetch(async (url, options) => {
+    const form = options.body instanceof FormData ? options.body : null;
+    if (url === '/api/file/putFile' && form?.get('path') === MAIN) {
+      mainWriteStarted();
+      await waiting;
+    }
+    return disk.fetcher(url, options);
+  });
+  const storage = new ProgressStorage(NAME, fetcher);
+  await storage.read();
+  const next = structuredClone(state);
+  next.target = 2;
+
+  const writing = storage.write(next);
+  await started;
+  assert.equal(await storage.hasExternalProgressChange(), false);
+  release();
+  await writing;
+  assert.equal(await storage.hasExternalProgressChange(), false);
+});
+
 test('invalid state is rejected before any file request', async () => {
   let requests = 0;
   const storage = new ProgressStorage(

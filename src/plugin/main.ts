@@ -509,12 +509,7 @@ export default class GamifyForSiYuan extends Plugin {
     return made.engine;
   }
   onDataChanged() {
-    if (!this.storageFailed)
-      this.diagnostics?.record({ event: 'progress.blocked', reason: 'external-change' });
-    this.storageFailed = true;
-    this.message = '收到其他设备更新的进度，自动奖励已暂停；请只保留一台主设备，并重新启用插件。';
-    this.progressWriter?.stop(new Error(this.message));
-    this.render();
+    return this.progressFlow.verifyExternalProgressChange();
   }
   onunload() {
     beginPluginShutdown(this);

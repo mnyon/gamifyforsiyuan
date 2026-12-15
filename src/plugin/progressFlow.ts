@@ -56,6 +56,8 @@ export interface ProgressHost {
   lastMaintenanceEffect: number;
   progressStorage?: ProgressStorage;
   progressWriter?: ProgressWriter;
+  persistenceInFlight?: Promise<void>;
+  message: string;
   diagnostics?: Diagnostics;
   view: GamifyView;
   storeKey: string;
@@ -305,6 +307,33 @@ export class ProgressFlow {
       host.storageFailed = true;
       throw error;
     }
+  }
+
+  async verifyExternalProgressChange(): Promise<void> {
+    const host = this.host;
+    if (host.disposed || host.storageFailed || !host.progressStorage) return;
+    const pending = host.persistenceInFlight;
+    if (pending) await pending.catch(() => {});
+    if (host.disposed || host.storageFailed || !host.progressStorage) return;
+    let changed: boolean;
+    try {
+      changed = await host.progressStorage.hasExternalProgressChange();
+    } catch (error) {
+      if (!host.disposed)
+        host.diagnostics?.record({
+          event: 'plugin.error',
+          source: 'plugin',
+          kind: diagnosticErrorKind(error),
+          operation: 'progress.verify',
+        });
+      return;
+    }
+    if (!changed || host.disposed || host.storageFailed) return;
+    host.storageFailed = true;
+    host.message = '收到其他设备或窗口更新的进度，自动奖励已暂停；请重新启用插件后再继续。';
+    host.progressWriter?.stop(new Error(host.message));
+    host.diagnostics?.record({ event: 'progress.blocked', reason: 'external-change' });
+    host.render();
   }
 
   recordEdits(edits: BlockEdit[], now: number): void {

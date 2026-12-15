@@ -115,6 +115,8 @@ export class SiYuanProgressRepository implements ProgressRepository {
   private readonly main: JsonFileStore;
   private readonly backup: JsonFileStore;
   private observed?: string | null;
+  private mutations = 0;
+  private mutationEpoch = 0;
   constructor(name: string, fetcher?: FileFetcher) {
     const transport = fetcher ?? ((input, init) => fetch(input, init));
     this.main = new JsonFileStore(name, 'progress.json', transport);
@@ -218,6 +220,32 @@ export class SiYuanProgressRepository implements ProgressRepository {
     this.observed = current.checksum;
     return current.state;
   }
+  private async mutate<T>(operation: () => Promise<T>): Promise<T> {
+    this.mutations++;
+    this.mutationEpoch++;
+    try {
+      return await operation();
+    } finally {
+      this.mutations--;
+      this.mutationEpoch++;
+    }
+  }
+  /** A host storage notification is only actionable when progress itself changed. */
+  async hasExternalProgressChange(): Promise<boolean> {
+    if (this.observed === undefined || this.mutations > 0) return false;
+    const epoch = this.mutationEpoch;
+    let current: Inspection;
+    try {
+      current = await this.inspect();
+    } catch (error) {
+      if (error instanceof ProgressStorageCorruptError) return true;
+      throw error;
+    }
+    if (this.mutations > 0 || epoch !== this.mutationEpoch) return false;
+    if (current.kind === 'recovery') return true;
+    if (current.kind === 'empty') return this.observed !== null;
+    return current.checksum !== this.observed;
+  }
   private async verifyBackup(expected: ProgressBackup): Promise<void> {
     const value = await this.backup.read();
     if (value === null) throw new ProgressStorageConflictError('进度备份写入后无法读回');
@@ -273,58 +301,62 @@ export class SiYuanProgressRepository implements ProgressRepository {
       throw new ProgressStorageConflictError('恢复归档写入后校验不一致');
   }
   async recover(choice: ProgressRecoveryChoice, expectedToken: string): Promise<ProgressState> {
-    const current = await this.inspect();
-    if (current.kind !== 'recovery')
-      throw new ProgressStorageConflictError('进度文件已变化，请重新读取后再确认');
-    if (current.data.recovery.token !== expectedToken)
-      throw new ProgressStorageRecoveryRequiredError(current.data.recovery);
-    const selected = choice === 'main' ? current.data.main : current.data.backup;
-    if (!selected.available || !selected.state)
-      throw new ProgressStorageConflictError('所选进度文件不可用，请选择另一份');
-    await this.archive(current.data, choice);
-    const state =
-      choice === 'backup'
-        ? structuredClone(recoverProgressBackup(selected.envelope!))
-        : structuredClone(selected.state);
-    const generation = (current.data.backup.generation ?? 0) + 1;
-    const nextBackup = createProgressBackup(state, generation);
-    await this.backup.write(nextBackup);
-    await this.verifyBackup(nextBackup);
-    await this.main.write(state);
-    await this.verifyMain(nextBackup.checksum);
-    const [main, backup] = await Promise.all([this.main.read(), this.backup.read()]);
-    if (main === null || backup === null)
-      throw new ProgressStorageConflictError('恢复后无法读回进度文件');
-    const mainChecksum = progressChecksum(parseProgress(main));
-    const backupChecksumAfter = parseProgressBackup(backup).checksum;
-    if (mainChecksum !== backupChecksumAfter)
-      throw new ProgressStorageConflictError('恢复后主进度与备份仍不一致');
-    this.observed = mainChecksum;
-    return structuredClone(state);
+    return this.mutate(async () => {
+      const current = await this.inspect();
+      if (current.kind !== 'recovery')
+        throw new ProgressStorageConflictError('进度文件已变化，请重新读取后再确认');
+      if (current.data.recovery.token !== expectedToken)
+        throw new ProgressStorageRecoveryRequiredError(current.data.recovery);
+      const selected = choice === 'main' ? current.data.main : current.data.backup;
+      if (!selected.available || !selected.state)
+        throw new ProgressStorageConflictError('所选进度文件不可用，请选择另一份');
+      await this.archive(current.data, choice);
+      const state =
+        choice === 'backup'
+          ? structuredClone(recoverProgressBackup(selected.envelope!))
+          : structuredClone(selected.state);
+      const generation = (current.data.backup.generation ?? 0) + 1;
+      const nextBackup = createProgressBackup(state, generation);
+      await this.backup.write(nextBackup);
+      await this.verifyBackup(nextBackup);
+      await this.main.write(state);
+      await this.verifyMain(nextBackup.checksum);
+      const [main, backup] = await Promise.all([this.main.read(), this.backup.read()]);
+      if (main === null || backup === null)
+        throw new ProgressStorageConflictError('恢复后无法读回进度文件');
+      const mainChecksum = progressChecksum(parseProgress(main));
+      const backupChecksumAfter = parseProgressBackup(backup).checksum;
+      if (mainChecksum !== backupChecksumAfter)
+        throw new ProgressStorageConflictError('恢复后主进度与备份仍不一致');
+      this.observed = mainChecksum;
+      return structuredClone(state);
+    });
   }
   async write(state: ProgressState): Promise<void> {
     const document = parseProgress(state);
     const checksum = progressChecksum(document);
-    const current = await this.inspect();
-    if (current.kind === 'recovery')
-      throw new ProgressStorageRecoveryRequiredError(current.data.recovery);
-    if (this.observed === undefined && current.kind !== 'empty')
-      throw new ProgressStorageConflictError('写入前未确认现有进度，已停止以保护已有记录');
-    if (this.observed !== undefined && this.observed !== current.checksum)
-      throw new ProgressStorageConflictError('其他设备已更新进度文件，已停止本次写入');
-    const generation = (current.backup?.generation ?? 0) + 1;
-    const nextBackup = createProgressBackup(document, generation);
-    let backupTouched = false;
-    try {
-      backupTouched = true;
-      await this.backup.write(nextBackup);
-      await this.verifyBackup(nextBackup);
-      await this.main.write(document);
-      await this.verifyMain(nextBackup.checksum);
-      this.observed = checksum;
-    } catch (error) {
-      if (backupTouched) await this.restoreBackup(current);
-      throw error;
-    }
+    return this.mutate(async () => {
+      const current = await this.inspect();
+      if (current.kind === 'recovery')
+        throw new ProgressStorageRecoveryRequiredError(current.data.recovery);
+      if (this.observed === undefined && current.kind !== 'empty')
+        throw new ProgressStorageConflictError('写入前未确认现有进度，已停止以保护已有记录');
+      if (this.observed !== undefined && this.observed !== current.checksum)
+        throw new ProgressStorageConflictError('其他设备已更新进度文件，已停止本次写入');
+      const generation = (current.backup?.generation ?? 0) + 1;
+      const nextBackup = createProgressBackup(document, generation);
+      let backupTouched = false;
+      try {
+        backupTouched = true;
+        await this.backup.write(nextBackup);
+        await this.verifyBackup(nextBackup);
+        await this.main.write(document);
+        await this.verifyMain(nextBackup.checksum);
+        this.observed = checksum;
+      } catch (error) {
+        if (backupTouched) await this.restoreBackup(current);
+        throw error;
+      }
+    });
   }
 }
