@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { storyAssetName } from '../src/features/story/application/ParseStoryContent.js';
 import { verifyStoryInMap } from './verify-story-in-map.js';
 import { verifyReadingCafe } from './verify-reading-cafe.js';
@@ -28,12 +28,16 @@ const code = fs.readFileSync(path.join(root, 'dist/dev/preview.js'), 'utf8');
 
 const id = (n: number) => '20260101000000-' + n.toString(36).padStart(7, '0');
 const notebooks = [id(101), id(102)];
+const surveyTitle = '山地 北部航路踏勘與沿岸關口修訂記錄';
 const pages = Array.from({ length: 6 }, (_, index) => {
   const pageId = id(index + 1);
   return {
     id: pageId,
     box: notebooks[index < 3 ? 0 : 1],
-    title: ['港口', '山地', '农田', '书库', '市场', '森林'][index] + ' ' + (index + 1),
+    title:
+      index === 1
+        ? surveyTitle
+        : ['港口', '山地', '农田', '书库', '市场', '森林'][index] + ' ' + (index + 1),
     path: '/Page ' + (index + 1),
     updated: '20260201000000',
   };
@@ -178,7 +182,17 @@ try {
     }
     return route.abort();
   });
-  await page.addInitScript('globalThis.__name = value => value;');
+  await page.addInitScript(() => {
+    Reflect.set(globalThis, '__name', (value: unknown) => value);
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = 0x5e4a17c;
+        return array;
+      }
+      return random(array);
+    };
+  });
   await page.goto('http://localhost:9876/');
   await page.evaluate(
     ({ code }) => {
@@ -331,6 +345,14 @@ try {
   const stage = panel.locator('.map-stage');
   const townLabels = stage.locator('.map-label.map-label-town');
   const landmarks = stage.locator('.map-site');
+  const trail = stage.locator('.map-road-trail').first();
+  const hierarchy = stage.locator('.map-road-hierarchy').first();
+  const drawing = stage.locator('.map-canvas > svg');
+  const geometry = () =>
+    drawing
+      .locator('.map-ridge, .map-road, .map-hit')
+      .evaluateAll((nodes) => nodes.map((node) => node.outerHTML));
+  const initialGeometry = await geometry();
   const legend = panel.locator('.map-legend');
   assert.ok((await landmarks.count()) > 0);
   assert.equal(await landmarks.first().isVisible(), false);
@@ -349,6 +371,9 @@ try {
   await legend.locator('summary').click();
   assert.ok((await townLabels.count()) > 0);
   assert.equal(await townLabels.first().isVisible(), false);
+  assert.equal(await stage.getAttribute('data-map-detail'), 'overview');
+  assert.equal(await trail.isVisible(), false);
+  assert.equal(await hierarchy.isVisible(), false);
   assert.ok(await stage.locator('.map-label.map-label-city').first().isVisible());
   await stage.focus();
   await page.keyboard.press('ArrowRight');
@@ -363,12 +388,24 @@ try {
     cityPageId,
   ]);
   await panel.screenshot({ path: screenshot });
+  await stage.locator(`.map-hit[data-page-id="${cityPageId}"] > circle`).first().click();
+  await page.waitForFunction(
+    (id) =>
+      Reflect.get(window, '__mapOpenedNotes').filter((value: string) => value === id).length === 2,
+    cityPageId,
+  );
 
   const zoomIn = stage.locator('[data-zoom-in]');
   await zoomIn.click();
   await zoomIn.click();
   assert.ok(await townLabels.first().isVisible());
   assert.ok(await landmarks.first().isVisible());
+  assert.equal(await stage.getAttribute('data-map-detail'), 'local');
+  assert.ok(await trail.isVisible());
+  assert.equal(await hierarchy.isVisible(), false);
+  const surveyMarker = stage.locator(`.map-hit:not(.map-site)[data-page-id="${pages[1].id}"]`);
+  assert.equal(await surveyMarker.getAttribute('aria-label'), surveyTitle);
+  assert.deepEqual(await geometry(), initialGeometry);
   await stage.focus();
   await page.keyboard.press('ArrowLeft');
   const site = stage.locator('.map-site:focus');
@@ -376,6 +413,7 @@ try {
   assert.ok(sitePageId);
   await page.keyboard.press('Space');
   assert.deepEqual(await page.evaluate(() => Reflect.get(window, '__mapOpenedNotes')), [
+    cityPageId,
     cityPageId,
     sitePageId,
   ]);
@@ -386,10 +424,17 @@ try {
 
   await panel.locator('[data-fullscreen]').click();
   await townLabels.first().waitFor({ state: 'visible' });
+  assert.equal(await stage.getAttribute('data-map-detail'), 'full');
+  assert.ok(await hierarchy.isVisible());
+  assert.deepEqual(await geometry(), initialGeometry);
+  assert.deepEqual(await page.evaluate(() => Reflect.get(window, '__mapWrites')), result.writes);
   assert.ok(await legendSvg.isVisible());
   const stageBox = await stage.boundingBox();
   const legendBox = await legendSvg.boundingBox();
   assert.ok(stageBox && legendBox && legendBox.y >= stageBox.y + stageBox.height);
+  await surveyMarker.locator('circle').first().hover();
+  assert.equal(await panel.locator('.map-tooltip strong').textContent(), surveyTitle);
+  await panel.locator('[data-export-image]').hover();
   await panel.screenshot({ path: path.join(root, 'dist/dev/formal-map-fullscreen.png') });
 
   const [download] = await Promise.all([
@@ -399,6 +444,8 @@ try {
   const downloadPath = await download.path();
   assert.ok(downloadPath);
   const exported = fs.readFileSync(downloadPath, 'utf8');
+  assert.equal(download.suggestedFilename(), 'note-world-large.svg');
+  assert.match(exported, /<svg[^>]+width="1280"[^>]+data-map-height="800"/);
   const placement = /height="(\d+)" viewBox="0 0 \d+ \d+" data-map-height="(\d+)"/.exec(exported);
   assert.ok(placement && Number(placement[1]) > Number(placement[2]));
   assert.match(
@@ -406,6 +453,42 @@ try {
     new RegExp(`class="map-legend-sheet" x="8" y="${Number(placement[2]) + 4}"`),
   );
   assert.doesNotMatch(exported, /map-story-marker/);
+  const exportPath = path.join(root, 'dist/dev/formal-map-export.svg');
+  fs.writeFileSync(exportPath, exported);
+  const exportPage = await browser.newPage({ viewport: { width: 1296, height: 1100 } });
+  try {
+    await exportPage.goto(pathToFileURL(exportPath).href);
+    const exportMap = exportPage.locator('svg[data-map-height]');
+    assert.ok(await exportMap.locator('text.map-label-city').first().isVisible());
+    assert.ok(await exportMap.locator('text.map-label-town').first().isVisible());
+    assert.ok(await exportMap.locator('.map-site').first().isVisible());
+    const labelBounds = await exportMap
+      .locator('.map-label')
+      .evaluateAll((labels: SVGTextElement[]) =>
+        labels.map((label) => {
+          const { x, y, width, height } = label.getBBox();
+          return { x, y, width, height };
+        }),
+      );
+    for (const [index, { x, y, width, height }] of labelBounds.entries()) {
+      assert.ok(x >= 8 && y >= 8 && x + width <= 1272 && y + height <= 792);
+      assert.ok(
+        labelBounds
+          .slice(index + 1)
+          .every(
+            (other) =>
+              x + width <= other.x ||
+              other.x + other.width <= x ||
+              y + height <= other.y ||
+              other.y + other.height <= y,
+          ),
+        'Standalone map labels keep separate space',
+      );
+    }
+    await exportMap.screenshot({ path: path.join(root, 'dist/dev/formal-map-export.png') });
+  } finally {
+    await exportPage.close();
+  }
   await verifyStoryInMap(page, {
     pages,
     notebooks,

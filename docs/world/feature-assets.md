@@ -4,11 +4,11 @@
 
 地图仍然是羊皮纸 + 墨水单色，但山川和河流已经不再只是单条折线：
 
-- 较长河段使用双岸线、主河道和水纹符号，短河段使用细线；
-- 山地使用山脊基线、排线阴影，以及沿山脊重复排布的山峰符号；
-- 森林纹理使用松树符号，替代原来的三角形纹理；
-- 山峰和松树来自 Kenney Cartography Pack（CC0），以路径数据内联在代码中，
-  不依赖网络，也不增加安装包外的文件；
+- 较长河段的双岸线从上游向下游逐渐拉开，短支流使用细线。沿有水域标签倾向的岸段，短水纹画在水侧；
+- 山脊几何引导主峰、次峰和矮丘的疏密与位置，近处峰体遮住后方笔触，排线落在峰体右侧；
+- 林地由松树与阔叶树组成，森林标签的强度影响林地密度，树冠与道路和地名之间保留空隙；
+- 农田标签提供田块的语义来源。田块落在本区域的低缓地面，田垄方向参考坡向，留出的空隙使田块与林地、河道和聚落容易区分；
+- 松树取自 Kenney Cartography Pack（CC0），山峰、矮丘和阔叶树使用原创线稿。素材以内联路径随 SVG 导出；
 - 港口、书库、市场、塔楼等地标使用原创单色图章，和图例共用同一套符号。
   图章由已有的地标类型选择，位置及点击跳转沿用原有地标数据。
 
@@ -16,6 +16,8 @@
 
 - `src/features/world/adapters/rendering/MapSymbols.ts`
 - `src/features/world/adapters/rendering/MapFeatureRenderer.ts`
+- `src/features/world/adapters/rendering/MapForestRenderer.ts`
+- `src/features/world/adapters/rendering/MapFieldAndShoreRenderer.ts`
 - `src/features/world/adapters/rendering/SvgMapDrawingRenderer.ts`
 
 ## 2. 数据边界
@@ -29,7 +31,7 @@ Landform / River geometry
 ```
 
 - `MapDrawing.feature` 是抽象绘制契约：山脊/河流、路径、重要度、区域和标签。
-- `MapDrawing.texture` 是地貌纹理点：山地、森林、水域、农田。
+- `MapDrawing.texture` 提供山地和森林纹理点、田块方向，以及从陆水交界提取的岸纹路径。
 - `MapFeatureRenderer` 只负责排布，不知道思源或笔记正文。
 - `MapSymbolLibrary` 只负责图形素材，不参与地形和语义判断。
 - `MapDrawing.site` 提供地标类型、位置和对应页面，SVG 渲染器据此选择图章。
@@ -50,8 +52,9 @@ interface MapSymbolAsset {
 
 内置符号：
 
-- `peak`：Kenney 山峦矢量路径（viewBox `66 202 60 48`）；
+- `peak`、`peak-crag`、`foothill`：带坡面排线的山峰与矮丘路径；
 - `tree`：Kenney 松树矢量路径（viewBox `662 142 25 48`）；
+- `tree-canopy`：阔叶树矢量路径；
 - `ripple`：程序化水纹，保持轻量并贴合河道方向；
 - `landmark-*`：十种地标图章，在 `MapLandmarkSymbols.ts` 中定义。自定义素材包缺少对应图章时，仍可用几何符号显示地标。
 
@@ -121,15 +124,15 @@ createWorldMapGenerator({ symbols });
 - 单色线稿应留白，不要用大面积黑色填充；
 - 素材必须自有或授权明确，并更新 `THIRD-PARTY-NOTICES.md`。
 
-Kenney Cartography Pack 的授权是 CC0，允许修改和商用；本项目只提取了山峰和
-松树两个图标，并调整了 viewBox，未改变图形本身。来源：
+Kenney Cartography Pack 的授权是 CC0，允许修改和商用。本项目提取了松树路径，
+并收紧了 viewBox。来源：
 https://kenney.nl/assets/cartography-pack
 
 ## 6. 缓存与版本
 
 素材或排布规则改变会改变 SVG 输出，因此必须让旧缓存失效：
 
-- 当前地图缓存 key 版本为 `map-v18`；
+- 当前地图缓存 key 版本为 `map-v20`；
 - 后续添加素材包时，应把 `symbolPackId` 一并写入缓存 key；
 - 不要只依赖缓存 TTL。
 

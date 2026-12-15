@@ -102,6 +102,7 @@ export class MapViewport {
   clear(): void {
     this.stage.removeAttribute('aria-description');
     this.viewport.replaceChildren();
+    delete this.stage.dataset.mapDetail;
     required(this.legend, '.map-legend-content').replaceChildren();
     this.legend.hidden = true;
     this.legend.open = this.immersive;
@@ -172,7 +173,11 @@ export class MapViewport {
     const y = (-this.panY / this.zoom) * (this.mapSize.height / stageHeight);
     svg.setAttribute('viewBox', `${x} ${y} ${viewWidth} ${viewHeight}`);
     const displayScale = Math.min(stageWidth / viewWidth, stageHeight / viewHeight);
-    this.stage.classList.toggle('map-labels-compact', displayScale < 0.85);
+    const detail = displayScale < 0.85 ? 'overview' : displayScale < 1.2 ? 'local' : 'full';
+    if (this.stage.dataset.mapDetail !== detail) {
+      this.stage.dataset.mapDetail = detail;
+      this.hideTooltip();
+    }
   }
 
   private clampPan(): void {
@@ -308,16 +313,18 @@ export class MapViewport {
         panY: this.panY,
         moved: false,
       };
-      this.stage.setPointerCapture(event.pointerId);
-      this.stage.classList.add('dragging');
     });
     this.stage.addEventListener('pointermove', (event) => {
       const drag = this.drag;
       if (!drag || drag.pointerId !== event.pointerId) return;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) > 3) drag.moved = true;
-      if (!drag.moved) return;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) <= 3) return;
+        drag.moved = true;
+        this.stage.setPointerCapture(event.pointerId);
+        this.stage.classList.add('dragging');
+      }
       this.panX = drag.panX + dx;
       this.panY = drag.panY + dy;
       this.clampPan();

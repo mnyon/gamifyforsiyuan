@@ -10,9 +10,13 @@ export class PlaceTerrainTexturesUseCase {
       map.terrainTextures = [];
       return;
     }
+    const { land, slope } = map.requireHydrology();
     map.terrainTextures = this.textures.place({
       graph: map.requireGraph(),
-      land: map.requireHydrology().land,
+      extents: map.extents,
+      land,
+      height: map.requireHeight(),
+      slope,
       regionOwner: map.territory.regionOwner,
       regionIds: map.territory.regionIds,
       regions: semantics.regions,

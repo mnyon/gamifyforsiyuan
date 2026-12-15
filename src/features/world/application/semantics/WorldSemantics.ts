@@ -20,6 +20,8 @@ export interface SemanticRegion {
 export interface SemanticSettlement {
   pageId: string;
   title: string;
+  /** Original display title when the short name used in narrative is abbreviated. */
+  fullTitle?: string;
   regionId: string;
   tier: SettlementTier;
   /** Relative importance in 0..1, derived from links, size and activity. */

@@ -2,16 +2,27 @@
  * Deterministic SVG renderer for the parchment-and-ink map drawing model.
  * Consumes `MapDrawing` only; note semantics are resolved before this layer.
  */
-import { MAP_AREA_LABEL_TRACKING } from '../../application/labels/MapLabel.js';
+import {
+  MAP_AREA_LABEL_TRACKING,
+  MAP_LABEL_LINE_HEIGHT,
+} from '../../application/labels/MapLabel.js';
 import type { WorldPoint } from '../../domain/SpatialPrimitives.js';
 import type { MapDrawing } from '../../application/rendering/MapDrawing.js';
 import type { SvgMapRenderer } from '../../application/rendering/MapDrawingRepository.js';
 import { PARCHMENT_INK, type MapTheme } from '../../application/rendering/MapTheme.js';
 import type { SiteKind } from '../../application/sites/MapSite.js';
-import type { TerrainTextureKind } from '../../application/texture/TerrainTexture.js';
 import { MapSymbolLibrary } from './MapSymbols.js';
 import { renderLabelLeader } from './MapLabelLeader.js';
 import { renderRangeLayer, renderRiverLayer } from './MapFeatureRenderer.js';
+import { renderForestLayer } from './MapForestRenderer.js';
+import { renderFarmLayer, renderShoreLayer } from './MapFieldAndShoreRenderer.js';
+import { createTerrainClearance } from './MapTerrainClearance.js';
+import {
+  MAP_NETWORK_DASHES,
+  renderBoundaries,
+  renderRoads,
+  roadKind,
+} from './MapNetworkRenderer.js';
 
 function escapeXml(text: string): string {
   return text
@@ -68,17 +79,8 @@ function siteShape(
   }
 }
 
-function textureShape(kind: TerrainTextureKind, x: number, y: number, size: number): string {
-  switch (kind) {
-    case 'mountain':
-      return `<path d="M${x.toFixed(2)},${(y - size).toFixed(2)}L${(x + size).toFixed(2)},${(y + size).toFixed(2)}L${(x - size).toFixed(2)},${(y + size).toFixed(2)}Z"/>`;
-    case 'forest':
-      return `<path d="M${x.toFixed(2)},${(y - size).toFixed(2)}L${(x + size).toFixed(2)},${(y + size * 0.5).toFixed(2)}L${(x - size).toFixed(2)},${(y + size * 0.5).toFixed(2)}Z M${x.toFixed(2)},${(y + size * 0.5).toFixed(2)}L${x.toFixed(2)},${(y + size).toFixed(2)}"/>`;
-    case 'water':
-      return `<path d="M${(x - size).toFixed(2)},${y.toFixed(2)}Q${(x - size * 0.5).toFixed(2)},${(y - size * 0.7).toFixed(2)} ${x.toFixed(2)},${y.toFixed(2)}T${(x + size).toFixed(2)},${y.toFixed(2)}"/>`;
-    case 'farm':
-      return `<path d="M${(x - size).toFixed(2)},${(y + size).toFixed(2)}L${(x - size).toFixed(2)},${(y - size).toFixed(2)}M${x.toFixed(2)},${(y + size).toFixed(2)}L${x.toFixed(2)},${(y - size).toFixed(2)}M${(x + size).toFixed(2)},${(y + size).toFixed(2)}L${(x + size).toFixed(2)},${(y - size).toFixed(2)}"/>`;
-  }
+function hillStroke(x: number, y: number, size: number): string {
+  return `<path d="M${(x - size * 1.4).toFixed(2)},${y.toFixed(2)}q${size.toFixed(2)},-${(size * 1.3).toFixed(2)} ${(size * 1.7).toFixed(2)},-${(size * 0.65).toFixed(2)}t${(size * 1.1).toFixed(2)},${(size * 0.65).toFixed(2)}"/>`;
 }
 
 const SITE_LABELS: Record<SiteKind, string> = {
@@ -188,27 +190,28 @@ function legendLayer(
   }
   const roadLine = (dash: string) => (x: number, y: number) =>
     `<line x1="${(x - 6 * scale).toFixed(1)}" y1="${y}" x2="${(x + 6 * scale).toFixed(1)}" y2="${y}"${dash}/>`;
-  if (data.road.some((road) => !road.hierarchy && road.direct && road.weight >= 0.3)) {
+  if (data.road.some((road) => roadKind(road) === 'main')) {
     left.push({ label: '主干道', draw: roadLine('') });
   }
-  if (data.road.some((road) => !road.hierarchy && (!road.direct || road.weight < 0.3))) {
-    left.push({ label: '小径', draw: roadLine(' stroke-dasharray="2 2"') });
+  if (data.road.some((road) => roadKind(road) === 'trail')) {
+    left.push({ label: '小径', draw: roadLine(` stroke-dasharray="${MAP_NETWORK_DASHES.trail}"`) });
   }
   if (data.road.some((road) => road.hierarchy)) {
-    left.push({ label: '层级路', draw: roadLine(' stroke-dasharray="1 2"') });
+    left.push({
+      label: '层级路',
+      draw: roadLine(` stroke-dasharray="${MAP_NETWORK_DASHES.hierarchy}"`),
+    });
   }
   if (data.region.length) {
     left.push({
       label: '区域边界',
-      draw: (x, y) =>
-        `<line x1="${(x - 6 * scale).toFixed(1)}" y1="${y}" x2="${(x + 6 * scale).toFixed(1)}" y2="${y}" stroke-dasharray="4 2"/>`,
+      draw: roadLine(` stroke-dasharray="${MAP_NETWORK_DASHES.region}"`),
     });
   }
   if (data.territory.length) {
     left.push({
       label: '城市边界',
-      draw: (x, y) =>
-        `<line x1="${(x - 6 * scale).toFixed(1)}" y1="${y}" x2="${(x + 6 * scale).toFixed(1)}" y2="${y}" stroke-dasharray="2 2"/>`,
+      draw: roadLine(` stroke-dasharray="${MAP_NETWORK_DASHES.territory}"`),
     });
   }
   for (const kind of kinds) {
@@ -296,32 +299,26 @@ export function renderMapSvg(
     out.push('</g>');
   }
 
-  const hasTreeSymbol = symbols.has('tree');
-  const forestMarks = hasTreeSymbol ? data.texture.filter((mark) => mark.kind === 'forest') : [];
-  const textureMarks = hasTreeSymbol
-    ? data.texture.filter((mark) => mark.kind !== 'forest')
-    : data.texture;
-
-  if (textureMarks.length > 0) {
+  if (data.texture.some((mark) => mark.kind === 'mountain')) {
     out.push(
       `<g fill="none" stroke="${INK}" stroke-width="${(0.55 * scale).toFixed(2)}" opacity="0.24">`,
     );
-    for (const mark of textureMarks) {
+    for (const mark of data.texture) {
+      if (mark.kind !== 'mountain') continue;
       const size = 2.2 * scale * (0.75 + 0.35 * Math.max(0, Math.min(1, mark.strength)));
-      out.push(textureShape(mark.kind, mark.x * width, mark.y * height, size));
+      out.push(hillStroke(mark.x * width, mark.y * height, size));
     }
     out.push('</g>');
   }
 
-  if (forestMarks.length > 0) {
-    out.push(`<g class="map-forest-texture" fill="none" stroke="${INK}" opacity="0.5">`);
-    for (const mark of forestMarks) {
-      const size = 2.2 * scale * (0.75 + 0.35 * Math.max(0, Math.min(1, mark.strength)));
-      out.push(
-        symbols.use('tree', mark.x * width, mark.y * height, size * 1.64, size * 3, 0, 0.5, 1),
-      );
-    }
-    out.push('</g>');
+  const featureScale = chromeScale(width);
+  const shoreLayer = renderShoreLayer(data, featureScale);
+  if (shoreLayer) out.push(`<g fill="none" stroke="${INK}">${shoreLayer}</g>`);
+  if (data.texture.some((mark) => mark.kind === 'farm' || mark.kind === 'forest')) {
+    const isClear = createTerrainClearance(data, featureScale);
+    const farms = renderFarmLayer(data, featureScale, isClear);
+    const forest = renderForestLayer(data, symbols, featureScale, isClear, farms.occupied);
+    if (farms.svg || forest) out.push(`<g fill="none" stroke="${INK}">${farms.svg}${forest}</g>`);
   }
 
   if (data.contour.length > 0) {
@@ -332,14 +329,15 @@ export function renderMapSvg(
     out.push('</g>');
   }
 
-  const featureScale = chromeScale(width);
   const rangeLayer = renderRangeLayer(data, symbols, featureScale);
   if (rangeLayer) {
     out.push(
-      `<g fill="none" stroke="${INK}" stroke-linecap="round" stroke-linejoin="round">${rangeLayer}</g>`,
+      `<g fill="none" style="--map-relief-paper:${PARCHMENT}" stroke="${INK}" stroke-linecap="round" stroke-linejoin="round">${rangeLayer}</g>`,
     );
   }
 
+  const toPath = (points: readonly WorldPoint[]) => path(points, width, height);
+  out.push(renderBoundaries(data, theme, toPath));
   const riverLayer = renderRiverLayer(data, symbols, featureScale);
   if (riverLayer) {
     out.push(
@@ -347,50 +345,7 @@ export function renderMapSvg(
     );
   }
 
-  if (data.road.length > 0) {
-    out.push(`<g fill="none" stroke="${INK}" stroke-linecap="round" stroke-linejoin="round">`);
-    for (const road of data.road) {
-      const weight = Math.max(0, Math.min(1, road.weight));
-      const main = !road.hierarchy && road.direct && weight >= 0.3;
-      const strokeWidth = (main ? 1.55 + weight * 0.9 : 0.6 + weight * 0.9) * scale;
-      // Minor routes read as trails; important links read as solid roads.
-      const dash = road.hierarchy
-        ? ' stroke-dasharray="1 3"'
-        : !road.direct || weight < 0.3
-          ? ' stroke-dasharray="2 2"'
-          : '';
-      const route = path(road.points, width, height);
-      if (main) {
-        out.push(
-          `<path d="${route}" stroke="${PARCHMENT}" stroke-width="${(strokeWidth + 2 * scale).toFixed(2)}"/>`,
-        );
-      }
-      out.push(
-        `<path class="map-road${main ? ' map-road-main' : ''}" d="${route}" stroke-width="${strokeWidth.toFixed(2)}"${dash}/>`,
-      );
-    }
-    out.push('</g>');
-  }
-
-  if (data.region.length > 0) {
-    out.push(
-      `<g fill="none" stroke="${INK}" stroke-width="${(2 * scale).toFixed(2)}" stroke-dasharray="8 4" opacity="0.75">`,
-    );
-    for (const line of data.region) {
-      out.push(`<path d="${path(line, width, height)}"/>`);
-    }
-    out.push('</g>');
-  }
-
-  if (data.territory.length > 0) {
-    out.push(
-      `<g fill="none" stroke="${INK}" stroke-width="${(1 * scale).toFixed(2)}" stroke-dasharray="4 3">`,
-    );
-    for (const line of data.territory) {
-      out.push(`<path d="${path(line, width, height)}"/>`);
-    }
-    out.push('</g>');
-  }
+  out.push(renderRoads(data, theme, toPath));
 
   if (data.town.length > 0) {
     out.push(`<g fill="none" stroke="${INK}" stroke-width="${(1.2 * scale).toFixed(2)}">`);
@@ -445,11 +400,24 @@ export function renderMapSvg(
       // `<text>` positions the alphabetic baseline; offset by roughly the
       // cap height so the stored box centre is honoured by SVG renderers
       // that do not implement dominant-baseline.
-      const y = (((box.miny + box.maxy) / 2) * height + fontSize * 0.35).toFixed(2);
+      const lines = label.lines ?? [label.text];
+      const lineHeight = fontSize * MAP_LABEL_LINE_HEIGHT;
+      const y = ((box.miny + box.maxy) / 2) * height + fontSize * 0.35;
+      const firstBaseline = y - ((lines.length - 1) * lineHeight) / 2;
       const className = `map-label-${label.kind}`;
+      const text =
+        lines.length === 1 && lines[0] === label.text
+          ? escapeXml(label.text)
+          : `<title>${escapeXml(label.text)}</title>` +
+            lines
+              .map(
+                (line, index) =>
+                  `<tspan x="${x}" y="${(firstBaseline + index * lineHeight).toFixed(2)}">${escapeXml(line)}</tspan>`,
+              )
+              .join('');
       out.push(renderLabelLeader(data, label, theme, className));
       out.push(
-        `<text class="map-label ${className}" x="${x}" y="${y}" font-size="${fontSize.toFixed(1)}" stroke="${PARCHMENT}" stroke-width="${(2.4 * scale).toFixed(2)}" paint-order="stroke" pointer-events="none"${style}>${escapeXml(label.text)}</text>`,
+        `<text class="map-label ${className}" x="${x}" y="${firstBaseline.toFixed(2)}" font-size="${fontSize.toFixed(1)}" stroke="${PARCHMENT}" stroke-width="${(2.4 * scale).toFixed(2)}" paint-order="stroke" pointer-events="none"${style}>${text}</text>`,
       );
     }
     out.push('</g>');
@@ -457,7 +425,9 @@ export function renderMapSvg(
 
   out.push('</g>');
   if (theme.vignette) {
-    out.push(`<rect width="${width}" height="${height}" fill="url(#map-vignette)"/>`);
+    out.push(
+      `<rect width="${width}" height="${height}" fill="url(#map-vignette)" pointer-events="none"/>`,
+    );
   }
   if (theme.chrome.title) out.push(titleLayer(data, theme));
   if (theme.chrome.compass) out.push(compassLayer(width, theme));

@@ -7,50 +7,11 @@ import type {
 import { storyImage } from '../../features/story/presentation/StoryArt.js';
 import type { WorldSemantics } from '../../features/world/application/semantics/WorldSemantics.js';
 
-interface StoryMarkerBounds {
-  pageId: string;
-  x: number;
-  y: number;
-  width: number;
-}
-
-const markerHeight = 32;
-const markerSpacing = 34;
-
-function placeMarker(
-  svg: SVGSVGElement,
-  anchor: SVGCircleElement,
-  pageId: string,
-  width: number,
-  placed: readonly StoryMarkerBounds[],
-): StoryMarkerBounds {
-  const mapWidth = Number(svg.getAttribute('width')) || 640;
-  const mapHeight = Number(svg.getAttribute('height')) || 360;
-  const anchorX = Number(anchor.getAttribute('cx'));
-  const right = Math.min(mapWidth - width, anchorX + 8);
-  const left = Math.max(0, anchorX - width - 8);
-  const horizontal = anchorX + 8 + width > mapWidth ? [left, right] : [right, left];
-  const top = Math.max(
-    0,
-    Math.min(mapHeight - 2 * markerSpacing, Number(anchor.getAttribute('cy')) - 30),
-  );
-  const sharedAnchor = placed.some((marker) => marker.pageId === pageId);
-  const rows = sharedAnchor ? [1, -1, 2, -2, 0] : [0, 1, -1, 2, -2];
-  for (const row of rows) {
-    const y = Math.max(0, Math.min(mapHeight - markerHeight, top + row * markerSpacing));
-    for (const x of horizontal) {
-      const overlaps = placed.some(
-        (other) =>
-          x < other.x + other.width &&
-          x + width > other.x &&
-          y < other.y + markerHeight &&
-          y + markerHeight > other.y,
-      );
-      if (!overlaps) return { pageId, x, y, width };
-    }
-  }
-  return { pageId, x: horizontal[0], y: top, width };
-}
+import {
+  createMapStoryMarkerPlacer,
+  MAP_STORY_MARKER_HEIGHT,
+  type MapStoryMarkerBounds,
+} from './MapStoryMarkerPlacement.js';
 
 /** Projects encounters and revisits onto rendered settlements in the live map. */
 export class MapStory {
@@ -90,17 +51,17 @@ export class MapStory {
     }
     try {
       const locations = semantics.settlements.filter(({ pageId }) => anchors.has(pageId));
-      const placed: StoryMarkerBounds[] = [];
+      const placeMarker = createMapStoryMarkerPlacer(svg);
       for (const encounter of this.story.map(locations)) {
         const pageId = encounter.anchor.pageId;
         const anchor = anchors.get(pageId);
         if (!anchor) continue;
-        placed.push(this.addEncounterMarker(svg, anchor, encounter, placed));
+        this.addEncounterMarker(svg, anchor, encounter, placeMarker);
       }
       for (const revisit of this.story.mapRevisits(locations)) {
         const anchor = anchors.get(revisit.page.pageId);
         if (!anchor) continue;
-        placed.push(this.addRevisitMarker(svg, anchor, revisit, placed));
+        this.addRevisitMarker(svg, revisit, placeMarker(anchor, revisit.page.pageId, 72));
       }
     } catch {
       // An unavailable story record should leave the map usable.
@@ -111,11 +72,11 @@ export class MapStory {
     svg: SVGSVGElement,
     anchor: SVGCircleElement,
     encounter: StoryMapEncounter,
-    placed: readonly StoryMarkerBounds[],
-  ): StoryMarkerBounds {
+    placeMarker: ReturnType<typeof createMapStoryMarkerPlacer>,
+  ): void {
     const newInvitation = !!encounter.followUpId && !encounter.startingPage;
     const width = newInvitation ? 148 : encounter.name ? 90 : 32;
-    const bounds = placeMarker(svg, anchor, encounter.anchor.pageId, width, placed);
+    const bounds = placeMarker(anchor, encounter.anchor.pageId, width);
     const trigger = document.createElement('button');
     trigger.className = 'story-avatar';
     trigger.setAttribute(
@@ -148,16 +109,13 @@ export class MapStory {
       });
     });
     marker.setAttribute('data-story-visitor', encounter.visitor);
-    return bounds;
   }
 
   private addRevisitMarker(
     svg: SVGSVGElement,
-    anchor: SVGCircleElement,
     { page, speaker, text }: StoryMapRevisit,
-    placed: readonly StoryMarkerBounds[],
-  ): StoryMarkerBounds {
-    const bounds = placeMarker(svg, anchor, page.pageId, 72, placed);
+    bounds: MapStoryMarkerBounds,
+  ): void {
     const trigger = document.createElement('button');
     trigger.className = 'story-revisit';
     trigger.textContent = '旧约定';
@@ -167,12 +125,11 @@ export class MapStory {
       line.textContent = text;
       this.addStartingPageButton(page, line);
     });
-    return bounds;
   }
 
   private addMarker(
     svg: SVGSVGElement,
-    bounds: StoryMarkerBounds,
+    bounds: MapStoryMarkerBounds,
     trigger: HTMLButtonElement,
     open: () => void,
   ): SVGForeignObjectElement {
@@ -183,7 +140,7 @@ export class MapStory {
     marker.setAttribute('class', 'map-story-marker');
     marker.setAttribute('data-anchor-page-id', bounds.pageId);
     for (const key of ['x', 'y', 'width'] as const) marker.setAttribute(key, String(bounds[key]));
-    marker.setAttribute('height', String(markerHeight));
+    marker.setAttribute('height', String(MAP_STORY_MARKER_HEIGHT));
     trigger.type = 'button';
     trigger.setAttribute('aria-expanded', 'false');
     trigger.onclick = (event) => {

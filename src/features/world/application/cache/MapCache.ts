@@ -58,6 +58,7 @@ export interface MapCacheStore {
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 const MAX_CACHED_SVG = 2 * 1024 * 1024;
+const MAP_CACHE_REVISION = 'map-v22';
 
 function feed(hash: number, value: string): number {
   let next = hash;
@@ -77,7 +78,7 @@ const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  */
 export function mapCacheKey(atlas: NoteAtlas, options: MapCacheKeyOptions): string {
   let hash = FNV_OFFSET;
-  hash = feed(hash, 'map-v18');
+  hash = feed(hash, MAP_CACHE_REVISION);
   hash = feed(hash, `${options.width}x${options.height}:${options.seed ?? ''}`);
   hash = feed(hash, `mode:${options.mode ?? 'seed'}:${options.layoutDigest ?? ''}`);
   hash = feed(hash, `refs:${atlas.referenceCount ?? atlas.references.length}`);
@@ -119,7 +120,7 @@ export function mapFingerprintCacheKey(
   options: MapFingerprintKeyOptions,
 ): string {
   let hash = FNV_OFFSET;
-  hash = feed(hash, 'map-v18:fast');
+  hash = feed(hash, `${MAP_CACHE_REVISION}:fast`);
   hash = feed(hash, `${options.width}x${options.height}`);
   hash = feed(hash, `seed:${options.seed ?? ''}`);
   hash = feed(hash, `mode:${options.mode ?? 'seed'}:${options.layoutDigest ?? ''}`);

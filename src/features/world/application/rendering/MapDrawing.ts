@@ -2,7 +2,7 @@ import type { WorldPoint } from '../../domain/SpatialPrimitives.js';
 import type { SlopePatch } from '../features/LandmarkSet.js';
 import type { MapLabel } from '../labels/MapLabel.js';
 import type { SiteKind } from '../sites/MapSite.js';
-import type { TerrainTextureKind } from '../texture/TerrainTexture.js';
+import type { TerrainTextureGeometry } from '../texture/TerrainTexture.js';
 
 export interface MapDrawingOptions {
   title?: string;
@@ -62,7 +62,7 @@ export interface MapDrawing {
   region: WorldPoint[][];
   territory: WorldPoint[][];
   site: { x: number; y: number; kind: SiteKind; tag: string; pageId?: string }[];
-  texture: { x: number; y: number; kind: TerrainTextureKind; strength: number }[];
+  texture: (TerrainTextureGeometry & { x: number; y: number; strength: number })[];
   feature: MapFeature[];
   label: MapLabel[];
 }

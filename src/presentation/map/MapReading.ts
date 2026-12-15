@@ -13,50 +13,11 @@ import type { ReadingCharacterVisuals } from '../../features/story/application/S
 import type { WorldSemantics } from '../../features/world/application/semantics/WorldSemantics.js';
 import type { SemanticSettlement } from '../../features/world/application/semantics/WorldSemantics.js';
 
-interface MarkerBounds {
-  pageId: string;
-  x: number;
-  y: number;
-  width: number;
-}
-
-const markerHeight = 32;
-const markerSpacing = 34;
-
-function placeMarker(
-  svg: SVGSVGElement,
-  anchor: SVGCircleElement,
-  pageId: string,
-  width: number,
-  placed: readonly MarkerBounds[],
-): MarkerBounds {
-  const mapWidth = Number(svg.getAttribute('width')) || 640;
-  const mapHeight = Number(svg.getAttribute('height')) || 360;
-  const anchorX = Number(anchor.getAttribute('cx'));
-  const right = Math.min(mapWidth - width, anchorX + 8);
-  const left = Math.max(0, anchorX - width - 8);
-  const horizontal = anchorX + 8 + width > mapWidth ? [left, right] : [right, left];
-  const top = Math.max(
-    0,
-    Math.min(mapHeight - 2 * markerSpacing, Number(anchor.getAttribute('cy')) - 30),
-  );
-  const sharedAnchor = placed.some((marker) => marker.pageId === pageId);
-  const rows = sharedAnchor ? [1, -1, 2, -2, 0] : [0, 1, -1, 2, -2];
-  for (const row of rows) {
-    const y = Math.max(0, Math.min(mapHeight - markerHeight, top + row * markerSpacing));
-    for (const x of horizontal) {
-      const overlaps = placed.some(
-        (other) =>
-          x < other.x + other.width &&
-          x + width > other.x &&
-          y < other.y + markerHeight &&
-          y + markerHeight > other.y,
-      );
-      if (!overlaps) return { pageId, x, y, width };
-    }
-  }
-  return { pageId, x: horizontal[0], y: top, width };
-}
+import {
+  createMapStoryMarkerPlacer,
+  MAP_STORY_MARKER_HEIGHT,
+  type MapStoryMarkerBounds,
+} from './MapStoryMarkerPlacement.js';
 
 /** Projects frozen ReadingItems onto visible settlements in the live map. */
 export class MapReading {
@@ -107,13 +68,14 @@ export class MapReading {
     try {
       const presence = await this.director.resolveMap([...anchors.keys()]);
       if (run !== this.run) return;
-      const placed: MarkerBounds[] = [];
+      const placeMarker = createMapStoryMarkerPlacer(svg);
       for (const characterId of readingCharacterIds) {
         const current = presence.map[characterId];
         const settlement = current && this.settlementFor(current);
         const anchor = current && anchors.get(current.item.pageId);
         if (!current || !settlement || !anchor || current.consumedAt !== undefined) continue;
-        placed.push(this.addMarker(svg, anchor, current, settlement, placed));
+        const bounds = placeMarker(anchor, current.item.pageId, 90);
+        this.addMarker(svg, current, settlement, bounds);
       }
     } catch {
       // A failed reading lookup leaves the map usable.
@@ -126,13 +88,11 @@ export class MapReading {
 
   private addMarker(
     svg: SVGSVGElement,
-    anchor: SVGCircleElement,
     presence: MapPresence,
     settlement: SemanticSettlement,
-    placed: readonly MarkerBounds[],
-  ): MarkerBounds {
+    bounds: MapStoryMarkerBounds,
+  ): void {
     const visual = this.characters[presence.characterId];
-    const bounds = placeMarker(svg, anchor, presence.item.pageId, 90, placed);
     const trigger = document.createElement('button');
     trigger.className = 'story-avatar story-avatar-named map-reading-avatar';
     if (presence.characterId === 'cafe-regular') trigger.classList.add('map-reading-avatar-girl');
@@ -146,12 +106,11 @@ export class MapReading {
       this.openReadingCard(trigger, presence, settlement),
     );
     marker.setAttribute('data-reading-character', presence.characterId);
-    return bounds;
   }
 
   private addForeignObject(
     svg: SVGSVGElement,
-    bounds: MarkerBounds,
+    bounds: MapStoryMarkerBounds,
     trigger: HTMLButtonElement,
     open: () => void,
   ): SVGForeignObjectElement {
@@ -162,7 +121,7 @@ export class MapReading {
     marker.setAttribute('class', 'map-story-marker');
     marker.setAttribute('data-anchor-page-id', bounds.pageId);
     for (const key of ['x', 'y', 'width'] as const) marker.setAttribute(key, String(bounds[key]));
-    marker.setAttribute('height', String(markerHeight));
+    marker.setAttribute('height', String(MAP_STORY_MARKER_HEIGHT));
     trigger.type = 'button';
     trigger.setAttribute('aria-expanded', 'false');
     trigger.onclick = (event) => {

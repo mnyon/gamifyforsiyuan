@@ -118,7 +118,23 @@
   width: 100%;
   height: 100%;
 }
-.map-labels-compact :is(.map-label-town, .map-site) {
+.map-stage[data-map-detail='overview'] .map-label-town {
+  visibility: hidden;
+}
+.map-stage[data-map-detail='overview'] :is(.map-site, .map-road-trail, .map-river-tributary) {
+  display: none;
+}
+.map-stage[data-map-detail]:not([data-map-detail='full']) {
+  --map-relief-hatch-opacity: 0;
+}
+.map-stage[data-map-detail]:not([data-map-detail='full'])
+  :is(
+    .map-road-hierarchy,
+    .map-territory,
+    .map-field-furrows,
+    .map-river-ripples,
+    .map-shore-echo
+  ) {
   display: none;
 }
 .map-legend {
@@ -154,6 +170,7 @@
   position: absolute;
   z-index: 3;
   max-width: 220px;
+  overflow-wrap: anywhere;
   padding: 6px 8px;
   border: 1px solid rgba(43, 36, 28, 0.35);
   border-radius: 6px;

@@ -3,6 +3,7 @@ import type { WorldPoint } from '../../domain/SpatialPrimitives.js';
 export interface City {
   id: number;
   name: string;
+  fullTitle?: string;
   territoryName: string;
   faceId: number;
   position: WorldPoint;
@@ -22,6 +23,7 @@ export interface City {
 export interface Town {
   id: number;
   name: string;
+  fullTitle?: string;
   faceId: number;
   position: WorldPoint;
   /** Source note page when the settlement came from a semantic projection. */
