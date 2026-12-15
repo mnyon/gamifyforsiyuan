@@ -1,6 +1,8 @@
 import { required } from '../elements.js';
 import { mapDebug, type MapDebugTargetKind } from '../MapDebug.js';
 
+const NOTE_HIT = '.map-hit[data-page-id]';
+
 export interface MapViewportOptions {
   openNote(pageId: string): boolean;
   say(message: string): void;
@@ -71,6 +73,15 @@ export class MapViewport {
     holder.className = 'map-canvas';
     holder.innerHTML = svg;
     const drawing = holder.querySelector('svg');
+    this.stage.removeAttribute('aria-description');
+    const noteHits = drawing?.querySelectorAll<SVGGElement>(NOTE_HIT);
+    if (noteHits?.length)
+      this.stage.setAttribute('aria-description', '用方向键选择地名，用回车或空格打开笔记。');
+    for (const hit of noteHits ?? []) {
+      hit.setAttribute('role', 'button');
+      hit.setAttribute('tabindex', '-1');
+      hit.setAttribute('aria-label', hit.getAttribute('data-title')?.trim() || '打开地图笔记');
+    }
     this.mapSize = {
       width: Number(drawing?.getAttribute('width')) || 640,
       height:
@@ -89,6 +100,7 @@ export class MapViewport {
   }
 
   clear(): void {
+    this.stage.removeAttribute('aria-description');
     this.viewport.replaceChildren();
     required(this.legend, '.map-legend-content').replaceChildren();
     this.legend.hidden = true;
@@ -209,6 +221,44 @@ export class MapViewport {
     this.tooltip.replaceChildren();
   }
 
+  private openNote(pageId: string, startedAt: number): void {
+    const opened = this.options.openNote(pageId);
+    mapDebug('open-note', { opened, durationMs: Date.now() - startedAt });
+    if (!opened) this.options.say('无法打开对应笔记，请检查思源版本。');
+  }
+
+  private handleNoteKey(event: KeyboardEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const hit = target instanceof SVGGElement && target.matches(NOTE_HIT) ? target : null;
+    if (hit && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      const pageId = hit.getAttribute('data-page-id');
+      if (!event.repeat && pageId) this.openNote(pageId, Date.now());
+      return;
+    }
+    if (!hit && target !== this.stage) return;
+    const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+    const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+    if (!forward && !backward) return;
+    const visible = Array.from(this.viewport.querySelectorAll<SVGGElement>(NOTE_HIT)).filter(
+      (marker) => marker.getClientRects().length > 0,
+    );
+    if (!visible.length) return;
+    event.preventDefault();
+    const index = hit ? visible.indexOf(hit) : -1;
+    const offset = forward ? 1 : -1;
+    const nextIndex = index < 0 ? (forward ? 0 : visible.length - 1) : index + offset;
+    const next = visible[(nextIndex + visible.length) % visible.length];
+    const marker = next.getBoundingClientRect();
+    const stage = this.stage.getBoundingClientRect();
+    const x = marker.left + marker.width / 2;
+    const y = marker.top + marker.height / 2;
+    if (x < stage.left || x > stage.right || y < stage.top || y > stage.bottom)
+      this.focusAt(x, y, this.zoom);
+    next.focus({ preventScroll: true });
+  }
+
   private showTooltip(target: Element, clientX: number, clientY: number): void {
     const title = target.getAttribute('data-title')?.trim();
     if (!title) {
@@ -307,9 +357,7 @@ export class MapViewport {
       if (!pageId) return;
       this.clickTimer = window.setTimeout(() => {
         this.clickTimer = undefined;
-        const opened = this.options.openNote(pageId);
-        mapDebug('open-note', { opened, durationMs: Date.now() - openStarted });
-        if (!opened) this.options.say('无法打开对应笔记，请检查思源版本。');
+        this.openNote(pageId, openStarted);
       }, 220);
     });
     this.stage.addEventListener('dblclick', (event) => {
@@ -357,7 +405,8 @@ export class MapViewport {
     });
     this.stage.addEventListener('pointerleave', () => this.hideTooltip());
     this.panel.addEventListener('keydown', (event) => {
-      if (this.panel.hidden) return;
+      if (this.panel.hidden || event.defaultPrevented) return;
+      this.handleNoteKey(event);
       if (event.key === '+' || event.key === '=') {
         event.preventDefault();
         this.zoomBy(1.25);

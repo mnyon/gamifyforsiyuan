@@ -253,13 +253,19 @@ export class SiYuanProgressRepository implements ProgressRepository {
     if (actual.generation !== expected.generation || actual.checksum !== expected.checksum)
       throw new ProgressStorageConflictError('进度备份写入后校验不一致');
   }
-  private async verifyMain(expectedChecksum: string): Promise<void> {
-    const value = await this.main.read();
-    if (value === null) throw new ProgressStorageConflictError('主进度文件写入后无法读回');
-    if (progressChecksum(parseProgress(value)) !== expectedChecksum)
+  private async mainChecksum(): Promise<string | null> {
+    const value = await this.main.readDocument();
+    return value === null ? null : progressChecksum(parseProgress(value.value));
+  }
+  private async verifyPair(expected: ProgressBackup): Promise<void> {
+    const [mainChecksum] = await Promise.all([this.mainChecksum(), this.verifyBackup(expected)]);
+    if (mainChecksum !== expected.checksum)
       throw new ProgressStorageConflictError('主进度文件写入后校验不一致');
   }
-  private async restoreBackup(current: Inspection): Promise<void> {
+  private async restoreBackup(
+    current: Exclude<Inspection, { kind: 'recovery' }>,
+    attempted: ProgressBackup,
+  ): Promise<void> {
     const fallback =
       current.kind === 'legacy'
         ? createProgressBackup(current.state, 1)
@@ -268,6 +274,8 @@ export class SiYuanProgressRepository implements ProgressRepository {
           : null;
     if (!fallback) return;
     try {
+      const [mainChecksum] = await Promise.all([this.mainChecksum(), this.verifyBackup(attempted)]);
+      if (mainChecksum !== current.checksum) return;
       await this.backup.write(fallback);
       await this.verifyBackup(fallback);
     } catch {
@@ -317,18 +325,19 @@ export class SiYuanProgressRepository implements ProgressRepository {
           : structuredClone(selected.state);
       const generation = (current.data.backup.generation ?? 0) + 1;
       const nextBackup = createProgressBackup(state, generation);
+      const latest = await this.inspect();
+      if (latest.kind !== 'recovery' || latest.data.recovery.token !== expectedToken)
+        throw new ProgressStorageConflictError('进度文件已变化，请重新读取后再确认');
       await this.backup.write(nextBackup);
-      await this.verifyBackup(nextBackup);
+      const [mainBefore] = await Promise.all([
+        this.reading(this.main),
+        this.verifyBackup(nextBackup),
+      ]);
+      if (fingerprint(mainBefore.text) !== fingerprint(current.data.main.text))
+        throw new ProgressStorageConflictError('恢复期间主进度已变化，请重新读取后再确认');
       await this.main.write(state);
-      await this.verifyMain(nextBackup.checksum);
-      const [main, backup] = await Promise.all([this.main.read(), this.backup.read()]);
-      if (main === null || backup === null)
-        throw new ProgressStorageConflictError('恢复后无法读回进度文件');
-      const mainChecksum = progressChecksum(parseProgress(main));
-      const backupChecksumAfter = parseProgressBackup(backup).checksum;
-      if (mainChecksum !== backupChecksumAfter)
-        throw new ProgressStorageConflictError('恢复后主进度与备份仍不一致');
-      this.observed = mainChecksum;
+      await this.verifyPair(nextBackup);
+      this.observed = nextBackup.checksum;
       return structuredClone(state);
     });
   }
@@ -345,16 +354,19 @@ export class SiYuanProgressRepository implements ProgressRepository {
         throw new ProgressStorageConflictError('其他设备已更新进度文件，已停止本次写入');
       const generation = (current.backup?.generation ?? 0) + 1;
       const nextBackup = createProgressBackup(document, generation);
-      let backupTouched = false;
       try {
-        backupTouched = true;
         await this.backup.write(nextBackup);
-        await this.verifyBackup(nextBackup);
+        const [mainBefore] = await Promise.all([
+          this.mainChecksum(),
+          this.verifyBackup(nextBackup),
+        ]);
+        if (mainBefore !== current.checksum)
+          throw new ProgressStorageConflictError('写入期间主进度已变化，已停止本次写入');
         await this.main.write(document);
-        await this.verifyMain(nextBackup.checksum);
+        await this.verifyPair(nextBackup);
         this.observed = checksum;
       } catch (error) {
-        if (backupTouched) await this.restoreBackup(current);
+        await this.restoreBackup(current, nextBackup);
         throw error;
       }
     });

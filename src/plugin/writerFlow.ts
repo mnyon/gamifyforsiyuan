@@ -16,7 +16,6 @@ import { ActivityProgress } from '../features/progress/domain/ActivityProgress.j
 import { EditTracker } from '../features/progress/presentation/EditTracker.js';
 import { updatedRows } from '../adapters/siyuan/queryRows.js';
 import { retireStoryTaskRuns } from '../features/task/application/retireStoryTaskRuns.js';
-import { errorMessage } from '../presentation/elements.js';
 import { diagnosticErrorKind } from './errorReporting.js';
 import { ProgressStorageRecoveryRequiredError } from '../features/progress/application/ProgressRecovery.js';
 import { progressPreview } from '../features/progress/domain/TodoProgress.js';
@@ -139,7 +138,6 @@ export class WriterFlow {
             at: Date.now(),
             kind: 'connection',
             action: 'shared-credentials-failed',
-            message: errorMessage(error),
           });
         }
       } else {

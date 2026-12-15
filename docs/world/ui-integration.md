@@ -35,7 +35,7 @@
       <button type="button" data-close>返回</button>
     </div>
   </div>
-  <div class="map-stage" role="img" tabindex="0">
+  <div class="map-stage" role="group" tabindex="0">
     <div class="map-viewport"></div>
     <div class="map-zoom"><button data-zoom-out>−</button><button data-zoom-in>＋</button></div>
   </div>
@@ -83,6 +83,7 @@
 - 城市、城镇和聚落旁地标在 SVG 中带有 `data-page-id`、`data-title` 与 `data-meta`。
 - 悬停显示原生 SVG `<title>` 与自定义浮层；点击通过 `onOpenNote(pageId)` 打开思源笔记。
 - 滚轮以光标位置为中心缩放，拖拽平移，双击聚落/地标居中放大；键盘 `+` / `-` / `0` 也可缩放和复位。
+- Tab 聚焦地图后，用方向键在当前可见的聚落与地标间移动，用回车或空格打开对应笔记。
 - “导出图片”默认生成 1280×800 SVG；没有可用生成命令时回退导出当前 SVG。
 - 世界志只在面板内阅读，不写入 SVG 或 PNG 导出。
 - “全屏”进入沉浸式查看，Esc 先退出全屏。

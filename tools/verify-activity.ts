@@ -13,6 +13,28 @@ const browser = await chromium.launch({
   headless: true,
 });
 try {
+  const httpPage = await browser.newPage();
+  await httpPage.route('**/*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }),
+  );
+  await httpPage.goto('http://gamify-http.invalid/');
+  const ids = await httpPage.evaluate(
+    (code) => {
+      if (isSecureContext || typeof crypto.randomUUID === 'function')
+        throw new Error('Expected a non-secure origin without randomUUID');
+      const lib = new Function('require', 'module', code + '\nreturn GamifyPreview;')(
+        () => ({ Plugin: class {} }),
+        { exports: {} },
+      ) as typeof import('../tests/fixtures/plugin-simulation/preview.js');
+      return [new lib.TodoProgress().uid(), new lib.ActivityProgress(lib.newProgress()).uid()];
+    },
+    fs.readFileSync('dist/dev/preview.js', 'utf8'),
+  );
+  for (const id of ids)
+    assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.notEqual(ids[0], ids[1]);
+  await httpPage.close();
+
   for (const mobile of [false, true]) {
     const context = await browser.newContext({
       viewport: mobile ? { width: 390, height: 844 } : { width: 1200, height: 900 },

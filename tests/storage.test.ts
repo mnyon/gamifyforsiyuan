@@ -391,6 +391,30 @@ test('a first-write main failure leaves a backup that blocks unsafe later reads'
   assert.equal(recovery.reason, 'missing-main');
 });
 
+test('an unacknowledged main write keeps the matching backup after the server accepted it', async () => {
+  const disk = memorySiYuan();
+  const initial = newProgress();
+  disk.setJson(MAIN, initial);
+  disk.setJson(BACKUP, createProgressBackup(initial, 1));
+  const storage = new ProgressStorage(
+    NAME,
+    stubFetch(async (url, options) => {
+      const response = await disk.fetcher(url, options);
+      const form = options.body instanceof FormData ? options.body : null;
+      if (url === '/api/file/putFile' && form?.get('path') === MAIN)
+        throw new TypeError('network interrupted after save');
+      return response;
+    }),
+  );
+  await storage.read();
+  const next = rewarded(['queued']);
+
+  await assert.rejects(storage.write(next), /network interrupted/);
+
+  assert.equal(fileWrites(disk).length, 2);
+  assert.deepEqual(await new ProgressStorage(NAME, disk.fetcher).read(), next);
+});
+
 test('damaged progress is preserved and cannot be overwritten silently', async () => {
   const disk = memorySiYuan();
   disk.setRaw(MAIN, '{"version":1');
@@ -419,6 +443,49 @@ test('two repositories that observed the same state cannot both write it', async
 
   await assert.rejects(b.write(second), ProgressStorageConflictError);
   assert.deepEqual(await b.read(), first);
+});
+
+test('a delayed backup write cannot replace progress committed since the initial read', async () => {
+  const disk = memorySiYuan();
+  const initial = newProgress();
+  disk.setJson(MAIN, initial);
+  disk.setJson(BACKUP, createProgressBackup(initial, 1));
+  let backupWriteStarted!: () => void;
+  const started = new Promise<void>((resolve) => (backupWriteStarted = resolve));
+  let resumeBackupWrite!: () => void;
+  const resume = new Promise<void>((resolve) => (resumeBackupWrite = resolve));
+  const a = new ProgressStorage(
+    NAME,
+    stubFetch(async (url, options) => {
+      const form = options.body instanceof FormData ? options.body : null;
+      if (url === '/api/file/putFile' && form?.get('path') === BACKUP) {
+        backupWriteStarted();
+        await resume;
+      }
+      return disk.fetcher(url, options);
+    }),
+  );
+  const b = new ProgressStorage(NAME, disk.fetcher);
+  await Promise.all([a.read(), b.read()]);
+
+  const aState = rewarded(['queued']);
+  const bState = rewarded(['queued']);
+  bState.rewards[0]!.id = 'reward-from-second-device';
+  const writing = a.write(aState);
+  const rejected = assert.rejects(writing, ProgressStorageConflictError);
+  await started;
+  try {
+    await b.write(bState);
+  } finally {
+    resumeBackupWrite();
+  }
+  await rejected;
+
+  assert.deepEqual(JSON.parse(disk.files.get(MAIN)!), bState);
+  const recovery = await recoveryRequired(a.read());
+  assert.equal(recovery.reason, 'checksum-mismatch');
+  assert.equal(recovery.candidates.main.rewards.queued, 1);
+  assert.equal(recovery.candidates.backup.rewards.queued, 1);
 });
 
 test('storage notifications only report an external change when progress content differs', async () => {

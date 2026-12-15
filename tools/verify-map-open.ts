@@ -350,6 +350,18 @@ try {
   assert.ok((await townLabels.count()) > 0);
   assert.equal(await townLabels.first().isVisible(), false);
   assert.ok(await stage.locator('.map-label.map-label-city').first().isVisible());
+  await stage.focus();
+  await page.keyboard.press('ArrowRight');
+  const firstMapNote = stage.locator('.map-hit:focus');
+  assert.equal(await firstMapNote.getAttribute('role'), 'button');
+  assert.ok(await firstMapNote.getAttribute('aria-label'));
+  const cityPageId = await firstMapNote.getAttribute('data-page-id');
+  assert.ok(cityPageId);
+  assert.equal(await firstMapNote.evaluate((marker) => marker.matches(':focus-visible')), true);
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await page.evaluate(() => Reflect.get(window, '__mapOpenedNotes')), [
+    cityPageId,
+  ]);
   await panel.screenshot({ path: screenshot });
 
   const zoomIn = stage.locator('[data-zoom-in]');
@@ -357,6 +369,16 @@ try {
   await zoomIn.click();
   assert.ok(await townLabels.first().isVisible());
   assert.ok(await landmarks.first().isVisible());
+  await stage.focus();
+  await page.keyboard.press('ArrowLeft');
+  const site = stage.locator('.map-site:focus');
+  const sitePageId = await site.getAttribute('data-page-id');
+  assert.ok(sitePageId);
+  await page.keyboard.press('Space');
+  assert.deepEqual(await page.evaluate(() => Reflect.get(window, '__mapOpenedNotes')), [
+    cityPageId,
+    sitePageId,
+  ]);
   await stage.screenshot({ path: path.join(root, 'dist/dev/formal-map-zoom.png') });
   await stage.locator('[data-zoom-out]').click();
   await stage.locator('[data-zoom-out]').click();

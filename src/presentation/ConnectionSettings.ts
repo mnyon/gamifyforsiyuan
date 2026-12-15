@@ -29,7 +29,7 @@ export class ConnectionSettings {
       <label class="sound"><input name="sound" type="checkbox" checked> 完成音效<span>轻巧、短促的回应</span></label>
       <div class="connection-sharing">
         <label class="sound"><input name="syncCredentials" type="checkbox"> 随思源同步连接信息</label>
-        <p class="privacy">默认关闭。开启后，User ID 和 API Token 将明文保存在工作空间插件文件中，随思源数据同步；手机同步后可直接连接。</p>
+        <p class="privacy">默认关闭。开启后，User ID 和 API Token 将明文保存在工作空间的插件文件 connection.json 中，随思源数据同步；手机同步后可直接连接。</p>
       </div>
       <button class="primary" type="submit">连接并保存</button>
       <div class="form-status" role="status"></div>

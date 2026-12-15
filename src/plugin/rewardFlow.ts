@@ -5,6 +5,7 @@ import type { RewardAuditLog } from '../features/progress/adapters/RewardAuditLo
 import { reconcileRewards } from '../features/progress/application/reconcileRewards.js';
 import { settleRewards } from '../features/progress/application/settleRewards.js';
 import type { TodoProgress } from '../features/progress/domain/TodoProgress.js';
+import type { RewardStatus } from '../features/progress/domain/types.js';
 import type { CompanionUser } from '../features/companion/domain/types.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
@@ -83,7 +84,6 @@ export class RewardFlow {
     const queued = host.engine.state.rewards.filter((reward) => reward.status === 'queued').length;
     host.sending = true;
     const before = this.rewardStatuses();
-    let failure: unknown;
     try {
       await settleRewards({
         state: host.engine.state,
@@ -114,7 +114,6 @@ export class RewardFlow {
           count: queued,
         });
     } catch (error) {
-      failure = error;
       host.retryAfter = Date.now() + 60000;
       if (host.client === client) host.status = 'waiting';
       host.diagnostics?.record({
@@ -128,7 +127,7 @@ export class RewardFlow {
         host.message = `${errorMessage(error)}；进度已保留`;
       }
     } finally {
-      this.auditTransitions(before, failure);
+      this.auditTransitions(before);
       host.sending = false;
       host.render();
     }
@@ -163,7 +162,6 @@ export class RewardFlow {
             at: Date.now(),
             kind: 'reward',
             action: 'reconcile',
-            message,
           });
         },
         onRetryQueued: () => {
@@ -174,7 +172,7 @@ export class RewardFlow {
       failure = error;
       host.report(error, 'reward.resolve');
     } finally {
-      this.auditTransitions(before, failure);
+      this.auditTransitions(before);
       host.resolving = false;
       if (unresolved || failure !== undefined)
         host.diagnostics?.record({
@@ -258,14 +256,13 @@ export class RewardFlow {
     }
   }
 
-  private rewardStatuses(): Map<string, string> {
+  private rewardStatuses(): Map<string, RewardStatus> {
     return new Map(this.host.engine.state.rewards.map((reward) => [reward.id, reward.status]));
   }
 
-  private auditTransitions(before: Map<string, string>, failure?: unknown): void {
+  private auditTransitions(before: Map<string, RewardStatus>): void {
     const host = this.host;
     if (!host.audit || !host.engine) return;
-    const message = failure === undefined ? undefined : errorMessage(failure);
     for (const reward of host.engine.state.rewards) {
       const from = before.get(reward.id);
       if (from === reward.status) continue;
@@ -288,7 +285,6 @@ export class RewardFlow {
         to: reward.status,
         count: reward.count,
         gold: reward.gold ?? null,
-        message,
       });
     }
   }

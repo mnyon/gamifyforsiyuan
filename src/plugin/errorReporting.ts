@@ -56,23 +56,17 @@ export function reportPluginError(
   error: unknown,
   operation?: DiagnosticOperation,
 ): void {
-  const name =
-    error instanceof Error && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(error.name)
-      ? error.name
-      : undefined;
   host.diagnostics?.record({
     event: 'plugin.error',
     source: error instanceof HabiticaError ? 'habitica' : 'plugin',
     kind: diagnosticErrorKind(error),
     ...(operation && { operation }),
-    ...(name && { name }),
   });
   const message = errorMessage(error);
   host.audit?.record({
     at: Date.now(),
     kind: error instanceof HabiticaError ? 'connection' : 'reward',
     action: 'error',
-    message,
   });
   if (!(error instanceof HabiticaError)) host.message = message;
   host.render();

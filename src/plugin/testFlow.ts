@@ -1,3 +1,4 @@
+import { createUuid } from '../features/progress/domain/uuid.js';
 import { parseProgress } from '../features/progress/adapters/progressSchema.js';
 import {
   calendarDay,
@@ -41,5 +42,5 @@ export function createEngine(
   const testRows = [...new Set([...Object.keys(fresh.pending), ...fresh.credits.map((c) => c.id)])]
     .filter((id) => id.startsWith('test-'))
     .map((id) => ({ id, markdown: '* [X] test' }));
-  return { engine: new TodoProgress(fresh, () => crypto.randomUUID(), 3000), testRows };
+  return { engine: new TodoProgress(fresh, createUuid, 3000), testRows };
 }

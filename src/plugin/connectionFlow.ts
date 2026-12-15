@@ -1,3 +1,4 @@
+import { createUuid } from '../features/progress/domain/uuid.js';
 import { HabiticaClient } from '../adapters/habitica/HabiticaClient.js';
 import { HabiticaError, type HabiticaConnectionIssue } from '../adapters/habitica/HabiticaError.js';
 import { LocalActionJournal } from '../features/companion/adapters/LocalActionJournal.js';
@@ -204,7 +205,7 @@ export class ConnectionFlow {
       };
       assertCurrent();
       // The alias is persistent and scoped to this SiYuan installation.
-      state.alias ||= 'gamify-siyuan-' + crypto.randomUUID();
+      state.alias ||= 'gamify-siyuan-' + createUuid();
       state.account = value.userId;
       await host.persist();
       assertCurrent();

@@ -151,8 +151,21 @@ export class LocalReadingStateStore implements ReadingStateStore {
   read(): ReadingState {
     const raw = this.storage.getItem(this.key);
     if (raw === null) return emptyReadingState();
-    const value: unknown = JSON.parse(raw);
-    return parseReadingState(value);
+    let value: unknown;
+    try {
+      value = JSON.parse(raw);
+    } catch (error) {
+      if (error instanceof SyntaxError) return emptyReadingState();
+      throw error;
+    }
+    if (value && typeof value === 'object' && 'version' in value && value.version !== 1)
+      throw new Error('阅读状态版本不正确。');
+    try {
+      return parseReadingState(value);
+    } catch {
+      // The local reading window and presence can be rebuilt on the next update.
+      return emptyReadingState();
+    }
   }
 
   async update(change: (current: ReadingState) => ReadingState): Promise<void> {

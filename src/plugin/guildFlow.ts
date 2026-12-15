@@ -1,3 +1,4 @@
+import { createUuid } from '../features/progress/domain/uuid.js';
 import { prepareGuildCommand } from '../features/task/application/guildCommands.js';
 import type { TaskSource } from '../features/task/application/ports.js';
 import type { GuildCommand } from '../features/task/application/guildRound.js';
@@ -82,7 +83,7 @@ export class GuildFlow {
           accountId,
           day,
           now: Date.now,
-          id: () => crypto.randomUUID(),
+          id: createUuid,
           random: Math.random,
         },
       );

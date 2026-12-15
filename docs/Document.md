@@ -95,7 +95,7 @@ Habitica 断线或凭据失效时，咖啡屋、地图和协会仍可使用。�
 
 ## 世界地图（笔记地图）
 
-主面板角色场景左下角的「旅人地图册」会采集当前思源工作空间的笔记元数据，并驱动 FancyWorld 生成一张 SVG 地图。它只读取元数据，不修改笔记，也不打包上游的 GeoNames 数据或 3D 场景。功能说明见 [世界地图文档索引](world/README.md)，架构与采集器细节分别见 [world/architecture.md](world/architecture.md) 和 [world/note-atlas.md](world/note-atlas.md)。
+主面板角色场景左下角的「旅人地图册」会采集当前思源工作空间的笔记元数据，并驱动 FancyWorld 生成一张 SVG 地图。它只读取元数据，不修改笔记，也不打包上游的 GeoNames 数据或 3D 场景。功能说明见 [世界地图文档索引](https://github.com/mnyon/gamifyforsiyuan/blob/main/docs/world/README.md)，架构与采集器细节分别见 [world/architecture.md](https://github.com/mnyon/gamifyforsiyuan/blob/main/docs/world/architecture.md) 和 [world/note-atlas.md](https://github.com/mnyon/gamifyforsiyuan/blob/main/docs/world/note-atlas.md)。
 
 ## 素材与开发
 

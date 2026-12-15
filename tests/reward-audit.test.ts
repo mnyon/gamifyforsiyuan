@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FileFetcher } from '../src/adapters/siyuan/JsonFileStore.js';
 import { RewardAuditLog } from '../src/features/progress/adapters/RewardAuditLog.js';
+import { reportPluginError } from '../src/plugin/errorReporting.js';
+import { memorySiYuan } from './support.js';
 
 test('reward audit keeps the newest 200 entries and reloads them', async (context) => {
   const original = { info: console.info, warn: console.warn };
@@ -59,14 +61,46 @@ test('unreadable and unwritable audit files never reject the reward flow', async
     return { ok: false, status: 500, json: async () => ({ code: -1, msg: 'disk full' }) };
   };
   const original = console.warn;
-  console.warn = (error: unknown) => failures.push(error);
+  console.warn = (...args: unknown[]) => failures.push(args);
   try {
     const log = new RewardAuditLog('gamify-for-siyuan', fetcher);
     await log.load();
-    log.record({ at: 1, kind: 'connection', action: 'connect-failed', message: 'offline' });
+    log.record({ at: 1, kind: 'connection', action: 'connect-failed' });
     await log.flush();
     assert.equal(failures.length, 2);
+    assert.ok(failures.every((args) => Array.isArray(args) && args.length === 1));
   } finally {
     console.warn = original;
   }
+});
+
+test('saving an audit event removes legacy sensitive fields and omits new raw errors', async () => {
+  const disk = memorySiYuan();
+  const audit = new RewardAuditLog('gamify-for-siyuan', disk.fetcher);
+  const secret = 'private-sample';
+  disk.setJson(audit.path, {
+    version: 1,
+    entries: [
+      {
+        at: 1,
+        kind: 'reward',
+        action: 'sent',
+        to: 'sent',
+        count: 2,
+        message: secret,
+        blockId: secret,
+      },
+      { at: 2, kind: 'connection', action: secret },
+    ],
+  });
+  await audit.load();
+  const host = { audit, message: '', render() {} };
+  reportPluginError(host, new Error(secret), 'progress.persist');
+  await audit.flush();
+  assert.equal(host.message, secret);
+  assert.doesNotMatch(disk.files.get(audit.path)!, /private-sample|blockId|message/);
+  const { entries } = JSON.parse(disk.files.get(audit.path)!);
+  assert.deepEqual(entries[0], { at: 1, kind: 'reward', action: 'sent', to: 'sent', count: 2 });
+  assert.equal(entries[1]?.action, 'error');
+  assert.equal(entries.length, 2);
 });

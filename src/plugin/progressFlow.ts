@@ -1,3 +1,4 @@
+import { createUuid } from '../features/progress/domain/uuid.js';
 import { queryRows, taskRows } from '../adapters/siyuan/queryRows.js';
 import { ProgressWriter } from '../features/progress/application/persistence.js';
 import { editingApproach } from '../features/progress/domain/ActivityProgress.js';
@@ -368,7 +369,7 @@ export class ProgressFlow {
             {
               kind: 'text-edit',
               at: now,
-              id: crypto.randomUUID(),
+              id: createUuid(),
               blockId: edit.id,
               inserted: edit.inserted ?? 0,
               deleted: edit.deleted ?? 0,

@@ -145,6 +145,11 @@
 .map-hit {
   cursor: pointer;
 }
+.map-hit:focus-visible > circle:first-of-type {
+  stroke: #1d57a2;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
 .map-tooltip {
   position: absolute;
   z-index: 3;
