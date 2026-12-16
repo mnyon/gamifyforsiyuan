@@ -9,4 +9,6 @@ export interface Road {
   direct: boolean;
   /** True for a parent/child note relationship rather than a citation. */
   hierarchy: boolean;
+  /** Stable settlement endpoints for comparing the same road across editions. */
+  pageIds?: readonly [string, string];
 }

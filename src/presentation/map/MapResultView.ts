@@ -13,7 +13,7 @@ export class MapResultView {
   constructor(
     private readonly panel: HTMLElement,
     private readonly viewport: MapViewport,
-    private readonly onShow: (svg: string) => void,
+    private readonly onShow: (svg: string, chronicle?: WorldChronicle) => void,
   ) {
     this.status = required(panel, '.map-status');
     this.chronicle = required(panel, '.map-chronicle') as HTMLDetailsElement;
@@ -35,7 +35,7 @@ export class MapResultView {
     chronicle?: WorldChronicle,
   ): void {
     this.viewport.show(svg);
-    this.onShow(svg);
+    this.onShow(svg, chronicle);
     this.setChronicle(chronicle);
     mapDebug('show', {
       pages,

@@ -3,6 +3,7 @@ import type { ChronicleFacts } from '../application/chronicle/ChronicleFacts.js'
 import type { Timings } from '../application/shared/GenerationTelemetry.js';
 import type { RegionalMapRequest } from '../application/semantics/RegionalNotes.js';
 import type { WorldRect } from '../domain/SpatialPrimitives.js';
+import type { WorldEvolutionSummary } from '../application/snapshot/WorldEvolution.js';
 
 declare const __WORLD_WORKER_SOURCE__: string | undefined;
 
@@ -10,6 +11,7 @@ export interface WorkerGenerateOptions {
   signal?: AbortSignal;
   onProgress?: (message: string) => void;
   region?: RegionalMapRequest;
+  before?: GenerateWorldMapCommand;
 }
 
 export interface WorkerGenerateResult {
@@ -17,6 +19,7 @@ export interface WorkerGenerateResult {
   timings: Timings;
   chronicleFacts: ChronicleFacts;
   regionalFrame?: WorldRect;
+  evolution?: WorldEvolutionSummary;
 }
 
 interface Pending {
@@ -74,7 +77,7 @@ export class WorldWorkerClient {
       options.signal?.addEventListener('abort', abort, { once: true });
       this.pending.set(id, pending);
       try {
-        worker.postMessage({ id, command, region: options.region });
+        worker.postMessage({ id, command, region: options.region, before: options.before });
       } catch (error) {
         this.cleanup(id);
         reject(error instanceof Error ? error : new Error(String(error)));
@@ -121,6 +124,7 @@ export class WorldWorkerClient {
     timings?: Timings;
     chronicleFacts?: ChronicleFacts;
     regionalFrame?: WorldRect;
+    evolution?: WorldEvolutionSummary;
     error?: string;
   }): void {
     const pending = this.pending.get(message.id);
@@ -141,6 +145,7 @@ export class WorldWorkerClient {
         timings: message.timings,
         chronicleFacts: message.chronicleFacts,
         regionalFrame: message.regionalFrame,
+        evolution: message.evolution,
       });
     } else {
       pending.reject(new Error(message.error ?? '地图 Worker 返回了无效结果'));

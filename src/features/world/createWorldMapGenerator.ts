@@ -23,6 +23,11 @@ import { PARCHMENT_INK } from './application/rendering/MapTheme.js';
 import type { LogSink } from './application/shared/GenerationTelemetry.js';
 import type { RegionalMapRequest } from './application/semantics/RegionalNotes.js';
 import type { WorldRect } from './domain/SpatialPrimitives.js';
+import {
+  compareWorldDrawings,
+  compatibleWorldEditions,
+  type WorldEvolutionSummary,
+} from './application/snapshot/WorldEvolution.js';
 
 import { DeterministicRngFactory } from './adapters/random/DeterministicRngFactory.js';
 import { WorldGraphAdapter } from './adapters/map/WorldGraphAdapter.js';
@@ -55,6 +60,7 @@ export interface GeneratedWorldMap extends GenerateWorldMapResult {
   svg: string;
   chronicleFacts: ChronicleFacts;
   regionalFrame?: WorldRect;
+  evolution?: WorldEvolutionSummary;
 }
 
 export interface WorldMapGenerator {
@@ -65,8 +71,18 @@ export interface WorldMapGenerator {
   ): GeneratedWorldMap;
   generateAsync(
     command: GenerateWorldMapCommand,
-    options?: { signal?: AbortSignal; onProgress?: LogSink; region?: RegionalMapRequest },
+    options?: {
+      signal?: AbortSignal;
+      onProgress?: LogSink;
+      region?: RegionalMapRequest;
+      before?: GenerateWorldMapCommand;
+    },
   ): Promise<GeneratedWorldMap>;
+  compare(
+    before: GenerateWorldMapCommand,
+    after: GenerateWorldMapCommand,
+    log?: LogSink,
+  ): GeneratedWorldMap;
 }
 
 function abortError(): Error {
@@ -126,15 +142,37 @@ export function createWorldMapGenerator(
     };
   };
 
+  const compare: WorldMapGenerator['compare'] = (before, after, log) => {
+    if (!compatibleWorldEditions(before, after)) throw new Error('地图快照没有可对照的坐标系。');
+    const size = { width: 640, height: (640 * after.height) / after.width };
+    log?.('正在还原旧版地图……');
+    const previous = generate.execute({ ...before, ...size });
+    log?.('正在还原新版地图……');
+    const current = generate.execute({ ...after, ...size });
+    const evolution = compareWorldDrawings(previous, current, before, after);
+    return {
+      ...current,
+      svg: renderer.render(current.draw, evolution),
+      evolution: evolution.summary,
+      chronicleFacts: extractChronicleFacts(current.map, after.semantics, {
+        seed: after.seed,
+        title: after.title,
+      }),
+    };
+  };
+
   return {
     generate: run,
+    compare,
     async generateAsync(command, options = {}) {
       options.onProgress?.('准备生成地图…');
       // A macrotask lets the panel paint the progress text before the
       // synchronous pipeline starts. Worker support can replace this later.
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       if (options.signal?.aborted) throw abortError();
-      const result = run(command, options.onProgress, options.region);
+      const result = options.before
+        ? compare(options.before, command, options.onProgress)
+        : run(command, options.onProgress, options.region);
       if (options.signal?.aborted) throw abortError();
       return result;
     },

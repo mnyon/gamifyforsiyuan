@@ -4,6 +4,7 @@ import type { GenerateWorldMapCommand } from '../../features/world/application/g
 import type { SemanticRegion } from '../../features/world/application/semantics/WorldSemantics.js';
 import type { RegionalNote } from '../../features/world/application/semantics/RegionalNotes.js';
 import type { MapViewport } from './MapViewport.js';
+import { mappedRegions } from './MapRegionalLoader.js';
 
 interface RegionalDrawing {
   svg: string;
@@ -51,13 +52,9 @@ export class MapRegionNavigation {
   }
 
   setWorld(svg: string, command?: GenerateWorldMapCommand): void {
-    const settlements = new Set(command?.semantics?.settlements.map(({ regionId }) => regionId));
-    const anchors = new Set(command?.layout?.regions.map(({ regionId }) => regionId));
-    const regions = command?.semantics?.regions.filter(
-      ({ id, pageCount }) => pageCount && (settlements.has(id) || anchors.has(id)),
-    );
+    const regions = mappedRegions(command);
     this.clear();
-    if (!command || !regions?.length) return;
+    if (!command || !regions.length) return;
     this.world = { svg, command };
     this.selector.replaceChildren(new Option('选择区域…', ''), ...regions.map(regionOption));
     this.element.hidden = false;

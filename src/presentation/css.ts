@@ -9,6 +9,9 @@ import layout from './styles.layout.css';
 import coin from './styles.coin.css';
 import skins from './coin-skins/styles.css';
 import map from './map/styles.css';
+import mapEvolution from './map/evolution.css';
+import mapAtlas from './map/atlas.css';
+import mapAtlasFolio from './map/atlas-folio.css';
 import guild from '../features/task/presentation/guild.css';
 import recovery from './styles.recovery.css';
 import story from '../features/story/presentation/story.css';
@@ -27,6 +30,9 @@ export const PLUGIN_CSS = [
   coin,
   skins,
   map,
+  mapEvolution,
+  mapAtlas,
+  mapAtlasFolio,
   guild,
   story,
   recovery,

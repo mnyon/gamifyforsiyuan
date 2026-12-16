@@ -1,0 +1,125 @@
+.map-evolution {
+  width: min(1060px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: clamp(12px, 2vw, 22px);
+  border: 1px solid #b9a184;
+  border-radius: 10px;
+  background: #f5eedf;
+  color: #3d3126;
+  box-shadow: 0 12px 44px #271b1259;
+  font-size: 13px;
+  overflow: auto;
+}
+.map-evolution::backdrop {
+  background: #261e18a6;
+}
+.map-evolution > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  height: auto;
+  padding: 0;
+  border: 0;
+}
+.map-evolution > header h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.map-evolution p {
+  margin: 6px 0;
+  line-height: 1.5;
+}
+.map-evolution button.secondary {
+  padding: 5px 10px;
+  border-color: #b9a184;
+  background: #ece1ce;
+  color: #3d3126;
+  white-space: nowrap;
+}
+.map-evolution button:disabled {
+  opacity: 0.55;
+}
+.map-evolution-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.map-evolution-actions [role='status'] {
+  color: #674f37;
+}
+.map-evolution-files {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 10px;
+}
+.map-evolution-files label {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 4px;
+  min-width: 0;
+}
+.map-evolution-files input {
+  width: 100%;
+  font: inherit;
+}
+.map-evolution-status {
+  color: #674f37;
+}
+.map-evolution-result:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 26%);
+  align-items: start;
+  gap: 14px;
+}
+.map-evolution-art img {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  margin-bottom: 6px;
+}
+.map-evolution-art label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.map-evolution-art input {
+  accent-color: #35644d;
+}
+.map-evolution-result section {
+  max-height: 60vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.map-evolution-result h4 {
+  margin: 0 0 4px;
+}
+.map-evolution-result ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.map-evolution-result li {
+  padding: 4px 0;
+  border-bottom: 1px solid #ded0b9;
+}
+.map-evolution-result li span {
+  margin-right: 0.55em;
+  color: #35644d;
+  font-weight: 600;
+}
+.map-evolution-result [data-change='removed'] {
+  color: #856042;
+}
+@media (max-width: 640px) {
+  .map-evolution-result:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

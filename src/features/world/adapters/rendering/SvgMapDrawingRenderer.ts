@@ -11,12 +11,18 @@ import type { MapDrawing } from '../../application/rendering/MapDrawing.js';
 import type { SvgMapRenderer } from '../../application/rendering/MapDrawingRepository.js';
 import { PARCHMENT_INK, type MapTheme } from '../../application/rendering/MapTheme.js';
 import type { SiteKind } from '../../application/sites/MapSite.js';
+import type { WorldEvolution } from '../../application/snapshot/WorldEvolution.js';
 import { MapSymbolLibrary } from './MapSymbols.js';
 import { renderLabelLeader } from './MapLabelLeader.js';
 import { renderRangeLayer, renderRiverLayer } from './MapFeatureRenderer.js';
 import { renderForestLayer } from './MapForestRenderer.js';
 import { renderFarmLayer, renderShoreLayer } from './MapFieldAndShoreRenderer.js';
 import { renderOceanLayer } from './MapOceanRenderer.js';
+import {
+  renderEvolutionFeatures,
+  renderEvolutionImprint,
+  renderEvolutionRegions,
+} from './MapEvolutionRenderer.js';
 import { createTerrainClearance } from './MapTerrainClearance.js';
 import {
   MAP_NETWORK_DASHES,
@@ -262,13 +268,14 @@ export function renderMapSvg(
   data: MapDrawing,
   theme: MapTheme = PARCHMENT_INK,
   symbols: MapSymbolLibrary = new MapSymbolLibrary(),
+  evolution?: WorldEvolution,
 ): string {
   const { width, height } = data;
   const scale = data.drawScale;
   const PARCHMENT = theme.background;
   const INK = theme.ink;
   const INK_RGB = theme.inkRgb;
-  const legend = theme.chrome.legend ? legendLayer(data, theme, symbols) : undefined;
+  const legend = theme.chrome.legend && !evolution ? legendLayer(data, theme, symbols) : undefined;
   const sheetHeight = height + (legend ? Math.ceil(legend.height) + 8 : 0);
   const out: string[] = [];
 
@@ -341,6 +348,10 @@ export function renderMapSvg(
   }
 
   const toPath = (points: readonly WorldPoint[]) => path(points, width, height);
+  if (evolution) {
+    out.push(renderEvolutionRegions(evolution, toPath));
+    out.push(renderEvolutionImprint(evolution, toPath));
+  }
   out.push(renderBoundaries(data, theme, toPath));
   const riverLayer = renderRiverLayer(data, symbols, featureScale);
   if (riverLayer) {
@@ -350,6 +361,7 @@ export function renderMapSvg(
   }
 
   out.push(renderRoads(data, theme, toPath));
+  if (evolution) out.push(renderEvolutionFeatures(evolution, width, height, toPath));
 
   if (data.town.length > 0) {
     out.push(`<g fill="none" stroke="${INK}" stroke-width="${(1.2 * scale).toFixed(2)}">`);
@@ -460,7 +472,7 @@ export class SvgMapDrawingRenderer implements SvgMapRenderer {
     private readonly symbols: MapSymbolLibrary = new MapSymbolLibrary(),
   ) {}
 
-  render(data: MapDrawing): string {
-    return renderMapSvg(data, this.theme, this.symbols);
+  render(data: MapDrawing, evolution?: WorldEvolution): string {
+    return renderMapSvg(data, this.theme, this.symbols, evolution);
   }
 }

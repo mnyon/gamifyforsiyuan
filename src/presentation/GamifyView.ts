@@ -129,7 +129,7 @@ export class GamifyView {
         </div>
         <form class="settings" id="connection-settings" hidden autocomplete="off"></form>
         <section class="coin-skin-settings" id="coin-skin-settings" aria-labelledby="coin-skin-heading" hidden></section>
-        <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden><div class="map-head"><h3 id="map-heading">旅人地图册</h3><div class="map-head-actions"><button type="button" class="secondary" data-export-image aria-label="导出大图 SVG">导出图片</button><button type="button" class="secondary" data-fullscreen aria-label="全屏查看地图">全屏</button><button type="button" class="secondary" data-close>返回</button></div></div>
+        <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden><div class="map-head"><h3 id="map-heading">旅人地图册</h3><div class="map-head-actions"><button type="button" class="secondary" data-open-atlas aria-haspopup="dialog" disabled>翻阅地图册</button><button type="button" class="secondary" data-compare-world aria-haspopup="dialog">版本对照</button><button type="button" class="secondary" data-export-image aria-label="导出大图 SVG">导出图片</button><button type="button" class="secondary" data-fullscreen aria-label="全屏查看地图">全屏</button><button type="button" class="secondary" data-close>返回</button></div></div>
           <div class="map-exploration-controls">
             <nav class="map-region-navigation" aria-label="地图范围" hidden><button type="button" class="secondary" hidden>大陆总览</button><select aria-label="探索区域"></select></nav>
             <button type="button" class="secondary" data-reading-route aria-expanded="false" aria-controls="map-reading-route-start map-reading-route-result" hidden>阅读路线</button>

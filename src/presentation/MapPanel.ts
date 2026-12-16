@@ -1,15 +1,13 @@
 /**
- * Note-driven world map panel.
- *
- * Responsibilities: panel lifecycle, cache/generation hand-off and the
- * developer-only `window.__gamifyMapDev` API. Collection and generation
- * orchestration live in `map/MapOpenFlow`; view interaction, export and
- * filters live in sibling `map/` modules. Map algorithms stay in
- * `src/features/world/`.
+ * Coordinates the note map lifecycle, cached drawings and developer API.
+ * MapOpenFlow owns generation; the sibling map modules own user interaction.
+ * Map algorithms live in src/features/world.
  */
 import { required } from './elements.js';
 import type { GamifyView } from './GamifyView.js';
 import { MapExporter } from './map/MapExporter.js';
+import { MapEvolutionView } from './map/MapEvolutionView.js';
+import { MapAtlasView } from './map/MapAtlasView.js';
 import { installMapDevApi } from './map/MapDevApiController.js';
 import { MapOpenFlow } from './map/MapOpenFlow.js';
 import { MapFilterControls } from './map/MapFilterControls.js';
@@ -18,7 +16,7 @@ import { MapSnapshotImporter } from './map/MapSnapshotImporter.js';
 import { MapViewport } from './map/MapViewport.js';
 import { MapRegionNavigation } from './map/MapRegionNavigation.js';
 import { MapReadingRoute } from './map/MapReadingRoute.js';
-import { readRegionalMap } from '../features/world/adapters/siyuan/ReadRegionalMap.js';
+import { MapRegionalLoader } from './map/MapRegionalLoader.js';
 import {
   createSiYuanPost,
   readNoteLinksBetween,
@@ -34,8 +32,6 @@ import type { Story } from '../features/story/application/Story.js';
 import type { MapDevApi, MapPanelToggle, MapSnapshot } from './map/types.js';
 import { MapCache, type MapCacheStore } from '../features/world/application/cache/MapCache.js';
 import type { MapRefreshPlan } from '../features/world/application/cache/MapRefreshPolicy.js';
-import type { ChronicleFacts } from '../features/world/application/chronicle/ChronicleFacts.js';
-import type { Timings } from '../features/world/application/shared/GenerationTelemetry.js';
 import type { NoteAtlas } from '../features/world/domain/NoteAtlas.js';
 import type { WorldSeedStore } from '../features/world/application/world/WorldSeed.js';
 import type { SemanticLayoutStore } from '../features/world/application/semantics/layout/SemanticLayoutRepository.js';
@@ -60,12 +56,14 @@ export class MapPanel {
   private readonly readingMap?: MapReading;
   private storySemantics?: GenerateWorldMapCommand['semantics'];
   private readonly exporter: MapExporter;
+  private readonly evolution: MapEvolutionView;
+  private readonly atlasView: MapAtlasView;
   private readonly filterControls: MapFilterControls;
   private readonly filterRunner: MapFilterRunner;
   private readonly snapshotImporter: MapSnapshotImporter;
   private readonly generator = createWorldMapGenerator();
   private readonly worker = new WorldWorkerClient();
-  private readonly regionWorker = new WorldWorkerClient();
+  private readonly regionalLoader = new MapRegionalLoader(this.generator);
   private readonly cache: MapCache;
   private readonly worldSeed: MapWorldSeed;
   private readonly semanticMap: SemanticMapFlow;
@@ -114,23 +112,8 @@ export class MapPanel {
       },
     });
     this.regionNavigation = new MapRegionNavigation(this.panel, this.mapViewport, {
-      load: async (command, regionId, signal) => {
-        const region = await readRegionalMap(
-          createSiYuanPost(),
-          regionId,
-          command.semantics?.settlements ?? [],
-          this.currentAtlas,
-          { shouldStop: () => signal.aborted },
-        );
-        try {
-          const generated = await this.regionWorker.generate(command, { signal, region });
-          if (generated) return { ...generated, notes: region.notes };
-        } catch (error) {
-          if (signal.aborted) throw error;
-        }
-        const generated = await this.generator.generateAsync(command, { signal, region });
-        return { ...generated, notes: region.notes };
-      },
+      load: (command, regionId, signal) =>
+        this.regionalLoader.load(command, regionId, this.currentAtlas, signal),
       say: (message) => this.say(message),
       onDrawingChange: (regionId) => this.showDrawingOverlays(regionId),
       openNote: (pageId) => this.view.openNote(pageId),
@@ -153,9 +136,18 @@ export class MapPanel {
         if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
         return true;
       });
-    this.result = new MapResultView(this.panel, this.mapViewport, (svg) => {
+    this.atlasView = new MapAtlasView(this.panel, new MapRegionalLoader(this.generator));
+    this.result = new MapResultView(this.panel, this.mapViewport, (svg, chronicle) => {
       this.lastSvg = svg;
+      this.evolution.setCurrent(this.lastCommand);
       this.regionNavigation.setWorld(svg, this.storySemantics && this.lastCommand);
+      this.atlasView.setWorld({
+        svg,
+        chronicle,
+        title: this.lastCommand?.title,
+        command: this.storySemantics && this.lastCommand,
+        atlas: this.currentAtlas,
+      });
       this.showDrawingOverlays();
     });
     this.exporter = new MapExporter({
@@ -163,7 +155,17 @@ export class MapPanel {
       setLoading: (value) => this.mapViewport.setLoading(value),
       currentSvg: () => this.lastSvg,
       currentCommand: () => this.lastCommand,
-      generate: (command, onProgress) => this.generateCommand(command, onProgress),
+      generate: async (command, onProgress) =>
+        (await this.worker.generate(command, { onProgress })) ??
+        this.generator.generateAsync(command, { onProgress }),
+    });
+    this.evolution = new MapEvolutionView(this.panel, this.generator, {
+      save: (command) => this.exporter.exportSnapshot(command),
+      refresh: async () => {
+        if (this.busy) return false;
+        await this.open(true);
+        return Boolean(this.lastSvg && this.lastCommand?.layout);
+      },
     });
     this.filterControls = new MapFilterControls(filters, (atlas) => {
       void this.filterRunner.apply(atlas);
@@ -312,6 +314,8 @@ export class MapPanel {
   }
 
   private clearDrawing(): void {
+    this.atlasView.setWorld(undefined);
+    this.evolution.setCurrent(undefined);
     this.regionNavigation.clear();
     this.readingRoute.clear();
     this.readingMap?.clear();
@@ -409,6 +413,8 @@ export class MapPanel {
     }
     this.filterRunner.abort();
     if (!background) {
+      this.atlasView.setWorld(undefined);
+      this.evolution.setCurrent(undefined);
       this.currentAtlas = undefined;
       this.filterControls.hide();
       this.lastCommand = undefined;
@@ -439,17 +445,10 @@ export class MapPanel {
     }
   }
 
-  private async generateCommand(
-    command: GenerateWorldMapCommand,
-    onProgress: (message: string) => void,
-  ): Promise<{ svg: string; timings: Timings; chronicleFacts: ChronicleFacts }> {
-    let generated = await this.worker.generate(command, { onProgress });
-    if (!generated) generated = await this.generator.generateAsync(command, { onProgress });
-    return generated;
-  }
-
   // --- Close and teardown -------------------------------------------------
   close(restoreFocus = false): boolean {
+    this.atlasView.close();
+    this.evolution.close();
     this.clearRefreshTimer();
     if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
     this.mapViewport.cancelPendingClick();
@@ -468,6 +467,8 @@ export class MapPanel {
   }
 
   destroy(): void {
+    this.atlasView.close();
+    this.evolution.close();
     this.clearRefreshTimer();
     const global = globalThis as { __gamifyMapDev?: MapDevApi };
     if (global.__gamifyMapDev === this.devApi) delete global.__gamifyMapDev;
@@ -479,7 +480,7 @@ export class MapPanel {
     this.worker.terminate();
     this.regionNavigation.clear();
     this.readingRoute.clear();
-    this.regionWorker.terminate();
+    this.regionalLoader.terminate();
     this.cache.clear();
     this.filterRunner.abort();
     this.currentAtlas = undefined;

@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { verifyMapViewport } from './verify-map-viewport.js';
 import { verifyMapRegions } from './verify-map-regions.js';
 import { verifyMapReadingRoute } from './verify-map-reading-route.js';
+import { verifyMapEvolution } from './verify-map-evolution.js';
+import { verifyIslandAtlas, verifyMapAtlas } from './verify-map-atlas.js';
 import { storyAssetName } from '../src/features/story/application/ParseStoryContent.js';
 import { verifyStoryInMap } from './verify-story-in-map.js';
 import { verifyReadingCafe } from './verify-reading-cafe.js';
@@ -453,6 +455,29 @@ try {
     regionId: notebooks[0],
     previewDirectory: path.join(root, 'dist/dev'),
   });
+  const addition = {
+    id: id(21),
+    box: notebooks[1],
+    title: '东湾灯塔',
+    path: '/东湾灯塔',
+    updated: '20260301000000',
+  };
+  await verifyMapEvolution(
+    page,
+    () => {
+      const target = pages[5].id;
+      pages.push(addition);
+      sizes.push({ id: addition.id, chars: 4000, body_blocks: 4, block_counts: '{"p":4}' });
+      tags.push({ id: addition.id, tags: '["港口"]' });
+      incoming.push({ id: addition.id, total: 12 });
+      links.push({ source: addition.id, target, weight: 5, direct: 1 });
+      pageCount = pages.length;
+    },
+    addition.title,
+    path.join(root, 'dist/dev'),
+  );
+  await verifyMapAtlas(page, path.join(root, 'dist/dev'));
+  await verifyIslandAtlas(page, path.join(root, 'dist/dev'));
   assert.deepEqual(errors, []);
   console.log('Formal semantic map open passed');
   console.log('PNG: ' + path.join(root, 'dist/dev/formal-map.png'));

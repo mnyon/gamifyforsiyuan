@@ -1,0 +1,157 @@
+.map-atlas-folio {
+  margin: 0;
+  padding: clamp(10px, 2vw, 22px);
+  border: 1px solid #baa17d;
+  background: radial-gradient(ellipse at 45% 42%, #fff8e9, #efe0c3);
+  color: #392e23;
+  overflow-wrap: anywhere;
+}
+.map-atlas-folio-title {
+  position: relative;
+  margin: 0 0 14px;
+  padding: 4px 0 9px;
+  border-bottom: 1px solid #b89b736e;
+  color: #4a3621;
+  font:
+    600 clamp(19px, 2.4vw, 29px) / 1.3 Georgia,
+    'Noto Serif CJK SC',
+    'Songti SC',
+    SimSun,
+    serif;
+  text-align: center;
+}
+[data-clouds] .map-atlas-folio-title {
+  padding-inline: clamp(25px, 12%, 150px);
+}
+[data-clouds] .map-atlas-folio-title::before,
+[data-clouds] .map-atlas-folio-title::after {
+  position: absolute;
+  top: 50%;
+  width: clamp(22px, 11%, 130px);
+  height: 29px;
+  background: center / contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 126 31'%3E%3Cg fill='none' stroke='%238e7251' stroke-width='1' stroke-linecap='round'%3E%3Cpath d='M3 21q10-3 21-2 7-8 17-7 5-10 17-9 11 1 12 11 15-5 23 4 16-2 29 3M17 26q24 1 42-2 12-3 25 0 9 1 19-1M43 29q19-3 31-1'/%3E%3C/g%3E%3C/svg%3E");
+  opacity: 0.37;
+  transform: translateY(-60%);
+  content: '';
+}
+[data-clouds] .map-atlas-folio-title::before {
+  left: 0;
+}
+[data-clouds] .map-atlas-folio-title::after {
+  right: 0;
+  transform: translateY(-60%) scaleX(-1);
+}
+.map-atlas-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 26%);
+  align-items: start;
+  gap: clamp(12px, 2vw, 24px);
+}
+.map-atlas-spread:has(> figure:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.map-atlas-spread figure {
+  min-width: 0;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid #b99f7a;
+  background: #f1e4cd;
+}
+.map-atlas-spread img {
+  display: block;
+  width: 100%;
+  max-height: min(62vh, 720px);
+  margin-inline: auto;
+  object-fit: contain;
+}
+.map-atlas-spread section {
+  min-width: 0;
+  padding-left: clamp(10px, 1.5vw, 20px);
+  border-left: 1px solid #b89b736e;
+  font:
+    14px / 1.65 Georgia,
+    'Noto Serif CJK SC',
+    'Songti SC',
+    SimSun,
+    serif;
+}
+.map-atlas-spread h3,
+.map-atlas-spread h4 {
+  margin: 0 0 6px;
+  color: #563d25;
+}
+.map-atlas-spread p {
+  margin: 0 0 0.85em;
+}
+.map-atlas-spread ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.map-atlas-spread li {
+  padding: 4px 0;
+  border-top: 1px solid #b89b7346;
+}
+.map-atlas-spread small {
+  display: block;
+  color: #70543a;
+  font-size: 0.85em;
+}
+.map-atlas-summary {
+  color: #65492e;
+  font-weight: 600;
+}
+.atlas-document {
+  max-width: 1120px;
+  margin: 24px auto;
+  padding-inline: 12px;
+  color: #392e23;
+  font:
+    15px / 1.5 system-ui,
+    sans-serif;
+}
+.atlas-document a {
+  color: #684a2c;
+}
+.atlas-document .map-atlas-folio {
+  margin-block: 18px;
+}
+@media screen and (max-width: 650px) {
+  .map-atlas-spread {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .map-atlas-spread section {
+    border-top: 1px solid #b89b736e;
+    border-left: 0;
+    padding: 10px 0 0;
+  }
+}
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  .atlas-document {
+    margin: 0;
+    padding: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .atlas-document .map-atlas-folio {
+    break-before: page;
+    margin: 0;
+    padding: 5mm;
+  }
+  .atlas-document .map-atlas-spread img {
+    max-height: 145mm;
+  }
+  .atlas-document .map-atlas-spread section {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .atlas-document .map-atlas-spread li {
+    break-inside: avoid;
+    padding-block: 2px;
+  }
+}

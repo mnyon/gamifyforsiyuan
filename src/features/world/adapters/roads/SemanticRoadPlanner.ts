@@ -140,6 +140,7 @@ export class SemanticRoadPlanner implements RoadPlanner {
         weight: route.weight / maxWeight,
         direct: route.direct,
         hierarchy: !route.reference,
+        pageIds: [sourceId, targetId],
       });
     }
     return roads;
