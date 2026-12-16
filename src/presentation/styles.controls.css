@@ -240,7 +240,7 @@
 }
 :host([data-theme='light']) {
   --ink: #302a3f;
-  --muted: #81778f;
+  --muted: #706681;
   --panel: #fcfafd;
   --line: #35244712;
   --mint: #407f68;

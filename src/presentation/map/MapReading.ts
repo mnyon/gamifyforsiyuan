@@ -74,7 +74,7 @@ export class MapReading {
         const settlement = current && this.settlementFor(current);
         const anchor = current && anchors.get(current.item.pageId);
         if (!current || !settlement || !anchor || current.consumedAt !== undefined) continue;
-        const bounds = placeMarker(anchor, current.item.pageId, 90);
+        const bounds = placeMarker(anchor, current.item.pageId, MAP_STORY_MARKER_HEIGHT);
         this.addMarker(svg, current, settlement, bounds);
       }
     } catch {
@@ -94,14 +94,11 @@ export class MapReading {
   ): void {
     const visual = this.characters[presence.characterId];
     const trigger = document.createElement('button');
-    trigger.className = 'story-avatar story-avatar-named map-reading-avatar';
+    trigger.className = 'story-avatar map-reading-avatar';
     if (presence.characterId === 'cafe-regular') trigger.classList.add('map-reading-avatar-girl');
-    trigger.setAttribute('aria-label', `${visual.label}：${settlement.title}`);
+    trigger.title = `${visual.label}：${settlement.title}`;
+    trigger.setAttribute('aria-label', trigger.title);
     trigger.append(storyImage(visual.avatar, 'story-avatar-art'));
-    const name = document.createElement('span');
-    name.className = 'story-avatar-name';
-    name.textContent = visual.name;
-    trigger.append(name);
     const marker = this.addForeignObject(svg, bounds, trigger, () =>
       this.openReadingCard(trigger, presence, settlement),
     );
@@ -156,7 +153,7 @@ export class MapReading {
     status.setAttribute('role', 'status');
     const open = document.createElement('button');
     open.type = 'button';
-    open.className = 'story-open-note';
+    open.className = 'map-control story-open-note';
     open.textContent = '去读这一页';
     open.onclick = () => {
       open.disabled = true;

@@ -2,6 +2,7 @@ import type { Timings } from '../../features/world/application/shared/Generation
 import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
 import { mapDebug } from '../MapDebug.js';
 import type { MapViewport } from './MapViewport.js';
+import type { MapSnapshot } from './types.js';
 
 /** Owns the status line, map viewport and collapsed chronicle DOM. */
 export class MapResultView {
@@ -23,6 +24,11 @@ export class MapResultView {
 
   say(message: string): void {
     this.status.textContent = message;
+  }
+
+  showSnapshot(snapshot: MapSnapshot): void {
+    const { svg, pages, references, timings, summary, chronicle } = snapshot;
+    this.show(svg, pages, references, timings, true, summary, chronicle);
   }
 
   show(

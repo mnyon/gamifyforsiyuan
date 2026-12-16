@@ -1,0 +1,68 @@
+/* Currency labels and purchase prices on the market shelf and in dialogs. */
+.shop-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.shop-gold .currency-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+.price {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.price-art {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex: none;
+}
+.price-value {
+  font-size: 12px;
+  font-weight: 500;
+  color: #eac787;
+  font-variant-numeric: tabular-nums;
+}
+.price-unit {
+  font-size: 11px;
+  color: var(--muted);
+}
+.product[data-currency='gems'] .price-value {
+  color: #a9d3fb;
+}
+.product[data-currency='gems'] .price-art {
+  width: 14px;
+  height: 14px;
+}
+.dialog-price {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 0;
+  font-size: 12px !important;
+  white-space: normal;
+}
+.dialog-price .dialog-price-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+.dialog-price .price-value {
+  font-size: 14px;
+}
+.dialog-price .price-unit {
+  font-size: 11px;
+}
+.shop-retry {
+  margin-left: 6px;
+  padding: 2px 7px;
+  font: inherit;
+  font-size: 11px;
+  color: #b4e7ce;
+  background: none;
+  border: 1px solid #ffffff1a;
+  border-radius: 5px;
+  cursor: pointer;
+}

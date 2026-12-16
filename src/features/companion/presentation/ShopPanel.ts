@@ -51,7 +51,8 @@ export class ShopPanel {
       art.append(host.image(item.image));
       const info = host.node('div', 'product-info');
       info.append(host.node('b', '', item.name), this.price(item));
-      info.append(host.node('span', 'gap', purchaseBlockReason(item, host.user) || '可以购买'));
+      const reason = purchaseBlockReason(item, host.user);
+      if (reason) info.append(host.node('span', 'gap', reason));
       card.append(art, info);
       card.onclick = () => this.confirm(item);
       list.append(card);

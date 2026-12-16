@@ -262,7 +262,7 @@ export async function verifyStoryInMap(
   await revisitLine.waitFor();
   assert.equal(
     await revisitLine.evaluate((line) => getComputedStyle(line).color),
-    'rgb(250, 235, 208)',
+    'rgb(63, 48, 34)',
   );
   assert.equal(
     await revisit.evaluate((button) => button.parentElement?.getAttribute('data-anchor-page-id')),

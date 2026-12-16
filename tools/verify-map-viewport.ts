@@ -35,6 +35,16 @@ export async function verifyMapViewport(
       .evaluateAll((nodes) => nodes.map((node) => node.outerHTML));
   const initialGeometry = await geometry();
   const legend = panel.locator('.map-legend');
+  const more = panel.getByText('更多', { exact: true });
+  const exportImage = panel.locator('[data-export-image]');
+  assert.equal(await exportImage.isVisible(), false);
+  await more.press('Enter');
+  await page.keyboard.press('Tab');
+  assert.ok(await exportImage.evaluate((element) => element.matches(':focus')));
+  await page.keyboard.press('Escape');
+  assert.equal(await exportImage.isVisible(), false);
+  assert.ok(await more.evaluate((element) => element.matches(':focus')));
+  assert.ok(await stage.isVisible());
   assert.ok((await landmarks.count()) > 0);
   assert.equal(await landmarks.first().isVisible(), false);
   assert.equal(await legend.locator('svg').isVisible(), false);
@@ -64,10 +74,15 @@ export async function verifyMapViewport(
   const cityPageId = await firstMapNote.getAttribute('data-page-id');
   assert.ok(cityPageId);
   assert.equal(await firstMapNote.evaluate((marker) => marker.matches(':focus-visible')), true);
+  const focusRings = await firstMapNote
+    .locator('circle')
+    .evaluateAll((circles) => circles.slice(0, 2).map((circle) => getComputedStyle(circle).stroke));
+  assert.deepEqual(focusRings, ['rgb(63, 48, 34)', 'rgb(244, 236, 216)']);
   await page.keyboard.press('Enter');
   assert.deepEqual(await page.evaluate(() => Reflect.get(window, '__mapOpenedNotes')), [
     cityPageId,
   ]);
+  await firstMapNote.blur();
   await panel.screenshot({ path: screenshot });
   await stage.locator(`.map-hit[data-page-id="${cityPageId}"] > circle`).first().click();
   await page.waitForFunction(
@@ -136,13 +151,12 @@ export async function verifyMapViewport(
     );
   }
   assert.equal(await stage.locator('text.map-label-area[data-page-id]').count(), 0);
-  await panel.locator('[data-export-image]').hover();
+  await page.mouse.move(0, 0);
   await panel.screenshot({ path: path.join(previewDirectory, 'formal-map-fullscreen.png') });
 
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    panel.locator('[data-export-image]').click(),
-  ]);
+  await more.click();
+  const [download] = await Promise.all([page.waitForEvent('download'), exportImage.click()]);
+  assert.equal(await exportImage.isVisible(), false);
   const downloadPath = await download.path();
   assert.ok(downloadPath);
   const exported = fs.readFileSync(downloadPath, 'utf8');

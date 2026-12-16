@@ -12,6 +12,11 @@ export async function verifyMapEvolution(
   const panel = page.locator('.map-panel');
   const dialog = panel.getByRole('dialog', { name: '版本对照' });
   const open = panel.getByRole('button', { name: '版本对照' });
+  const more = panel.getByText('更多', { exact: true });
+  const openComparison = async () => {
+    await more.click();
+    await open.click();
+  };
   const save = async () => {
     const download = page.waitForEvent('download');
     await dialog.getByRole('button', { name: '保存当前快照' }).click();
@@ -19,11 +24,12 @@ export async function verifyMapEvolution(
     assert.match(snapshot.suggestedFilename(), /\.snapshot\.json$/);
     return snapshot.path();
   };
-  await open.click();
+  await openComparison();
   const oldFile = await save();
   await dialog.getByRole('button', { name: '返回地图' }).click();
+  assert.ok(await more.evaluate((element) => element.matches(':focus')));
   updateAtlas();
-  await open.click();
+  await openComparison();
   await dialog.getByRole('button', { name: '更新当前地图' }).click();
   await dialog.getByRole('status').filter({ hasText: '地图已更新，可以保存新版' }).waitFor();
 

@@ -58,10 +58,27 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
   });
   assert.equal(await stage.locator('.map-reading-avatar').count(), 3);
   await panel.screenshot({ path: path.join(previewDirectory, 'story-map-reading-markers.png') });
+  const fullscreen = panel.locator('[data-fullscreen]');
+  await fullscreen.click();
+  await panel.locator('.map-legend summary').click();
+  await fullscreen.blur();
+  await page.mouse.move(0, 0);
+  await panel.screenshot({
+    path: path.join(previewDirectory, 'story-map-reading-fullscreen.png'),
+    animations: 'disabled',
+    style: '.map-stage:focus-visible { box-shadow: none; }',
+  });
+  await fullscreen.click();
 
-  await page.getByRole('button', { name: /查看少女/ }).click();
+  const marker = page.getByRole('button', { name: /查看少女/ });
+  await marker.click();
   const card = page.locator('.map-reading-card');
   await card.getByText(/我停在/).waitFor();
+  assert.equal(await marker.getAttribute('aria-expanded'), 'true');
+  assert.equal(
+    await card.evaluate((element) => getComputedStyle(element).color),
+    'rgb(63, 48, 34)',
+  );
   assert.equal(await card.locator('.story-task-progress').count(), 0);
   assert.equal(await card.locator('.story-agreement').count(), 0);
   assert.equal(await card.getByRole('button', { name: '去读这一页' }).count(), 1);

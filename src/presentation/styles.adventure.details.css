@@ -382,7 +382,7 @@
   flex: 1;
   white-space: nowrap;
   padding: 7px 1px;
-  font-size: 10px;
+  font-size: 11px;
   border: 1px solid transparent;
   border-radius: 4px;
   background: none;
@@ -435,7 +435,7 @@
   position: absolute;
   right: 4px;
   bottom: 1px;
-  font-size: 10px;
+  font-size: 11px;
   color: #e7d3b4;
   text-shadow:
     1px 1px #000,
@@ -495,7 +495,7 @@
   object-fit: contain;
 }
 .detail-type {
-  font-size: 8px;
+  font-size: 11px;
   letter-spacing: 1px;
   color: #a99a83;
 }
@@ -505,13 +505,13 @@
   margin: 3px 0 7px;
 }
 .bag-detail p {
-  font-size: 10px;
+  font-size: 12px;
   color: #afa4bc;
   line-height: 1.8;
   margin: 0 0 9px;
 }
 .bag-detail small {
-  font-size: 9px;
+  font-size: 11px;
   color: #928699;
 }
 .detail-actions {

@@ -10,19 +10,19 @@ Visit the café, explore your note map, use local editing feedback, and take on 
 
 ![Your Habitica character in SiYuan](images/01-companion.png)
 
+![The note map with region selection and a reading route](images/note-map.png)
+
+![The parchment atlas with its world chronicle](images/parchment-atlas.png)
+
+![A café character invites you to revisit a note](images/reading-cafe.png)
+
 **With Habitica connected**
 
 - Write notes and complete todos to earn real Habitica rewards.
 - Sync your character, pet, skills, shop and inventory from Habitica.
 - A living scene with daylight, sun, real moon phases and class-specific writing carets.
 
-![Adventurers' Guild: see today's choices first](images/09-guild.png)
-
-![A day, from morning light to moonlight](images/10-sky.png)
-
-![Every class has its own small light](images/11-caret.png)
-
-Screenshots use demonstration data.
+Screenshots use demonstration data. [Guild](images/09-guild.png) · [Inventory](images/06-backpack.png) · [Shop](images/07-market.png)
 
 [Documentation](docs/Document.md)
 

@@ -80,17 +80,14 @@
   width: 100%;
   height: 100%;
 }
-.story-room button,
-.map-story-card button,
-.map-story-card select {
+.story-room button {
   padding: 6px 11px;
   border: 1px solid #ae805b;
   border-radius: 3px;
   color: #fff2d8;
   background: #493733;
 }
-.story-room button:hover,
-.map-story-card button:hover {
+.story-room button:hover {
   background-color: #644737;
 }
 .story-room .story-room-exit {

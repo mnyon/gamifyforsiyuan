@@ -28,17 +28,22 @@
 ```html
 <section class="map-panel" id="map-panel" aria-labelledby="map-heading" hidden>
   <div class="map-head">
+    <button type="button" data-close>返回</button>
     <h3 id="map-heading">旅人地图册</h3>
-    <div class="map-head-actions">
-      <button type="button" data-export-image>导出图片</button>
-      <button type="button" data-fullscreen>全屏</button>
-      <button type="button" data-close>返回</button>
-    </div>
+    <button type="button" data-fullscreen>全屏</button>
+    <details class="map-actions">
+      <summary>更多</summary>
+      <div class="map-action-list">
+        <button type="button" data-export-image>导出图片</button>
+        <button type="button" data-compare-world>版本对照</button>
+      </div>
+    </details>
   </div>
   <div class="map-stage" role="group" tabindex="0">
     <div class="map-viewport"></div>
     <div class="map-zoom"><button data-zoom-out>−</button><button data-zoom-in>＋</button></div>
   </div>
+  <div class="map-reference-actions"><button type="button" data-open-atlas>翻阅地图册</button></div>
   <div class="map-tooltip" role="tooltip" hidden></div>
   <div class="map-filters" hidden></div>
   <details class="map-chronicle" hidden>
@@ -84,17 +89,17 @@
 - 悬停显示原生 SVG `<title>` 与自定义浮层；点击通过 `onOpenNote(pageId)` 打开思源笔记。
 - 滚轮以光标位置为中心缩放，拖拽平移，双击聚落/地标居中放大；键盘 `+` / `-` / `0` 也可缩放和复位。
 - Tab 聚焦地图后，用方向键在当前可见的聚落与地标间移动，用回车或空格打开对应笔记。
-- “导出图片”默认生成 1280×800 SVG；没有可用生成命令时回退导出当前 SVG。
+- 「更多 → 导出图片」默认生成 1280×800 SVG；没有可用生成命令时回退导出当前 SVG。
 - 「探索区域」按笔记本进入地方视图，沿用大陆图的地形和聚落坐标。在 Worker 生成的区域视图中，每次最多从目录分支补入 12 篇笔记，只查询候选聚落间的引用。次级地名、小径和地标随区域一同显示，「区域笔记」可按目录路径识别并打开原文。「大陆总览」返回全图，区域内的导出入口明确显示「导出大陆图」。
 - 区域探索只在工作空间地图中启用，区域绘制保存在当前面板内存，不写入工作空间缓存或快照。
 - 「阅读路线」在大陆图和区域图中提供起点选择。点选起点后，只读取当前地图聚落之间的真实出链，串起最多四站。锈红虚线表示引用方向上的阅读顺序，编号标出沿途站点。点地图上的编号或下方列表即可打开原笔记。区域视图的选站限于当前笔记本。
 - 路线更新时会聚焦沿途站点。路线使用当前会话的 SVG 叠层，退出后恢复原地图范围。路线不进入地图缓存或导出的 SVG，独立于角色的阅读邀约。
-- 在地图头部打开「版本对照」，用「保存当前快照」记录旧版。改动笔记后点击「更新当前地图」，再保存新版。将两份 JSON 依次载入旧版和新版，再点击「对照地图」。对应快照应具有相同的世界种子、画布比例和网格分辨率，且至少保留一个共享区域。区域视图保存的是大陆图快照。
+- 在地图头部的「更多」里打开「版本对照」，用「保存当前快照」记录旧版。改动笔记后点击「更新当前地图」，再保存新版。将两份 JSON 依次载入旧版和新版，再点击「对照地图」。对应快照应具有相同的世界种子、画布比例和网格分辨率，且至少保留一个共享区域。区域视图保存的是大陆图快照。
 - 对照窗口以青墨标记新增和变化，以可关闭的旧版淡墨显示旧轮廓。清单依据两版实际绘出的地图，聚落移除也可能是其他笔记进入了聚落配额。快照在本地读取，对照结果只在窗口开启期间保留。
-- 「翻阅地图册」打开羊皮纸版式的大陆总览和世界志。可以用目录或前后翻页查看各区域，区域图沿用「探索区域」的生成逻辑，并按范围单独裁幅，配有区域附记和次级聚落目录。
+- 地图加载后，下方的「翻阅地图册」打开羊皮纸版式的大陆总览和世界志。可以用目录或前后翻页查看各区域，区域图沿用「探索区域」的生成逻辑，并按范围单独裁幅，配有区域附记和次级聚落目录。
 - 「导出离线地图册」保存包含大陆总览和本次已经翻阅完成的区域页的单文件 HTML。文件内嵌 SVG，包含可点选的目录，支持浏览器打印。页边淡云默认关闭，导出沿用当前选择。单独导出的 SVG 和 PNG 仍是地图图面。
 - 地图册以打开时的大陆图和生成命令为基础，在独立窗口内翻阅。返回地图后继续从原有缩放、区域或阅读路线查看。
-- “全屏”进入沉浸式查看，Esc 先退出全屏。
+- 「全屏」进入沉浸式查看。「还原」或 Esc 返回侧栏。若「更多」已经展开，Esc 先收起操作列表。
 - 开发者控制台可使用 `window.__gamifyMapDev` 导出 PNG、大图、快照、打印以及切换筛选。
 - 开发者可用 `window.__gamifyMapDev.setMapMode('seed' | 'semantic')` 切换正式地图路径；切换在下次刷新时生效。
 
@@ -125,5 +130,5 @@
 - 工作空间缓存当前只保存一份地图文档，开发筛选结果与主地图会互相覆盖缓存。
 - 世界种子保存在 `world-seed.json`；删除它会让下一次生成本地重建新的世界骨架。
 - 开发筛选会计算临时语义布局，但不会覆盖主地图的 `world-layout.json`。
-- 当前固定 16:10 预览；16:9 与更细的标签缩放仍是后续调整项。
+- 侧栏中的地图舞台为 16:10。全屏舞台随可用高度伸展，图面保持原比例。
 - 当前没有 3D；NoteWorld 的 Three.js 体素世界没有进入插件。

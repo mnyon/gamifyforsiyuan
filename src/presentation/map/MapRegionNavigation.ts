@@ -134,6 +134,7 @@ export class MapRegionNavigation {
         const row = document.createElement('li');
         const button = document.createElement('button');
         button.type = 'button';
+        button.className = 'map-control';
         button.textContent = note.title;
         button.onclick = () => {
           if (!this.options.openNote(note.pageId))

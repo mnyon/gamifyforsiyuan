@@ -41,6 +41,7 @@ import {
   type GenerateWorldMapCommand,
 } from '../features/world/index.js';
 import { mapDebug } from './MapDebug.js';
+import { MapActions } from './map/MapActions.js';
 
 const SNAPSHOT_TTL = 5 * 60_000;
 const PERSISTENT_CACHE_TTL = 30 * 24 * 60 * 60_000;
@@ -48,6 +49,7 @@ const PERSISTENT_CACHE_TTL = 30 * 24 * 60 * 60_000;
 export class MapPanel {
   private readonly trigger: HTMLButtonElement;
   private readonly panel: HTMLElement;
+  private readonly actions: MapActions;
   private readonly mapViewport: MapViewport;
   private readonly regionNavigation: MapRegionNavigation;
   private readonly readingRoute: MapReadingRoute;
@@ -248,7 +250,11 @@ export class MapPanel {
         this.refreshDirty = false;
       },
     });
-    required(this.panel, '[data-export-image]').onclick = () => this.exporter.exportImage();
+    this.actions = new MapActions(
+      this.panel,
+      () => this.exporter.exportImage(),
+      () => this.evolution.open(),
+    );
     required(this.panel, '[data-close]').onclick = () => this.close(true);
     this.trigger.onclick = () => {
       if (this.isOpen) this.close(true);
@@ -378,30 +384,14 @@ export class MapPanel {
         references: this.snapshot.references,
       });
       this.reveal();
-      this.result.show(
-        this.snapshot.svg,
-        this.snapshot.pages,
-        this.snapshot.references,
-        this.snapshot.timings,
-        true,
-        this.snapshot.summary,
-        this.snapshot.chronicle,
-      );
+      this.result.showSnapshot(this.snapshot);
       return;
     }
     if (this.busy) {
       mapDebug('background-wait', { hasSnapshot: Boolean(this.snapshot) });
       this.reveal();
       if (this.snapshot) {
-        this.result.show(
-          this.snapshot.svg,
-          this.snapshot.pages,
-          this.snapshot.references,
-          this.snapshot.timings,
-          true,
-          this.snapshot.summary,
-          this.snapshot.chronicle,
-        );
+        this.result.showSnapshot(this.snapshot);
       } else {
         this.mapViewport.setLoading(true);
         this.say('正在后台准备地图……');
@@ -446,7 +436,12 @@ export class MapPanel {
   }
 
   // --- Close and teardown -------------------------------------------------
+  closeActions(restoreFocus = false): boolean {
+    return this.actions.close(restoreFocus);
+  }
+
   close(restoreFocus = false): boolean {
+    this.closeActions();
     this.atlasView.close();
     this.evolution.close();
     this.clearRefreshTimer();

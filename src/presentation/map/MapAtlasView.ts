@@ -101,7 +101,7 @@ export class MapAtlasView {
 
   setWorld(world: AtlasWorld | undefined): void {
     this.current = world;
-    this.trigger.disabled = !world;
+    this.trigger.hidden = !world;
   }
 
   close(): void {

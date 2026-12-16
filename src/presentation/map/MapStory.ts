@@ -198,11 +198,13 @@ export class MapStory {
     line.textContent = encounter.introduction;
     const form = document.createElement('form');
     const picker = document.createElement('select');
+    picker.className = 'map-control';
     picker.setAttribute('aria-label', '选一篇起点笔记');
     for (const page of encounter.pages)
       picker.add(new Option(page.title || '未命名笔记', page.pageId));
     const confirm = document.createElement('button');
     confirm.type = 'submit';
+    confirm.className = 'map-control';
     confirm.textContent = '就从这页开始';
     form.append(picker, confirm);
     this.card.append(form);
@@ -235,7 +237,7 @@ export class MapStory {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = page.title ? `打开起点笔记「${page.title}」` : '打开起点笔记';
-    button.className = 'story-open-note';
+    button.className = 'map-control story-open-note';
     button.onclick = () => {
       try {
         if (this.openNote(page.pageId)) return;

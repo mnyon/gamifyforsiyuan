@@ -19,6 +19,7 @@ const require = createRequire(
 );
 const { chromium } = require('playwright-core') as typeof import('playwright-core');
 const capture = process.argv.includes('--screenshots');
+const showcaseStyle = '.toast { visibility: hidden !important; }';
 const cache = path.resolve(process.env.GAMIFY_ART_CACHE || path.join(root, '.local', 'art-cache'));
 fs.mkdirSync(cache, { recursive: true });
 const code = fs.readFileSync(path.join(root, 'dist/dev/preview.js'), 'utf8');
@@ -29,7 +30,11 @@ const browser = await chromium.launch({
 try {
   for (const mobile of [false, true]) {
     const context = await browser.newContext({
-      viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 1050 },
+      viewport: mobile
+        ? { width: 320, height: 720 }
+        : capture
+          ? { width: 1120, height: 950 }
+          : { width: 1280, height: 1050 },
       deviceScaleFactor: 1,
       isMobile: mobile,
       hasTouch: mobile,
@@ -76,7 +81,7 @@ try {
         document.body.style.cssText =
           'margin:0;background:#15131f;color:#eeeaf7;font:14px/1.7 "Segoe UI","Microsoft YaHei",sans-serif';
         document.body.innerHTML =
-          '<aside style="position:absolute;left:65px;top:140px;width:520px"><small style="letter-spacing:3px;color:#b4e7ce">GAMIFY FOR SIYUAN</small><h1 style="font-size:39px;line-height:1.45" id="showcase-title">与你的冒险同行</h1><p style="color:#a69bb8;font-size:17px" id="showcase-subtitle">角色、伙伴与技能，就在笔记旁。</p><div style="margin-top:45px;border:1px solid #ffffff12;border-radius:14px;padding:25px;background:#211d2b;color:#b9adc8">☑ 整理今天的阅读笔记<br>☑ 留下一段新的想法<br>□ 为明天做一点准备</div></aside><div style="position:absolute;left:65px;bottom:24px;font-size:11px;color:#82768f">界面示例 · 虚构账户数据</div>';
+          '<aside style="position:absolute;left:65px;top:235px;width:495px"><small style="letter-spacing:3px;color:#b4e7ce">GAMIFY FOR SIYUAN</small><h1 style="font-size:39px;line-height:1.45">把冒险带到笔记旁</h1><p style="color:#b6acc6;font-size:17px">在思源里遇见同行的角色，探索笔记地图，<br>或在咖啡屋读一页旧笔记。</p><div style="margin-top:38px;border:1px solid #ffffff12;border-radius:14px;padding:25px;background:#211d2b;color:#b9adc8">☑ 整理今天的阅读笔记<br>☑ 留下一段新的想法<br>□ 为明天做一点准备</div></aside><div style="position:absolute;left:65px;bottom:24px;font-size:12px;color:#a69bb8">界面示例 · 虚构账户数据</div>';
         if (mobile) document.querySelector<HTMLElement>('aside')!.hidden = true;
         const lib = new Function('require', 'module', code + ';return GamifyPreview;')(
           () => ({ Plugin: class {} }),
@@ -121,20 +126,44 @@ try {
           adventure: { content, shops },
         });
         view.open();
-        if (!mobile) view.card.style.cssText = 'right:65px;top:25px;bottom:auto;max-height:1000px';
+        if (!mobile)
+          view.card.style.cssText =
+            'right:65px;top:25px;bottom:auto;max-height:calc(100dvh - 50px)';
         window.demo = { view, state, user, content, shops, actions: () => actions };
       },
       { code, mobile, content: adventureContent, user: adventureUser(), shops: adventureShops() },
     );
     const shadow = page.locator('#gamify-for-siyuan-view');
+    const verifyTouchTargets = async (selector: string) => {
+      if (!mobile) return;
+      const targets = await shadow
+        .locator(selector)
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getBoundingClientRect().toJSON() as DOMRectReadOnly),
+        );
+      assert.ok(targets.length > 0, selector);
+      for (const [index, box] of targets.entries()) {
+        assert.ok(box.width >= 44 && box.height >= 44, selector);
+        assert.ok(box.left >= 0 && box.right <= 320, selector);
+        assert.ok(
+          targets
+            .slice(index + 1)
+            .every(
+              (other) =>
+                box.right <= other.left ||
+                other.right <= box.left ||
+                box.bottom <= other.top ||
+                other.bottom <= box.top,
+            ),
+          selector,
+        );
+      }
+    };
     const readyArt = async () => {
       await page.waitForFunction(() =>
         [...demo.view.root.querySelectorAll<HTMLImageElement>('img')]
           .filter((i) => i.getBoundingClientRect().width && i.getBoundingClientRect().height)
           .every((i) => i.complete && i.naturalWidth > 0),
-      );
-      await page.evaluate(() =>
-        demo.view.root.querySelectorAll<HTMLElement>('.toast').forEach((n) => n.remove()),
       );
     };
     await page.waitForFunction(() =>
@@ -145,6 +174,40 @@ try {
     assert.equal(await shadow.locator('.hp').count(), 0);
     assert.equal(await shadow.locator('.flow-canvas').count(), 1);
     assert.equal(await shadow.locator('.flow-state').textContent(), '静水');
+    await verifyTouchTargets('header .tools .icon, .map-toggle, .bag-entry, .guild-entry');
+    for (const theme of ['dark', 'light'] as const) {
+      const visible = await page.evaluate((theme) => {
+        const { view } = demo;
+        view.host.dataset.theme = theme;
+        view.flow.setProfile(view.flow.profileId);
+        const { canvas } = view.flow;
+        const { width, height } = canvas;
+        const rowHeight = Math.round(height / 2);
+        const { data } = canvas
+          .getContext('2d')!
+          .getImageData(0, Math.round(height / 4), width, rowHeight);
+        const panelLevel = theme === 'light' ? 250 : 31;
+        // Require a visible crest near the center of every column across the middle half.
+        for (let x = Math.ceil(width / 4); x < (width * 3) / 4; x++) {
+          let contrast = 0;
+          for (let y = 0; y < rowHeight; y++) {
+            const offset = (y * width + x) * 4;
+            contrast = Math.max(
+              contrast,
+              Math.abs(data[offset + 1] - panelLevel) * (data[offset + 3] / 255),
+            );
+          }
+          if (contrast < 45) return false;
+        }
+        return true;
+      }, theme);
+      assert.ok(visible, `Quiet flow has a visible crest in the ${theme} theme`);
+    }
+    await page.evaluate(() => {
+      const { view } = demo;
+      view.host.dataset.theme = 'dark';
+      view.flow.setProfile(view.flow.profileId);
+    });
     assert.equal(
       await page.evaluate(() => {
         const previous = demo.view.flow.profileId;
@@ -221,13 +284,17 @@ try {
     });
     if (capture && !mobile) {
       await readyArt();
-      await page.screenshot({ path: path.join(root, 'images/05-adventure.png') });
+      const cover = path.join(root, 'images/01-companion.png');
+      await page.screenshot({ path: cover, animations: 'disabled', style: showcaseStyle });
+      fs.copyFileSync(cover, path.join(root, 'preview.png'));
     }
     const guild = shadow.getByRole('button', { name: '冒险家协会' });
     await guild.click();
     const guildPanel = shadow.getByRole('region', { name: '任务委托' });
     assert.equal(await guildPanel.getByRole('listitem').count(), 3);
     assert.equal(await guildPanel.getByText('任务预览，暂不可领取。').isVisible(), true);
+    if (capture && !mobile)
+      await guildPanel.screenshot({ path: path.join(root, 'images/09-guild.png') });
     assert.equal(await shadow.locator('.identity').isVisible(), false);
     assert.equal(
       await guildPanel.evaluate((panel) => panel.scrollWidth <= panel.clientWidth),
@@ -243,6 +310,7 @@ try {
     assert.equal(headingColor.heading, headingColor.host);
     await page.evaluate(() => (demo.view.host.dataset.theme = 'dark'));
     const guildBack = guildPanel.getByRole('button', { name: '返回角色' });
+    await verifyTouchTargets('.adventure-guild .back');
     assert.equal(
       await guildBack.evaluate(
         (button) => button === (button.getRootNode() as ShadowRoot).activeElement,
@@ -262,12 +330,20 @@ try {
     await page.waitForFunction(() => demo.view.adventure.overlay.hidden);
     assert.equal(await page.evaluate(() => demo.actions()), 1);
     await shadow.locator('.bag-entry').click();
+    await verifyTouchTargets('.adventure-bag .back, .bag-tabs button');
     assert.equal(await shadow.locator('.bag-slot[aria-label]').count(), 10);
     await shadow.getByRole('button', { name: '食物', exact: true }).click();
     assert.equal(await shadow.locator('.bag-slot[aria-label]').count(), 3);
     await shadow.locator('.bag-slot[aria-label]').last().click();
     assert.ok(await shadow.locator('.bag-detail h3').textContent());
     await shadow.getByRole('button', { name: '全部', exact: true }).click();
+    assert.equal(
+      await shadow
+        .locator('.bag-tabs button')
+        .first()
+        .evaluate((el) => getComputedStyle(el).fontSize),
+      '11px',
+    );
     // Equip loop: unequip a worn item, the avatar must follow, then wear it again.
     await shadow.getByRole('button', { name: '装备', exact: true }).click();
     const wornCount = await shadow.locator('.bag-slot[aria-label*="已装备"]').count();
@@ -288,15 +364,12 @@ try {
     assert.equal(await page.evaluate(() => demo.actions()), 3);
     await shadow.getByRole('button', { name: '全部', exact: true }).click();
     if (capture && !mobile) {
-      await page.evaluate(() => {
-        document.querySelector<HTMLElement>('#showcase-title')!.textContent =
-          '把沿途的惊喜，收入行囊';
-        document.querySelector<HTMLElement>('#showcase-subtitle')!.textContent =
-          '分类浏览、物品详情与收藏，随时可见。';
-        (demo.view.root.activeElement as HTMLElement | null)?.blur();
-      });
+      await page.getByRole('button', { name: '全部', exact: true }).blur();
       await readyArt();
-      await page.screenshot({ path: path.join(root, 'images/06-backpack.png') });
+      await shadow.locator('.card').screenshot({
+        path: path.join(root, 'images/06-backpack.png'),
+        style: showcaseStyle,
+      });
     }
     await shadow.locator('.adventure-bag .back').click();
     await shadow.locator('.shop-entry').click();
@@ -398,16 +471,14 @@ try {
     assert.equal(afterPurchase.restored, 5);
     await shadow.locator('.product').filter({ hasText: '治疗药水' }).click();
     await shadow.locator('[data-dismiss]').click();
+    assert.equal(await shadow.getByText('可以购买', { exact: true }).count(), 0);
     if (capture && !mobile) {
-      await page.evaluate(() => {
-        document.querySelector<HTMLElement>('#showcase-title')!.textContent =
-          '下一件奖励，值得期待';
-        document.querySelector<HTMLElement>('#showcase-subtitle')!.textContent =
-          '官方商品、旅途补给与魔法宝箱。';
-        (demo.view.root.activeElement as HTMLElement | null)?.blur();
-      });
+      await page.mouse.move(0, 0);
       await readyArt();
-      await page.screenshot({ path: path.join(root, 'images/07-market.png') });
+      await shadow.locator('.card').screenshot({
+        path: path.join(root, 'images/07-market.png'),
+        style: showcaseStyle,
+      });
     }
     await shadow.locator('.product').filter({ hasText: '魔法宝箱' }).click();
     await shadow.locator('.adventure-sheet .primary').click();
@@ -416,18 +487,6 @@ try {
     await page.waitForFunction(() => demo.view.adventure.chest?.revealed);
     assert.equal(await shadow.locator('.opening h3').textContent(), '水晶新月法杖');
     assert.equal(await page.evaluate(() => demo.actions()), 4);
-    if (capture && !mobile) {
-      await page.waitForTimeout(750);
-      await page.evaluate(() => {
-        document.querySelector<HTMLElement>('#showcase-title')!.textContent =
-          '让惊喜，有一个登场时刻';
-        document.querySelector<HTMLElement>('#showcase-subtitle')!.textContent =
-          '先蓄光，再揭晓。每份奖励都来自 Habitica。';
-        (demo.view.root.activeElement as HTMLElement | null)?.blur();
-      });
-      await readyArt();
-      await page.screenshot({ path: path.join(root, 'images/08-armoire.png') });
-    }
     await shadow.locator('.opening [data-dismiss]').click();
     for (const result of [
       { type: 'food', dropKey: 'Meat', dropText: '肉' },
@@ -509,6 +568,20 @@ try {
       await page.evaluate(() => demo.view.card.scrollWidth - demo.view.card.clientWidth <= 1),
       'light panel must not overflow',
     );
+    const skillTheme = await page.evaluate(() => {
+      const { root, host } = demo.view;
+      const style = (selector: string) => getComputedStyle(root.querySelector(selector)!);
+      return {
+        labels: [style('.skill-section .section-label').color, style('.skill-guidance').color],
+        shellMuted: getComputedStyle(host).getPropertyValue('--muted').trim(),
+        scene: style('.skills').backgroundColor,
+        sceneForeground: style('.skill').color,
+      };
+    });
+    assert.equal(skillTheme.shellMuted, '#706681');
+    assert.deepEqual(skillTheme.labels, ['rgb(112, 102, 129)', 'rgb(112, 102, 129)']);
+    assert.equal(skillTheme.scene, 'rgb(33, 30, 48)');
+    assert.equal(skillTheme.sceneForeground, 'rgb(238, 234, 247)');
     await page.evaluate(() => {
       demo.view.host.dataset.theme = 'dark';
     });

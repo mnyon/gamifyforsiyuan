@@ -1,4 +1,8 @@
 .map-panel {
+  --map-control-paper: #f4ecd8;
+  --map-control-active: #e8d9b9;
+  --map-control-ink: #3f3022;
+  --map-control-line: #9b825c;
   position: relative;
   margin-top: 12px;
   padding: 12px;
@@ -12,27 +16,81 @@
   font-weight: 500;
 }
 .map-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 5px;
   margin-bottom: 8px;
 }
 .map-head h3 {
   margin: 0;
-}
-.map-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-}
-.map-head-actions button {
-  padding: 3px 8px;
-  font-size: 11px;
-  line-height: 1.4;
   white-space: nowrap;
+}
+.map-actions {
+  position: relative;
+  z-index: 4;
+}
+.map-actions > summary {
+  list-style: none;
+}
+.map-actions > summary::-webkit-details-marker {
+  display: none;
+}
+.map-action-list {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto auto;
+  display: grid;
+  gap: 3px;
+  min-width: max-content;
+  padding: 4px;
+  background: var(--map-control-paper);
+  border: 1px solid var(--map-control-line);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px #30201433;
+}
+.map-action-list button {
+  text-align: start;
+}
+.map-control {
+  box-sizing: border-box;
+  padding: 4px 7px;
+  color: var(--map-control-ink);
+  background: var(--map-control-paper);
+  border: 1px solid var(--map-control-line);
+  border-radius: 5px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  color-scheme: light;
+}
+.map-control:is(button, summary) {
   cursor: pointer;
+  white-space: nowrap;
+}
+.map-control:is(:hover, :focus-visible),
+details[open] > .map-control {
+  background: var(--map-control-active);
+}
+.map-panel :is(.map-control, .map-zoom button, .map-chronicle summary):focus-visible {
+  outline: 2px solid var(--map-control-paper);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 2px var(--map-control-ink);
+}
+.map-reference-actions {
+  /* Both controls share the first row. The open legend uses the full width below them. */
+  display: grid;
+  flex: 0 0 auto;
+  align-items: start;
+  margin-top: 7px;
+}
+.map-reference-actions > * {
+  grid-area: 1 / 1;
+}
+.map-reference-actions > button {
+  justify-self: end;
+}
+.map-reference-actions:has(> [hidden] + [hidden]) {
+  display: none;
 }
 .map-exploration-controls {
   display: flex;
@@ -64,12 +122,6 @@
 .map-reading-route-start {
   min-width: 0;
   max-width: 100%;
-  padding: 4px 7px;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  font: inherit;
 }
 .map-region-navigation select {
   grid-column: 2;
@@ -189,9 +241,8 @@
   margin-block: 3px;
 }
 .map-regional-notes button {
-  color: inherit;
-  font: inherit;
   text-align: left;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .map-regional-notes li span {
@@ -222,7 +273,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #f4ecd8;
+  background: var(--map-control-paper);
   touch-action: none;
   cursor: grab;
   outline: none;
@@ -240,7 +291,7 @@
 }
 .map-zoom {
   position: absolute;
-  right: 8px;
+  left: 8px;
   bottom: 8px;
   z-index: 2;
   display: flex;
@@ -251,16 +302,16 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid rgba(43, 36, 28, 0.45);
+  border: 1px solid var(--map-control-line);
   border-radius: 50%;
-  background: rgba(244, 236, 216, 0.92);
-  color: #2b241c;
+  background: var(--map-control-paper);
+  color: var(--map-control-ink);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
 }
-.map-zoom button:hover {
-  background: #f4ecd8;
+.map-zoom button:is(:hover, :active) {
+  background: var(--map-control-active);
 }
 .map-stage.loading::after {
   content: '';
@@ -311,33 +362,71 @@
   stroke-width: 2;
 }
 .map-legend {
-  flex: 0 0 auto;
-  padding: 5px 4px 0;
-  font-size: 12px;
+  min-width: 0;
 }
-.map-legend summary {
-  cursor: pointer;
+.map-panel :is(.map-legend, .map-regional-notes) summary {
   width: fit-content;
 }
 .map-legend-content {
+  width: fit-content;
+  max-width: 100%;
   max-height: 22vh;
   overflow: auto;
   margin-top: 4px;
+  border: 1px solid var(--map-control-line);
+  border-radius: 6px;
+  background: var(--map-control-paper);
 }
 .map-legend-content svg {
   display: block;
-  max-width: 100%;
   height: auto;
-  background: #f4ecd8;
-  border-radius: 6px;
 }
 .map-hit {
   cursor: pointer;
 }
-.map-hit:focus-visible > circle:first-of-type {
-  stroke: #1d57a2;
-  stroke-width: 3px;
+.map-hit[data-page-id]:is(:focus-visible, :active) > circle:first-of-type {
+  stroke: var(--map-control-ink);
+  stroke-width: 2px;
   vector-effect: non-scaling-stroke;
+}
+.map-hit[data-page-id]:is(:focus-visible, :active) > circle:nth-of-type(2) {
+  stroke: var(--map-control-paper);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.map-stage .map-story-marker button {
+  background: var(--map-control-paper);
+  color: var(--map-control-ink);
+  border-color: var(--map-control-line);
+}
+.map-stage .map-story-marker button:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: var(--map-control-active);
+}
+.map-stage .map-story-marker button:is(:focus-visible, [aria-expanded='true']) {
+  outline: 2px solid var(--map-control-ink);
+  outline-offset: -4px;
+  border-color: var(--map-control-ink);
+}
+.map-stage .map-story-marker .map-reading-avatar {
+  border-radius: 50%;
+  padding: 2px;
+}
+.map-stage .story-invitation-label {
+  color: var(--map-control-ink);
+}
+.map-panel .map-story-card {
+  color: var(--map-control-ink);
+  background: var(--map-control-paper);
+  border-color: var(--map-control-line);
+}
+.map-panel .map-story-card :is(.story-speaker, .story-agreement, .map-reading-copy) {
+  color: inherit;
+}
+.map-panel .map-story-card .map-control {
+  white-space: normal;
+}
+.map-reading-card p:empty {
+  display: none;
 }
 .map-tooltip {
   position: absolute;
@@ -345,10 +434,10 @@
   max-width: 220px;
   overflow-wrap: anywhere;
   padding: 6px 8px;
-  border: 1px solid rgba(43, 36, 28, 0.35);
+  border: 1px solid var(--map-control-line);
   border-radius: 6px;
-  background: #f4ecd8;
-  color: #2b241c;
+  background: var(--map-control-paper);
+  color: var(--map-control-ink);
   font-size: 11px;
   line-height: 1.45;
   pointer-events: none;
@@ -361,7 +450,6 @@
 }
 .map-tooltip span {
   display: block;
-  color: rgba(43, 36, 28, 0.72);
 }
 .map-filters {
   display: flex;
@@ -404,9 +492,10 @@
 }
 .map-chronicle {
   margin-top: 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--map-control-line);
   border-radius: 8px;
-  background: rgba(244, 236, 216, 0.38);
+  background: var(--map-control-paper);
+  color: var(--map-control-ink);
 }
 .map-chronicle summary {
   display: flex;
@@ -418,13 +507,16 @@
   font-size: 12px;
   line-height: 1.45;
 }
+.map-chronicle summary:hover {
+  background: var(--map-control-active);
+}
 .map-chronicle summary::-webkit-details-marker {
   display: none;
 }
 .map-chronicle summary::before {
   content: '›';
   flex: 0 0 auto;
-  color: var(--muted);
+  color: inherit;
   transition: transform 120ms ease;
 }
 .map-chronicle[open] summary::before {
@@ -438,31 +530,35 @@
 .map-chronicle-summary {
   min-width: 0;
   overflow: hidden;
-  color: var(--muted);
+  color: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .map-chronicle-body {
   padding: 0 10px 2px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--map-control-line);
 }
 .map-chronicle-body p {
   margin: 8px 0;
   font-family: 'Times New Roman', serif;
   font-size: 12px;
   line-height: 1.7;
-  color: var(--text);
+  color: inherit;
 }
 :host(.mobile) .map-toggle,
-:host(.mobile) .map-head-actions button,
-:host(.mobile) .map-exploration-controls > button,
-:host(.mobile) .map-reading-route-start,
+:host(.mobile) .map-control,
 :host(.mobile) .map-reading-route-result button,
+:host(.mobile) .map-chronicle summary,
 :host(.mobile) .map-zoom button {
   min-height: 44px;
-}
-:host(.mobile) .map-zoom button {
   min-width: 44px;
+}
+:host(.mobile) summary.map-control,
+:host(.mobile) .map-chronicle summary {
+  align-content: center;
+}
+:host(.mobile) .map-chronicle summary {
+  align-items: center;
 }
 @keyframes map-spin {
   to {

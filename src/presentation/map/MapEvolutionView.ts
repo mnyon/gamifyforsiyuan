@@ -86,9 +86,6 @@ export class MapEvolutionView {
     this.changes = required(this.result, 'section');
     this.imprint = this.result.querySelector('input')!;
 
-    required(panel, '[data-compare-world]').onclick = () => {
-      if (!this.dialog.open) this.dialog.showModal();
-    };
     required(this.dialog, '[data-done]').onclick = () => this.close();
     this.dialog.oncancel = (event) => {
       event.preventDefault();
@@ -132,6 +129,10 @@ export class MapEvolutionView {
   setCurrent(command: GenerateWorldMapCommand | undefined): void {
     this.current = command?.layout && command.semantics ? command : undefined;
     this.save.disabled = !this.current;
+  }
+
+  open(): void {
+    if (!this.dialog.open) this.dialog.showModal();
   }
 
   close(): void {

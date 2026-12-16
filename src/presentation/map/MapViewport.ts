@@ -187,7 +187,7 @@ export class MapViewport {
     this.immersive = value;
     this.panel.classList.toggle('immersive', value);
     this.legend.open = value;
-    this.fullscreenButton.textContent = value ? '退出全屏' : '全屏';
+    this.fullscreenButton.textContent = value ? '还原' : '全屏';
     this.fullscreenButton.setAttribute('aria-label', value ? '退出全屏' : '全屏查看地图');
     mapDebug('fullscreen', { value });
     setTimeout(() => this.applyTransform(), 0);
