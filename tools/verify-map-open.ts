@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { verifyMapViewport } from './verify-map-viewport.js';
+import { verifyMapRegions } from './verify-map-regions.js';
+import { verifyMapReadingRoute } from './verify-map-reading-route.js';
 import { storyAssetName } from '../src/features/story/application/ParseStoryContent.js';
 import { verifyStoryInMap } from './verify-story-in-map.js';
 import { verifyReadingCafe } from './verify-reading-cafe.js';
@@ -104,9 +106,11 @@ const sql = (stmt: string) => {
         title: page.title,
         hpath: page.path,
         storage_path:
-          (fullLibrary && page.box === partnerAnchor.box && page.id !== partnerAnchor.id
-            ? '/' + partnerAnchor.id
-            : '') +
+          (page.path.startsWith('/港口 1/')
+            ? '/' + pages[0].id
+            : fullLibrary && page.box === partnerAnchor.box && page.id !== partnerAnchor.id
+              ? '/' + partnerAnchor.id
+              : '') +
           '/' +
           page.id +
           '.sy',
@@ -116,10 +120,20 @@ const sql = (stmt: string) => {
   }
   if (stmt.includes('SUM(chars)')) return sizes.slice(0, pageCount);
   if (stmt.includes('json_group_array(content) AS tags')) return tags.slice(0, pageCount);
+  if (stmt.includes('SELECT DISTINCT root_id AS id,content AS tag'))
+    return tags
+      .filter(({ id }) => stmt.includes(`'${id}'`))
+      .map(({ id, tags }) => ({ id, tag: JSON.parse(tags)[0] }));
   if (stmt.includes('json_group_array(json_object')) return assets.slice(0, pageCount);
   if (stmt.includes('SELECT t.root_id AS id,COUNT(*) AS total')) return fullLibrary ? incoming : [];
-  if (stmt.includes('SELECT r.root_id AS source,t.root_id AS target'))
-    return fullLibrary ? links : [];
+  if (stmt.includes('SELECT r.root_id AS source,t.root_id AS target')) {
+    const scoped = new Set(
+      [...stmt.matchAll(/'([\d]{14}-[a-z0-9]{7})'/g)].map((match) => match[1]),
+    );
+    return fullLibrary
+      ? links.filter(({ source, target }) => scoped.has(source) && scoped.has(target))
+      : [];
+  }
   throw new Error('Unhandled fake SQL: ' + stmt);
 };
 
@@ -411,6 +425,34 @@ try {
   await page.locator('.map-panel [data-close]').click();
   pages[0].updated = '20260201000000';
   await verifyConnectionOnboarding(page);
+  const regionalPages = Array.from({ length: 10 }, (_, index) => ({
+    id: id(index + 11),
+    box: notebooks[0],
+    title: `潮汐手记 ${index + 1}`,
+    path: `/港口 1/潮汐手记 ${index + 1}`,
+    updated: '20260201000000',
+  }));
+  pages.push(...regionalPages);
+  tags.push(...regionalPages.map(({ id }) => ({ id, tags: '["书库"]' })));
+  const worldRoute = [pages[0].id, pages[3].id, pages[4].id, pages[5].id];
+  const regionalRoute = regionalPages.slice(0, 4).map(({ id }) => id);
+  for (const route of [worldRoute, regionalRoute]) {
+    for (let index = 1; index < route.length; index++) {
+      const source = route[index - 1];
+      const target = route[index];
+      if (!links.some((link) => link.source === source && link.target === target))
+        links.push({ source, target, weight: 1, direct: 1 });
+    }
+  }
+  pageCount = pages.length;
+  await verifyMapRegions(page, notebooks[0], path.join(root, 'dist/dev'));
+  await page.locator('.map-panel').getByRole('button', { name: '大陆总览', exact: true }).click();
+  await verifyMapReadingRoute(page, {
+    world: worldRoute,
+    regional: regionalRoute,
+    regionId: notebooks[0],
+    previewDirectory: path.join(root, 'dist/dev'),
+  });
   assert.deepEqual(errors, []);
   console.log('Formal semantic map open passed');
   console.log('PNG: ' + path.join(root, 'dist/dev/formal-map.png'));

@@ -50,7 +50,7 @@ export function renderRoads(
       continue;
     }
     minor.push(
-      `<path class="map-road map-road-${kind}" d="${d}" stroke-width="${width.toFixed(2)}" stroke-dasharray="${MAP_NETWORK_DASHES[kind]}" stroke-opacity="0.68"/>`,
+      `<path class="map-road map-road-${kind}${road.regional ? ' map-regional-road' : ''}" d="${d}" stroke-width="${width.toFixed(2)}" stroke-dasharray="${MAP_NETWORK_DASHES[kind]}" stroke-opacity="0.68"/>`,
     );
   }
   if (!minor.length && !trunk.length) return '';

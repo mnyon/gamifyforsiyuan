@@ -12,13 +12,17 @@ import type { LandCover } from '../../application/hydrology/Watershed.js';
  * Extract connected polylines along edges where the boolean mask changes.
  * Used for coastlines and reusable for any binary region.
  */
-export function extractCoastlines(graph: WorldGraph, mask: Uint8Array): WorldPoint[][] {
+export function extractCoastlines(
+  graph: WorldGraph,
+  mask: Uint8Array,
+  includeOuterBoundary = false,
+): WorldPoint[][] {
   const segments: { a: number; b: number }[] = [];
   const degree = new Map<number, number>();
 
   for (const edge of graph.edges) {
-    if (edge.f1 < 0 || edge.f2 < 0) continue;
-    if (mask[edge.f1] === mask[edge.f2]) continue;
+    if (edge.f2 < 0 && !includeOuterBoundary) continue;
+    if (mask[edge.f1] === (mask[edge.f2] ?? 0)) continue;
     segments.push({ a: edge.v1, b: edge.v2 });
     degree.set(edge.v1, (degree.get(edge.v1) ?? 0) + 1);
     degree.set(edge.v2, (degree.get(edge.v2) ?? 0) + 1);

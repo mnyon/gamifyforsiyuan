@@ -51,6 +51,8 @@ export interface MapLabelContext {
   cities: readonly City[];
   towns: readonly Town[];
   sites?: readonly MapSite[];
+  /** Already occupied rectangles in normalised map coordinates. */
+  reservedLabels?: readonly WorldRect[];
   owner: Int32Array;
   land: LandCover;
   contourPoints: readonly WorldPoint[];

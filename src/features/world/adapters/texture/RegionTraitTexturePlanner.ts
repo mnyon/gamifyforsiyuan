@@ -11,6 +11,7 @@ import type {
 } from '../../application/texture/TerrainTextureRepository.js';
 
 import { placeFarmTextures, placeShoreTextures } from './RegionalFieldAndShoreTextures.js';
+import { forestTextureCatchments } from './ForestTextureCatchments.js';
 
 const MAX_TEXTURES = 480;
 const MAX_TREES = 300;
@@ -72,8 +73,12 @@ export class RegionTraitTexturePlanner implements TerrainTexturePlanner {
       strength: textureStrength(region, 'forest'),
       seed: regionSeed(region?.id ?? ''),
     }));
-    const farms = placeFarmTextures(
+    const woodland = forestTextureCatchments(
       input,
+      forests.map(({ strength }) => strength),
+    );
+    const farms = placeFarmTextures(
+      { ...input, regionOwner: woodland.owner },
       regions.map((region) => ({
         strength: textureStrength(region, 'farm'),
         seed: regionSeed(region?.id ?? ''),
@@ -89,12 +94,16 @@ export class RegionTraitTexturePlanner implements TerrainTexturePlanner {
 
     for (const face of input.graph.faces) {
       if (!input.land[face.id]) continue;
-      const region = input.regionOwner[face.id];
-      if (region < 0 || region >= regions.length) continue;
-      const forest = forests[region];
-      if (forest.strength > 0) {
+      const forest = forests[woodland.owner[face.id]];
+      if (forest && forest.strength > 0) {
         const cover = forestCover(face.centroid, patchSize, forest.seed);
-        const density = Math.min(0.8, (cover - 0.53 + forest.strength * 0.18) * 3.4);
+        const density = Math.min(
+          0.8,
+          Math.max(
+            (cover - 0.53 + forest.strength * 0.18) * 3.4,
+            woodland.influence[face.id] * 0.8,
+          ),
+        );
         const roll = noise(Math.imul(face.id, 257) ^ forest.seed) / 0xffffffff;
         if (roll < density) {
           trees.push({
@@ -103,6 +112,7 @@ export class RegionTraitTexturePlanner implements TerrainTexturePlanner {
           });
         }
       }
+      const region = input.regionOwner[face.id];
       const theme = mountainThemes[region];
       if (theme?.kind !== 'mountain' || mountains.length >= MAX_TEXTURES) continue;
       const roll = noise(face.id * 31 + region * 131 + theme.kind.length * 17) / 0xffffffff;

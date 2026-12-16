@@ -34,6 +34,170 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.map-exploration-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-exploration-controls > *:not([hidden]) {
+  margin-bottom: 7px;
+}
+.map-exploration-controls > button {
+  flex-shrink: 0;
+}
+.map-region-navigation {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.map-region-navigation[hidden],
+.map-region-navigation > button[hidden],
+.map-exploration-controls > button[hidden],
+.map-reading-route-start[hidden],
+.map-reading-route-result[hidden] {
+  display: none;
+}
+.map-region-navigation select,
+.map-reading-route-start {
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 7px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: inherit;
+}
+.map-region-navigation select {
+  grid-column: 2;
+}
+.map-region-navigation > button[hidden] + select {
+  grid-column: 1 / -1;
+}
+.map-reading-route-start {
+  flex: 0 0 auto;
+  display: block;
+  width: 100%;
+  margin-bottom: 7px;
+}
+.map-reading-route-result {
+  flex: 0 0 auto;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.map-reading-route-status {
+  margin: 0;
+  color: var(--muted, var(--text));
+}
+.map-reading-route-result ol {
+  max-height: 8rem;
+  overflow-y: auto;
+  margin: 4px 0 0;
+  padding-inline-start: 24px;
+}
+.map-reading-route-result ol:empty {
+  display: none;
+}
+.map-reading-route-result li + li {
+  margin-top: 2px;
+}
+.map-reading-route-result li button {
+  width: 100%;
+  padding: 3px 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.map-reading-route-result li button:is(:hover, :focus-visible) {
+  border-color: var(--line);
+}
+.map-reading-route-result li span {
+  margin-inline-end: 0.6em;
+  font-weight: 600;
+}
+.map-reading-route-layer {
+  --map-route-ink: #843f2b;
+  --map-route-paper: #fbefdb;
+}
+.map-reading-route-links,
+.map-reading-route-leaders {
+  fill: none;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.map-reading-route-leaders {
+  stroke: var(--map-route-ink);
+  stroke-width: 1.2;
+}
+.map-reading-route-casing {
+  stroke: var(--map-route-paper);
+  stroke-width: 5;
+  stroke-opacity: 0.86;
+}
+.map-reading-route-link {
+  stroke: var(--map-route-ink);
+  stroke-width: 2.8;
+  stroke-dasharray: 5 4;
+}
+.map-reading-route-stop {
+  cursor: pointer;
+}
+.map-reading-route-stop circle {
+  fill: var(--map-route-ink);
+  stroke: var(--map-route-paper);
+  stroke-width: 2;
+}
+.map-reading-route-stop:is(:hover, :focus-visible) .map-reading-route-badge {
+  stroke-width: 3.5;
+}
+.map-reading-route-stop text {
+  fill: var(--map-route-paper);
+  text-anchor: middle;
+  dominant-baseline: central;
+  font:
+    600 12px system-ui,
+    sans-serif;
+  pointer-events: none;
+}
+@media (min-width: 650px) {
+  .map-panel.immersive .map-reading-route-result ol:not(:empty) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 30px;
+  }
+}
+.map-regional-notes {
+  flex: 0 0 auto;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.map-regional-notes ul {
+  max-height: 11rem;
+  overflow-y: auto;
+  padding: 0 0 0 20px;
+  margin: 4px 0;
+}
+.map-regional-notes li {
+  margin-block: 3px;
+}
+.map-regional-notes button {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.map-regional-notes li span {
+  display: block;
+  opacity: 0.75;
+}
 .map-panel.immersive {
   position: fixed;
   /* Leave SiYuan's top-right window controls clickable while immersive. */
@@ -125,24 +289,26 @@
 .map-canvas .map-label[data-page-id]:hover {
   text-decoration: underline;
 }
-.map-stage[data-map-detail='overview'] .map-label-town {
+.map-stage[data-map-detail='overview']:not([data-map-scope='region']) .map-label-town {
   visibility: hidden;
 }
-.map-stage[data-map-detail='overview'] :is(.map-site, .map-road-trail, .map-river-tributary) {
+.map-stage[data-map-detail='overview']:not([data-map-scope='region'])
+  :is(.map-site, .map-road-trail, .map-river-tributary) {
   display: none;
 }
 .map-stage[data-map-detail]:not([data-map-detail='full']) {
   --map-relief-hatch-opacity: 0;
 }
 .map-stage[data-map-detail]:not([data-map-detail='full'])
-  :is(
-    .map-road-hierarchy,
-    .map-territory,
-    .map-field-furrows,
-    .map-river-ripples,
-    .map-shore-echo
-  ) {
+  :is(.map-territory, .map-field-furrows, .map-river-ripples, .map-shore-echo) {
   display: none;
+}
+.map-stage[data-map-detail]:not([data-map-detail='full']):not([data-map-scope='region'])
+  .map-road-hierarchy {
+  display: none;
+}
+.map-stage[data-map-scope='region'] .map-regional-town:focus-visible circle:last-child {
+  stroke-width: 2;
 }
 .map-legend {
   flex: 0 0 auto;
@@ -289,6 +455,9 @@
 }
 :host(.mobile) .map-toggle,
 :host(.mobile) .map-head-actions button,
+:host(.mobile) .map-exploration-controls > button,
+:host(.mobile) .map-reading-route-start,
+:host(.mobile) .map-reading-route-result button,
 :host(.mobile) .map-zoom button {
   min-height: 44px;
 }

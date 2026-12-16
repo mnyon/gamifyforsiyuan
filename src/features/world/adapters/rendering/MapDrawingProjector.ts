@@ -2,6 +2,7 @@ import type { WorldPoint } from '../../domain/SpatialPrimitives.js';
 import type { WorldMap } from '../../application/map/WorldMap.js';
 import type { MapDrawing, MapDrawingOptions } from '../../application/rendering/MapDrawing.js';
 import type { MapDrawingProjector } from '../../application/rendering/MapDrawingRepository.js';
+import { projectOcean } from './MapOceanProjector.js';
 
 const markerSize = (weight: number | undefined): number =>
   0.6 + 0.4 * Math.max(0, Math.min(1, weight ?? 1));
@@ -36,6 +37,10 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
       points.map((p) => map.extents.normalized(p));
 
     const contour = options.contours === false ? [] : map.contours.map(normalize);
+    const ocean =
+      options.textures === false || options.contours === false
+        ? undefined
+        : projectOcean(map.requireGraph(), map.requireHydrology().land, map.extents);
     const river = options.rivers === false ? [] : map.rivers.map(normalize);
     const slope =
       options.slopes === false
@@ -124,6 +129,7 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
       height: map.imgHeight,
       drawScale,
       contour,
+      ...(ocean && { ocean }),
       river,
       slope,
       city,

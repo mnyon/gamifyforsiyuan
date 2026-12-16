@@ -103,6 +103,7 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.ok(first.draw.texture.some((mark) => mark.kind === 'mountain'));
   assert.ok(first.draw.texture.some((mark) => mark.kind === 'forest'));
   assert.doesNotMatch(first.svg, /class="map-shore-waves"/);
+  assert.match(first.svg, /class="map-ocean"/);
   assert.match(first.svg, /id="paper-grain"/);
   assert.match(first.svg, /id="map-vignette"/);
   assert.match(first.svg, /笔记世界/);
@@ -133,7 +134,7 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.deepEqual([...colors].sort(), ['#2b241c', '#f4ecd8']);
   assert.equal(
     createHash('sha256').update(first.svg).digest('hex'),
-    '58a5c5224e9efcf4aca62d0fea0a21441ef4806a8da25e33fd92ef6533fd4a11',
+    '032224190cef22c73c31879d42c1006cf6d9a063770ca13badffe3df4a4b1cbe',
   );
 
   const featured = renderMapSvg({

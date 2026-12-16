@@ -58,7 +58,7 @@ export interface MapCacheStore {
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 const MAX_CACHED_SVG = 2 * 1024 * 1024;
-const MAP_CACHE_REVISION = 'map-v23';
+const MAP_CACHE_REVISION = 'map-v24';
 
 function feed(hash: number, value: string): number {
   let next = hash;

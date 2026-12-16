@@ -20,6 +20,7 @@ export class PlaceTerrainTexturesUseCase {
       regionOwner: map.territory.regionOwner,
       regionIds: map.territory.regionIds,
       regions: semantics.regions,
+      settlements: [...map.cities, ...map.towns],
     });
   }
 }

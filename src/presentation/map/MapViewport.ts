@@ -1,5 +1,6 @@
 import { required } from '../elements.js';
 import { mapDebug, type MapDebugTargetKind } from '../MapDebug.js';
+import type { WorldPoint, WorldRect } from '../../features/world/domain/SpatialPrimitives.js';
 
 const NOTE_HIT = '.map-hit[data-page-id]';
 
@@ -33,6 +34,8 @@ export class MapViewport {
   private suppressClick = false;
   private lastHit?: Element;
   private mapSize?: { width: number; height: number };
+  private stageSize?: { width: number; height: number };
+  private regionFrame?: WorldRect;
   private observer?: ResizeObserver;
   private immersive = false;
 
@@ -63,12 +66,19 @@ export class MapViewport {
     return this.immersive;
   }
 
+  get isRegionFocused(): boolean {
+    return this.regionFrame !== undefined;
+  }
+
   setLoading(value: boolean): void {
     this.stage.classList.toggle('loading', value);
   }
 
   show(svg: string): void {
+    this.cancelPendingClick();
     this.hideTooltip();
+    this.regionFrame = undefined;
+    delete this.stage.dataset.mapScope;
     const holder = document.createElement('div');
     holder.className = 'map-canvas';
     holder.innerHTML = svg;
@@ -103,6 +113,8 @@ export class MapViewport {
     this.stage.removeAttribute('aria-description');
     this.viewport.replaceChildren();
     delete this.stage.dataset.mapDetail;
+    delete this.stage.dataset.mapScope;
+    this.regionFrame = undefined;
     required(this.legend, '.map-legend-content').replaceChildren();
     this.legend.hidden = true;
     this.legend.open = this.immersive;
@@ -120,9 +132,49 @@ export class MapViewport {
   }
 
   resetView(): void {
+    if (this.regionFrame) {
+      this.focusRegion(this.regionFrame);
+      return;
+    }
     this.zoom = 1;
     this.panX = 0;
     this.panY = 0;
+    this.applyTransform();
+  }
+
+  focusRegion(frame: WorldRect): void {
+    this.regionFrame = frame;
+    this.stage.dataset.mapScope = 'region';
+    this.fitFrame(frame, 3.2);
+  }
+
+  fitReadingRoute(stations: readonly WorldPoint[]): void {
+    if (!this.mapSize || !stations.length) return;
+    const { width, height } = this.mapSize;
+    const xs = stations.map(({ x }) => x / width);
+    const ys = stations.map(({ y }) => y / height);
+    this.fitFrame(
+      {
+        minx: Math.min(...xs) - 0.09,
+        maxx: Math.max(...xs) + 0.09,
+        miny: Math.min(...ys) - 0.12,
+        maxy: Math.max(...ys) + 0.12,
+      },
+      2.6,
+    );
+  }
+
+  private fitFrame(frame: WorldRect, maxZoom: number): void {
+    this.zoom = Math.max(
+      1,
+      Math.min(maxZoom, 1 / Math.max(frame.maxx - frame.minx, frame.maxy - frame.miny)),
+    );
+    const width = this.stage.clientWidth;
+    const height = this.stage.clientHeight;
+    this.stageSize = { width, height };
+    this.panX = width * (0.5 - (this.zoom * (frame.minx + frame.maxx)) / 2);
+    this.panY = height * (0.5 - (this.zoom * (frame.miny + frame.maxy)) / 2);
+    this.clampPan();
     this.applyTransform();
   }
 
@@ -167,6 +219,11 @@ export class MapViewport {
     const stageWidth = this.stage.clientWidth;
     const stageHeight = this.stage.clientHeight;
     if (!stageWidth || !stageHeight) return;
+    if (this.stageSize?.width && this.stageSize.height) {
+      this.panX *= stageWidth / this.stageSize.width;
+      this.panY *= stageHeight / this.stageSize.height;
+    }
+    this.stageSize = { width: stageWidth, height: stageHeight };
     const viewWidth = this.mapSize.width / this.zoom;
     const viewHeight = this.mapSize.height / this.zoom;
     const x = (-this.panX / this.zoom) * (this.mapSize.width / stageWidth);
@@ -246,9 +303,18 @@ export class MapViewport {
     const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
     const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
     if (!forward && !backward) return;
-    const visible = Array.from(this.viewport.querySelectorAll<SVGGElement>(NOTE_HIT)).filter(
-      (marker) => marker.getClientRects().length > 0,
-    );
+    const bounds = this.stage.getBoundingClientRect();
+    const localized = this.stage.dataset.mapScope === 'region';
+    const layer = this.viewport.querySelector('.map-reading-route-layer') ?? this.viewport;
+    if (hit && !layer.contains(hit)) return;
+    const visible = Array.from(layer.querySelectorAll<SVGGElement>(NOTE_HIT)).filter((marker) => {
+      if (!marker.getClientRects().length) return false;
+      if (!localized || layer !== this.viewport) return true;
+      const { left, right, top, bottom } = marker.getBoundingClientRect();
+      return (
+        left < bounds.right && right > bounds.left && top < bounds.bottom && bottom > bounds.top
+      );
+    });
     if (!visible.length) return;
     event.preventDefault();
     const index = hit ? visible.indexOf(hit) : -1;
@@ -412,7 +478,8 @@ export class MapViewport {
     });
     this.stage.addEventListener('pointerleave', () => this.hideTooltip());
     this.panel.addEventListener('keydown', (event) => {
-      if (this.panel.hidden || event.defaultPrevented) return;
+      if (this.panel.hidden || event.defaultPrevented || event.target instanceof HTMLSelectElement)
+        return;
       this.handleNoteKey(event);
       if (event.key === '+' || event.key === '=') {
         event.preventDefault();

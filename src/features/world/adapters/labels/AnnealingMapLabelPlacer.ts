@@ -143,7 +143,12 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     });
   }
 
-  const markerBoxes: WorldRect[] = [];
+  const markerBoxes: WorldRect[] = (ctx.reservedLabels ?? []).map((box) => ({
+    minx: extents.minx + box.minx * extents.width,
+    miny: extents.miny + box.miny * extents.height,
+    maxx: extents.minx + box.maxx * extents.width,
+    maxy: extents.miny + box.maxy * extents.height,
+  }));
   const markerScale = Math.max(0.45, pixelScale);
   for (const city of cities) {
     const r = 10 * markerScale * markerSize(city.weight) + 1;

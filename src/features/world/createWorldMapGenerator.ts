@@ -21,6 +21,8 @@ import { extractChronicleFacts } from './application/chronicle/ExtractChronicleF
 import type { ChronicleFacts } from './application/chronicle/ChronicleFacts.js';
 import { PARCHMENT_INK } from './application/rendering/MapTheme.js';
 import type { LogSink } from './application/shared/GenerationTelemetry.js';
+import type { RegionalMapRequest } from './application/semantics/RegionalNotes.js';
+import type { WorldRect } from './domain/SpatialPrimitives.js';
 
 import { DeterministicRngFactory } from './adapters/random/DeterministicRngFactory.js';
 import { WorldGraphAdapter } from './adapters/map/WorldGraphAdapter.js';
@@ -46,18 +48,24 @@ import { ApproxFontMetricsRepository } from './adapters/labels/ApproxFontMetrics
 import { DefaultMapDrawingProjector } from './adapters/rendering/MapDrawingProjector.js';
 import { SvgMapDrawingRenderer } from './adapters/rendering/SvgMapDrawingRenderer.js';
 import type { MapSymbolLibrary } from './adapters/rendering/MapSymbols.js';
+import { addRegionalDrawing } from './adapters/rendering/RegionalMapDrawing.js';
 import { SystemClock } from './adapters/time/SystemClock.js';
 
 export interface GeneratedWorldMap extends GenerateWorldMapResult {
   svg: string;
   chronicleFacts: ChronicleFacts;
+  regionalFrame?: WorldRect;
 }
 
 export interface WorldMapGenerator {
-  generate(command: GenerateWorldMapCommand, log?: LogSink): GeneratedWorldMap;
+  generate(
+    command: GenerateWorldMapCommand,
+    log?: LogSink,
+    region?: RegionalMapRequest,
+  ): GeneratedWorldMap;
   generateAsync(
     command: GenerateWorldMapCommand,
-    options?: { signal?: AbortSignal; onProgress?: LogSink },
+    options?: { signal?: AbortSignal; onProgress?: LogSink; region?: RegionalMapRequest },
   ): Promise<GeneratedWorldMap>;
 }
 
@@ -102,11 +110,15 @@ export function createWorldMapGenerator(
     clock: new SystemClock(),
   });
 
-  const run = (command: GenerateWorldMapCommand, log?: LogSink) => {
+  const run = (command: GenerateWorldMapCommand, log?: LogSink, region?: RegionalMapRequest) => {
     const result = generate.execute(command, log);
+    const regional = region && addRegionalDrawing(result.map, result.draw, command, region);
+    const draw = regional ? regional.draw : result.draw;
     return {
       ...result,
-      svg: renderer.render(result.draw),
+      draw,
+      svg: renderer.render(draw),
+      regionalFrame: regional?.frame,
       chronicleFacts: extractChronicleFacts(result.map, command.semantics, {
         seed: command.seed,
         title: command.title,
@@ -122,7 +134,7 @@ export function createWorldMapGenerator(
       // synchronous pipeline starts. Worker support can replace this later.
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       if (options.signal?.aborted) throw abortError();
-      const result = run(command, options.onProgress);
+      const result = run(command, options.onProgress, options.region);
       if (options.signal?.aborted) throw abortError();
       return result;
     },

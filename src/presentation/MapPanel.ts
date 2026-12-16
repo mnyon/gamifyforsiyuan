@@ -16,6 +16,13 @@ import { MapFilterControls } from './map/MapFilterControls.js';
 import { MapFilterRunner } from './map/MapFilterRunner.js';
 import { MapSnapshotImporter } from './map/MapSnapshotImporter.js';
 import { MapViewport } from './map/MapViewport.js';
+import { MapRegionNavigation } from './map/MapRegionNavigation.js';
+import { MapReadingRoute } from './map/MapReadingRoute.js';
+import { readRegionalMap } from '../features/world/adapters/siyuan/ReadRegionalMap.js';
+import {
+  createSiYuanPost,
+  readNoteLinksBetween,
+} from '../features/world/adapters/siyuan/NoteAtlasCollector.js';
 import { SemanticMapFlow } from './map/SemanticMapFlow.js';
 import { MapWorldSeed } from './map/MapWorldSeed.js';
 import { MapResultView } from './map/MapResultView.js';
@@ -46,6 +53,8 @@ export class MapPanel {
   private readonly trigger: HTMLButtonElement;
   private readonly panel: HTMLElement;
   private readonly mapViewport: MapViewport;
+  private readonly regionNavigation: MapRegionNavigation;
+  private readonly readingRoute: MapReadingRoute;
   private readonly result: MapResultView;
   private readonly storyMap?: MapStory;
   private readonly readingMap?: MapReading;
@@ -56,6 +65,7 @@ export class MapPanel {
   private readonly snapshotImporter: MapSnapshotImporter;
   private readonly generator = createWorldMapGenerator();
   private readonly worker = new WorldWorkerClient();
+  private readonly regionWorker = new WorldWorkerClient();
   private readonly cache: MapCache;
   private readonly worldSeed: MapWorldSeed;
   private readonly semanticMap: SemanticMapFlow;
@@ -88,8 +98,42 @@ export class MapPanel {
     this.panel = required(root, '.map-panel');
     const filters = required(this.panel, '.map-filters');
     this.mapViewport = new MapViewport(this.panel, {
-      openNote: (pageId) => this.view.openNote(pageId),
+      openNote: (pageId) => this.openMapNote(pageId),
       say: (message) => this.say(message),
+    });
+    this.readingRoute = new MapReadingRoute(this.panel, {
+      readLinks: (notebooks, pages, signal) =>
+        readNoteLinksBetween(createSiYuanPost(), notebooks, pages, {
+          shouldStop: () => signal.aborted,
+        }),
+      fitRoute: (points) => this.mapViewport.fitReadingRoute(points),
+      openNote: (pageId) => this.openMapNote(pageId),
+      onToggle: () => {
+        if (!this.readingRoute.active) this.mapViewport.resetView();
+        this.refreshStory();
+      },
+    });
+    this.regionNavigation = new MapRegionNavigation(this.panel, this.mapViewport, {
+      load: async (command, regionId, signal) => {
+        const region = await readRegionalMap(
+          createSiYuanPost(),
+          regionId,
+          command.semantics?.settlements ?? [],
+          this.currentAtlas,
+          { shouldStop: () => signal.aborted },
+        );
+        try {
+          const generated = await this.regionWorker.generate(command, { signal, region });
+          if (generated) return { ...generated, notes: region.notes };
+        } catch (error) {
+          if (signal.aborted) throw error;
+        }
+        const generated = await this.generator.generateAsync(command, { signal, region });
+        return { ...generated, notes: region.notes };
+      },
+      say: (message) => this.say(message),
+      onDrawingChange: (regionId) => this.showDrawingOverlays(regionId),
+      openNote: (pageId) => this.view.openNote(pageId),
     });
     if (readingDirector)
       this.readingMap = new MapReading(
@@ -111,7 +155,8 @@ export class MapPanel {
       });
     this.result = new MapResultView(this.panel, this.mapViewport, (svg) => {
       this.lastSvg = svg;
-      this.refreshStory();
+      this.regionNavigation.setWorld(svg, this.storySemantics && this.lastCommand);
+      this.showDrawingOverlays();
     });
     this.exporter = new MapExporter({
       say: (message) => this.say(message),
@@ -235,18 +280,27 @@ export class MapPanel {
     });
   }
 
+  private openMapNote(pageId: string): boolean {
+    const opened = this.view.openNote(pageId);
+    if (opened && this.readingRoute.active) this.mapViewport.exitImmersive();
+    return opened;
+  }
+
+  private showDrawingOverlays(regionId?: string): void {
+    this.readingRoute.setDrawing(this.storySemantics, regionId);
+    this.refreshStory();
+  }
+
   refreshStory(): void {
+    const semantics =
+      this.isOpen && !this.mapViewport.isRegionFocused && !this.readingRoute.active
+        ? this.storySemantics
+        : undefined;
     if (this.readingMap) {
-      void this.readingMap.show(
-        this.mapViewport.stageElement,
-        this.isOpen ? this.storySemantics : undefined,
-      );
+      void this.readingMap.show(this.mapViewport.stageElement, semantics);
       return;
     }
-    this.storyMap?.show(
-      this.mapViewport.stageElement,
-      this.isOpen ? this.storySemantics : undefined,
-    );
+    this.storyMap?.show(this.mapViewport.stageElement, semantics);
   }
 
   get isOpen(): boolean {
@@ -258,6 +312,8 @@ export class MapPanel {
   }
 
   private clearDrawing(): void {
+    this.regionNavigation.clear();
+    this.readingRoute.clear();
     this.readingMap?.clear();
     this.storyMap?.clear();
     this.mapViewport.clear();
@@ -421,6 +477,9 @@ export class MapPanel {
     this.controller = undefined;
     this.busy = false;
     this.worker.terminate();
+    this.regionNavigation.clear();
+    this.readingRoute.clear();
+    this.regionWorker.terminate();
     this.cache.clear();
     this.filterRunner.abort();
     this.currentAtlas = undefined;

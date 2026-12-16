@@ -16,6 +16,7 @@ import { renderLabelLeader } from './MapLabelLeader.js';
 import { renderRangeLayer, renderRiverLayer } from './MapFeatureRenderer.js';
 import { renderForestLayer } from './MapForestRenderer.js';
 import { renderFarmLayer, renderShoreLayer } from './MapFieldAndShoreRenderer.js';
+import { renderOceanLayer } from './MapOceanRenderer.js';
 import { createTerrainClearance } from './MapTerrainClearance.js';
 import {
   MAP_NETWORK_DASHES,
@@ -287,7 +288,11 @@ export function renderMapSvg(
   }
   out.push('<g stroke-linecap="round" stroke-linejoin="round">');
 
-  // Slope shading first, underneath the line work.
+  const featureScale = chromeScale(width);
+  const ocean = renderOceanLayer(data, INK, featureScale);
+  if (ocean) out.push(ocean);
+
+  // Slope shading underneath the line work.
   if (data.slope.length > 0) {
     out.push(`<g stroke="none">`);
     for (const slope of data.slope) {
@@ -311,7 +316,6 @@ export function renderMapSvg(
     out.push('</g>');
   }
 
-  const featureScale = chromeScale(width);
   const shoreLayer = renderShoreLayer(data, featureScale);
   if (shoreLayer) out.push(`<g fill="none" stroke="${INK}">${shoreLayer}</g>`);
   if (data.texture.some((mark) => mark.kind === 'farm' || mark.kind === 'forest')) {
@@ -353,7 +357,7 @@ export function renderMapSvg(
       const radius = (town.r * scale).toFixed(2);
       const hitRadius = (town.r * scale + 4).toFixed(2);
       out.push(
-        `<g class="map-hit"${hitAttributes(town.pageId, town.name, town.detail)}><title>${escapeXml(town.name)}</title><circle cx="${(town.x * width).toFixed(2)}" cy="${(town.y * height).toFixed(2)}" r="${hitRadius}" fill="transparent" stroke="none" pointer-events="all"/><circle cx="${(town.x * width).toFixed(2)}" cy="${(town.y * height).toFixed(2)}" r="${radius}"/></g>`,
+        `<g class="map-hit${town.regional ? ' map-regional-town' : ''}"${hitAttributes(town.pageId, town.name, town.detail)}><title>${escapeXml(town.name)}</title><circle cx="${(town.x * width).toFixed(2)}" cy="${(town.y * height).toFixed(2)}" r="${hitRadius}" fill="transparent" stroke="none" pointer-events="all"/><circle cx="${(town.x * width).toFixed(2)}" cy="${(town.y * height).toFixed(2)}" r="${radius}"/></g>`,
       );
     }
     out.push('</g>');
@@ -378,7 +382,7 @@ export function renderMapSvg(
       const x = (site.x * width).toFixed(2);
       const y = (site.y * height).toFixed(2);
       out.push(
-        `<g class="map-hit map-site"${hitAttributes(site.pageId, site.tag, SITE_LABELS[site.kind])}><title>${escapeXml(site.tag)}</title><circle cx="${x}" cy="${y}" r="${(size + 3).toFixed(2)}" fill="transparent" stroke="none" pointer-events="all"/>${siteShape(symbols, site.kind, site.x * width, site.y * height, size)}</g>`,
+        `<g class="map-hit map-site${site.regional ? ' map-regional-site' : ''}"${hitAttributes(site.pageId, site.tag, SITE_LABELS[site.kind])}><title>${escapeXml(site.tag)}</title><circle cx="${x}" cy="${y}" r="${(size + 3).toFixed(2)}" fill="transparent" stroke="none" pointer-events="all"/>${siteShape(symbols, site.kind, site.x * width, site.y * height, size)}</g>`,
       );
     }
     out.push('</g>');
