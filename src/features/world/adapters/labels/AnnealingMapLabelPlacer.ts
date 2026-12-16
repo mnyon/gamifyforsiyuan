@@ -24,6 +24,7 @@ interface Candidate {
 
 interface LabelSpec {
   text: string;
+  pageId?: string;
   font: FontMetrics;
   area: number;
   kind: 'city' | 'town' | 'area';
@@ -109,6 +110,7 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     cityIndex.set(city.id, specs.length);
     specs.push({
       text: city.fullTitle ?? city.name,
+      pageId: city.pageId,
       font: font(35 * fontScale(city.weight)),
       area: 0,
       kind: 'city',
@@ -120,6 +122,7 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     townIndex.set(town.id, specs.length);
     specs.push({
       text: town.fullTitle ?? town.name,
+      pageId: town.pageId,
       font: font(25 * fontScale(town.weight)),
       area: 0,
       kind: 'town',
@@ -369,6 +372,7 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     const ne = extents.normalized({ x: c.box.maxx, y: c.box.maxy });
     output.push({
       text: spec.text,
+      ...(spec.pageId ? { pageId: spec.pageId } : {}),
       lines: textLayouts[index].lines,
       fontface: spec.font.name,
       fontsize: spec.font.size * pixelScale,

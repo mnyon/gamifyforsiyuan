@@ -385,6 +385,9 @@ export function renderMapSvg(
   }
 
   if (data.label.length > 0) {
+    const settlements = new Map(
+      [...data.town, ...data.city].map((settlement) => [settlement.pageId, settlement]),
+    );
     out.push(`<g fill="${INK}" font-family="${theme.fontFamily}" text-anchor="middle">`);
     for (const label of data.label) {
       // Anchor on the measured text box, not the raw anchor point: glyph
@@ -405,6 +408,10 @@ export function renderMapSvg(
       const y = ((box.miny + box.maxy) / 2) * height + fontSize * 0.35;
       const firstBaseline = y - ((lines.length - 1) * lineHeight) / 2;
       const className = `map-label-${label.kind}`;
+      const settlement = label.pageId ? settlements.get(label.pageId) : undefined;
+      const note = settlement
+        ? hitAttributes(settlement.pageId, settlement.name, settlement.detail)
+        : '';
       const text =
         lines.length === 1 && lines[0] === label.text
           ? escapeXml(label.text)
@@ -417,7 +424,7 @@ export function renderMapSvg(
               .join('');
       out.push(renderLabelLeader(data, label, theme, className));
       out.push(
-        `<text class="map-label ${className}" x="${x}" y="${firstBaseline.toFixed(2)}" font-size="${fontSize.toFixed(1)}" stroke="${PARCHMENT}" stroke-width="${(2.4 * scale).toFixed(2)}" paint-order="stroke" pointer-events="none"${style}>${text}</text>`,
+        `<text class="map-label ${className}" x="${x}" y="${firstBaseline.toFixed(2)}" font-size="${fontSize.toFixed(1)}" stroke="${PARCHMENT}" stroke-width="${(2.4 * scale).toFixed(2)}" paint-order="stroke" pointer-events="none"${style}${note}>${text}</text>`,
       );
     }
     out.push('</g>');

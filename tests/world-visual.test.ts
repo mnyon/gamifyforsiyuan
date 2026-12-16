@@ -133,7 +133,7 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.deepEqual([...colors].sort(), ['#2b241c', '#f4ecd8']);
   assert.equal(
     createHash('sha256').update(first.svg).digest('hex'),
-    '217099cf81c55c8f039c20fe1a9c78d3283cac1f927bd7c21f881ba758c9ab34',
+    '58a5c5224e9efcf4aca62d0fea0a21441ef4806a8da25e33fd92ef6533fd4a11',
   );
 
   const featured = renderMapSvg({

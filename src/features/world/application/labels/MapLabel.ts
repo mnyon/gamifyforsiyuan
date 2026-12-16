@@ -20,6 +20,8 @@ export interface MapLabel {
   position: WorldPoint;
   /** Normalised settlement marker location, when applicable. */
   anchor?: WorldPoint;
+  /** Note displayed by this settlement label. */
+  pageId?: string;
   /** Normalised text box. */
   extents: WorldRect;
   score: number;
