@@ -65,6 +65,8 @@ export interface WriterFlowHost {
 
 type ProgressLoadOutcome = { kind: 'ready'; state: ProgressState | null } | { kind: 'stopped' };
 
+const progressReadRetryDelays = [100, 250, 500];
+
 /** Initialization and editor observation setup for the single active writer. */
 export class WriterFlow {
   constructor(private readonly host: WriterFlowHost) {}
@@ -77,6 +79,7 @@ export class WriterFlow {
     }
     const storage = host.progressStorage;
     if (!storage) throw new Error('进度存储未初始化');
+    let readRetry = 0;
     while (!host.disposed) {
       try {
         const state = await storage.read();
@@ -86,6 +89,14 @@ export class WriterFlow {
       } catch (error) {
         if (!(error instanceof ProgressStorageRecoveryRequiredError)) throw error;
         if (host.disposed) return { kind: 'stopped' };
+        const { reason } = error.recovery;
+        const delay = progressReadRetryDelays[readRetry];
+        // Another client can read the new backup before the matching main file lands.
+        if (delay !== undefined && (reason === 'missing-main' || reason === 'checksum-mismatch')) {
+          readRetry++;
+          await new Promise<void>((resolve) => setTimeout(resolve, delay));
+          continue;
+        }
         const choice = await host.view.requestProgressRecovery(error.recovery);
         if (host.disposed || choice === null) return { kind: 'stopped' };
         try {
