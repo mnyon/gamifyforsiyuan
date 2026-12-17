@@ -1,102 +1,49 @@
 # AI 协作入口
 
-Gamify for SiYuan 是一个思源笔记插件：把 Habitica 角色、奖励、任务委托和笔记地图放进同一个侧栏面板。
+Gamify for SiYuan 把 Habitica 角色、奖励、任务委托和笔记地图放进思源笔记侧栏。
 
-先读这几份文档，再改代码：
-
-1. `docs/architecture.md`：全局分层和依赖规则。
-2. `docs/development.md`：构建、部署、验证和调试方式。
-3. `docs/world/README.md`：世界地图的数据流和边界。
-4. `docs/world/semantic-first.md`：语义优先的设计理念、大陆/区域模型和稳定性约束。改地图语义、布局或地形前先读第 0 节。
-5. `docs/features/`：角色、进度和连接的功能边界。
-6. `docs/glossary.md`：领域术语。
-7. 本文件：入口、常用命令和修改落点。
-
-## 常用命令
-
-```sh
-npm run check        # 三套 strict typecheck + 全部测试 + 格式检查
-npm run build        # 生成 dist/package.zip
-npm run build:test   # 生成测试包
-npm run verify:adventure
-npm run verify:activity
-npm run verify:chronicle
-npm run verify:semantic
-npm run verify:map
-npm run preview:semantic
-npm run benchmark:world -- --assert
-npm run chronicle:editor   # 本地编辑世界志源码配置，自动写回 src
-```
-
-提交前至少运行 `npm run check` 和 `npm run build`。浏览器验证使用虚构账户，不要请求真实 Habitica 数据。
-
-## 目录地图
-
-| 路径 | 职责 |
-| --- | --- |
-| `src/plugin/main.ts` | 组合根：宿主生命周期、事件接线和少量协调逻辑。 |
-| `src/plugin/*Flow.ts` | 进度、视图、冒险、连接、协会和奖励队列的独立流程模块。 |
-| `src/plugin/platform.ts` | 平台能力探测和宿主差异的唯一登记处。 |
-| `src/presentation/` | 主面板、角色场景、金币效果、样式和地图面板。 |
-| `src/features/progress/` | Todo / 编辑进度、奖励结算、持久化和核对。 |
-| `src/features/connection/` | Habitica 凭据、共享连接和本机保存。 |
-| `src/features/companion/` | 角色、背包、商店、技能和宝箱。 |
-| `src/features/task/` | 冒险家协会、三选一委托、目标推进和奖励规则。 |
-| `src/features/world/` | 笔记采集、语义投影、地图生成、SVG 渲染和 Worker。 |
-| `docs/world/chronicle.md` | 世界志事实、配置、地貌命名和开发者编辑器。 |
-| `src/adapters/habitica/` | Habitica HTTP 客户端、响应校验和缓存。 |
-| `src/adapters/siyuan/` | 思源 SQL / 文件 API、Todo 和编辑查询。 |
-| `tests/` | 单元、集成和架构测试。 |
-| `tools/` | 构建、部署、浏览器验证和地图基准。 |
-| `docs/` | 架构、功能和使用说明。 |
-
-`src/features/*/domain` 与 `src/features/*/application` 不访问 DOM、网络、存储或 Node 内置模块。它们只依赖自身领域和显式端口；`world/domain` 额外允许纯计算依赖，目前只有 `delaunator`。宿主代码放在 `adapters`、`presentation` 或 `plugin`。
-
-正式构建只从 `src/` 入口打包，不能导入 `tools/`、`tests/` 或开发目录。世界地图构建只额外允许 `delaunator` 和 `robust-predicates` 两个 npm 依赖；安装包运行时不需要 `node_modules`。
-
-## 修改落点
+## 修改前按任务查阅
 
 | 要改什么 | 先看哪里 |
 | --- | --- |
-| Habitica 请求、字段校验、缓存 | `src/adapters/habitica/` |
-| 思源 Todo / 页面 / 编辑查询 | `src/adapters/siyuan/` |
-| 奖励入队、结算、核对、持久化 | `src/features/progress/`、`src/plugin/rewardFlow.ts` |
-| Habitica 连接和凭据 | `src/features/connection/`、`src/plugin/connectionFlow.ts` |
-| 角色面板、背包、商店、技能、宝箱 | `src/features/companion/`、`src/plugin/adventureFlow.ts` |
-| 冒险家协会、每日委托、任务目标 | `src/features/task/`、`src/plugin/guildFlow.ts` |
-| 笔记地图采集、生成、交互 | `src/features/world/`、`src/presentation/MapPanel.ts` |
-| 世界志配置、叙事原子、地貌命名 | `src/features/world/application/chronicle/`、`tools/chronicle-editor/` |
-| 主面板布局和场景 | `src/presentation/GamifyView.ts`、`src/presentation/styles.*.css` |
-| 金币动画和外观 | `src/presentation/CoinEffect.ts`、`src/presentation/coin-skins/` |
-| 构建、部署、验证 | `tools/`、`package.json` |
+| 分层、跨模块依赖、宿主接线与平台差异 | [架构与依赖规则](docs/architecture.md#依赖规则) |
+| Todo、编辑进度与奖励结算（入队、持久化、核对） | [进度与奖励](docs/features/progress.md) |
+| Habitica 认证、凭据与重连 | [连接与会话](docs/features/connection.md) |
+| Habitica 请求、响应校验与缓存 | [Habitica 适配器](src/adapters/habitica/) |
+| 思源文件、SQL 与 Todo／页面查询 | [思源适配器](src/adapters/siyuan/) |
+| 角色面板、背包、商店、技能与宝箱 | [角色功能](docs/features/companion.md) |
+| 冒险家协会、三选一委托与目标验收 | [任务目标与奖励](docs/task-objectives-and-rewards.md)、[思源任务适配](docs/siyuan-task-adapter.md) |
+| 地图语义、布局锚点与地形 | 修改前先读[语义优先第 0 节](docs/world/semantic-first.md#0-设计理念先读)，再按[语义扩展指南](docs/world/semantic-extension.md)定位实现和兼容验证。 |
+| 地图采集、生成与缓存 | [世界地图](docs/world/README.md) |
+| 地图面板交互、筛选与导出 | [面板接入](docs/world/ui-integration.md) |
+| 世界志事实、叙事配置、地貌命名与编辑器 | [世界志](docs/world/chronicle.md) |
+| 故事相遇、地图约定与咖啡屋运行逻辑 | [故事相遇与咖啡屋](docs/features/story.md) |
+| 咖啡屋对话台词、分支、素材与试玩 | [剧情与内容创作指南](docs/story-authoring.md) |
+| 阅读邀约、角色选择与冷却 | [阅读邀约](docs/features/reading-items.md) |
+| 主面板布局、场景与样式装配 | [GamifyView](src/presentation/GamifyView.ts)、[CSS 装配](src/presentation/css.ts) |
+| 金币动画与外观 | [CoinEffect](src/presentation/CoinEffect.ts)、[金币皮肤](src/presentation/coin-skins/) |
+| 构建、部署、专项验证与诊断 | [开发与发布](docs/development.md)、[npm 脚本](package.json) |
+
+领域术语见[术语表](docs/glossary.md)，其余文档见[文档索引](docs/README.md)。
+
+## 实现约束
+
+- 领域与应用层通过显式端口接入宿主能力。DOM、网络、存储和 Node 内置模块的调用放在宿主层。正式包使用 `src/` 入口，依赖边界见[架构](docs/architecture.md#依赖规则)和[地图架构](docs/world/architecture.md)。
+- Habitica 写操作结果不确定时保持暂停，由用户在核对后决定是否重试。浏览器验证只用虚构账户和数据。
+- 诊断日志记录结构化事件，排除凭据、笔记正文、块 ID 和原始错误文本。
+- 通过源码和构建脚本更新安装包。提交时排除 `dist/`、`node_modules/` 和 `.local/`。
+- 保留运行时校验，按约定处理或传播错误。
 
 ## 代码风格
 
-- 一个文件只承担一个明确职责；新 TS 文件目标 ≤ 300 行，现有 TS 文件 ≤ 500 行，CSS 文件 ≤ 600 行；超过上限需要说明拆分计划。
-- 大文件顶部写 3–5 行模块说明；用分节注释标出生命周期、交互、导出和开发接口。
-- 新增业务概念使用完整、稳定的英文名称；不要把业务规则塞进 DOM 事件处理器。
-- CSS 保持可读格式；压缩只属于构建产物。
-- 测试名称描述可观察行为，避免只写 `works.` 或 `test1`。
-
-`src/presentation/MapPanel.ts` 已拆分为编排层，交互、导出和筛选分别在
-`src/presentation/map/MapViewport.ts`、`MapExporter.ts`、`MapFilterControls.ts`，
-筛选重算和快照导入分别在 `MapFilterRunner.ts`、`MapSnapshotImporter.ts`。
-
-主样式已拆分为 `styles.shell.css`、`styles.controls.css`、`styles.scene.css`、
-`styles.avatar.css`、`styles.adventure.css`、`styles.adventure.details.css` 和
-`styles.layout.css`，由 `css.ts` 按原顺序装配。
-
-## 禁止事项
-
-- 不提交 `dist/`、`node_modules/` 或 `.local/`。
-- 不手动编辑生成的安装包；源码和构建脚本才是事实来源。
-- 不把凭据、笔记正文、块 ID 或原始错误文本写入诊断日志。
-- 不自动重试可能已经成功的 Habitica 写操作；先核对，再决定。
-- 不为了让测试通过而放宽运行时校验或吞掉错误。
+- 一个文件只承担一个明确职责。新 TS 文件目标 ≤ 300 行，现有 TS 文件 ≤ 500 行，CSS 文件 ≤ 600 行。超过上限时说明拆分计划。
+- 大文件顶部写 3–5 行模块说明，用分节注释标出生命周期、交互、导出和开发接口。
+- 新增业务概念使用完整、稳定的英文名称，在领域或应用层实现业务规则。
+- CSS 源码保持可读格式。
+- 测试名称描述可观察行为。
 
 ## 完成标准
 
-- 行为变化有对应测试或浏览器验证。
-- `npm run check` 通过。
-- `npm run build` 通过。
-- 文档中指向的文件、命令和路径真实存在。
+- 每项可观察的行为变化都能指出对应测试，或给出浏览器复现步骤和观察结果。
+- 在仓库根目录依次运行 `npm run check` 和 `npm run build`，两项均通过后提交。专项验证按[开发说明](docs/development.md#本地验证)和对应功能文档执行。
+- 核对新增或修改的文档链接、路径和命令均可用。
