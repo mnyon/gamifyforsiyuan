@@ -137,7 +137,7 @@ export class MapFilterRunner {
           if ((error as Error).name === 'AbortError') throw error;
           report('references', referencesStarted, 'failed', { kind: mapErrorKind(error) });
           mapDebug('filter-references-failed', {
-            message: error instanceof Error ? error.message : String(error),
+            errorKind: mapErrorKind(error),
           });
         }
       }
@@ -179,15 +179,15 @@ export class MapFilterRunner {
         options.setSnapshot({
           svg: cached.svg,
           timings: cached.timings,
-          pages: pages.length,
-          references: references.length,
+          pages: cached.pages ?? pages.length,
+          references: cached.references ?? references.length,
           storedAt: Date.now(),
           chronicle,
         });
         options.show(
           cached.svg,
-          pages.length,
-          references.length,
+          cached.pages ?? pages.length,
+          cached.references ?? references.length,
           cached.timings,
           true,
           undefined,
@@ -195,8 +195,8 @@ export class MapFilterRunner {
         );
         report('cache', cacheStarted, 'ok', {
           cached: true,
-          pages: pages.length,
-          references: references.length,
+          pages: cached.pages ?? pages.length,
+          references: cached.references ?? references.length,
         });
         return;
       }
@@ -254,6 +254,8 @@ export class MapFilterRunner {
         Date.now(),
         command,
         generated.chronicleFacts,
+        pages.length,
+        references.length,
       );
     } catch (error) {
       if (!active()) return;

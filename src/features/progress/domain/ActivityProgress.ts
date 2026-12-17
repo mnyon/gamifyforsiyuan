@@ -1,3 +1,4 @@
+import { createUuid } from './uuid.js';
 import type { ProgressState, ActivityState, BlockEdit, RewardKind } from './types.js';
 import { calendarDay } from './TodoProgress.js';
 
@@ -84,7 +85,7 @@ export function editingApproach(state: ProgressState, now = Date.now()) {
 export class ActivityProgress {
   state: ProgressState & { activity: ActivityState };
   uid: () => string;
-  constructor(state: ProgressState, uid: () => string = () => crypto.randomUUID()) {
+  constructor(state: ProgressState, uid: () => string = createUuid) {
     this.uid = uid;
     state.activity ||= {
       version: 1,

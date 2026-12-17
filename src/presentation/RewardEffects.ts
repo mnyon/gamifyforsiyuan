@@ -130,6 +130,50 @@ export class RewardEffects {
     this.sparkles(origin, 24, true);
     this.coin.burst({ origin, end: coinDestination(counter), counter }, this.coinSkin);
   }
+  /**
+   * Guild commission completion: a short two-cannon confetti burst over the
+   * task panel. The caller owns the timing that returns to the guild board;
+   * this method only renders feedback and never changes task state.
+   */
+  guildComplete(panel: HTMLElement) {
+    const host = this.host;
+    if (host.destroyed) return;
+    required(host.root, '.announcer').textContent = '本次委托已完成';
+    host.chime(true);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const field = required(host.root, '.particles');
+    const rect = panel.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const top = Math.max(
+      70,
+      Math.min(innerHeight - 100, rect.top + Math.min(110, rect.height / 3)),
+    );
+    this.confettiBurst(field, { x: rect.left + rect.width * 0.18, y: top }, 34);
+    this.confettiBurst(field, { x: rect.left + rect.width * 0.82, y: top }, 34);
+  }
+  private confettiBurst(field: HTMLElement, point: Point, count: number) {
+    const colors = ['#a8e8c9', '#d5c1ff', '#ffe3a0', '#f6aac4', '#9bd6ff'];
+    for (let i = 0; i < count; i++) {
+      if (field.childElementCount > 140) break;
+      const piece = document.createElement('i');
+      piece.className = 'confetti';
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.25;
+      const reach = 70 + Math.random() * 135;
+      const midX = Math.cos(angle) * reach * 0.65;
+      const midY = Math.sin(angle) * reach * 0.7;
+      const endX = midX * 1.9 + (Math.random() - 0.5) * 70;
+      const endY = 120 + Math.random() * 260;
+      const ribbon = Math.random() < 0.3;
+      piece.style.cssText = `left:${point.x}px;top:${point.y}px;--mx:${midX.toFixed(1)}px;--my:${midY.toFixed(1)}px;--ex:${endX.toFixed(1)}px;--ey:${endY.toFixed(1)}px;--mr:${(Math.random() * 300 - 150).toFixed(0)}deg;--er:${(Math.random() * 540 - 270).toFixed(0)}deg;--w:${(ribbon ? 3 : 4 + Math.random() * 4).toFixed(1)}px;--h:${(ribbon ? 9 + Math.random() * 6 : 3 + Math.random() * 3).toFixed(1)}px;--c:${colors[i % colors.length]};--delay:${(Math.random() * 180).toFixed(0)}ms;--duration:${(1350 + Math.random() * 650).toFixed(0)}ms`;
+      field.append(piece);
+      this.host.later(() => piece.remove(), 2550);
+    }
+    const flash = document.createElement('span');
+    flash.className = 'guild-flash';
+    flash.style.cssText = `left:${point.x}px;top:${point.y}px;color:${colors[Math.floor(Math.random() * colors.length)]}`;
+    field.append(flash);
+    this.host.later(() => flash.remove(), 900);
+  }
   /** Where the reward is fired from when the caret is not involved. */
   private rewardOrigin(context: FeedbackContext): Point {
     const source = this.visibleTodo(context)?.getBoundingClientRect();

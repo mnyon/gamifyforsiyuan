@@ -1,19 +1,23 @@
-import type { BlockEdit } from '../features/progress/domain/types.js';
+import type { BlockEdit, ProgressState } from '../features/progress/domain/types.js';
 import type { FeedbackContext } from '../presentation/types.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
-import type { TaskRewardProgress } from '../features/task/adapters/TaskRewardQueue.js';
+import {
+  activeTaskRuns,
+  type TaskRewardProgress,
+} from '../features/task/adapters/TaskRewardQueue.js';
 import { RewardAuditLog } from '../features/progress/adapters/RewardAuditLog.js';
 import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
 import type { ActivityLedgerFlow } from './activityLedgerFlow.js';
 import type { DiagnosticErrorKind, Diagnostics } from './Diagnostics.js';
-import type { DiagnosticFlow } from './diagnosticFlow.js';
+import type { DiagnosticFlow, WriterTrace } from './diagnosticFlow.js';
 import type { TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
 import { EditTracker } from '../features/progress/presentation/EditTracker.js';
 import { updatedRows } from '../adapters/siyuan/queryRows.js';
-import { errorMessage } from '../presentation/elements.js';
+import { retireStoryTaskRuns } from '../features/task/application/retireStoryTaskRuns.js';
 import { diagnosticErrorKind } from './errorReporting.js';
+import { ProgressStorageRecoveryRequiredError } from '../features/progress/application/ProgressRecovery.js';
 import { progressPreview } from '../features/progress/domain/TodoProgress.js';
 
 export interface WriterFlowHost {
@@ -47,6 +51,7 @@ export interface WriterFlowHost {
   };
   readTestState(): unknown;
   makeEngine(state: unknown): TodoProgress;
+  persist(): Promise<void>;
   requestSiYuan(path: string, body: object): Promise<unknown>;
   recordEdits(edits: BlockEdit[], now: number): void;
   scheduleScan(delay: number): void;
@@ -58,9 +63,46 @@ export interface WriterFlowHost {
   render(): void;
 }
 
+type ProgressLoadOutcome = { kind: 'ready'; state: ProgressState | null } | { kind: 'stopped' };
+
 /** Initialization and editor observation setup for the single active writer. */
 export class WriterFlow {
   constructor(private readonly host: WriterFlowHost) {}
+
+  private async loadProgress(trace: WriterTrace): Promise<ProgressLoadOutcome> {
+    const host = this.host;
+    if (host.testMode) {
+      trace.complete('ok');
+      return { kind: 'ready', state: host.readTestState() as ProgressState | null };
+    }
+    const storage = host.progressStorage;
+    if (!storage) throw new Error('进度存储未初始化');
+    while (!host.disposed) {
+      try {
+        const state = await storage.read();
+        host.view.closeProgressRecovery();
+        trace.complete('ok');
+        return { kind: 'ready', state };
+      } catch (error) {
+        if (!(error instanceof ProgressStorageRecoveryRequiredError)) throw error;
+        if (host.disposed) return { kind: 'stopped' };
+        const choice = await host.view.requestProgressRecovery(error.recovery);
+        if (host.disposed || choice === null) return { kind: 'stopped' };
+        try {
+          const state = await storage.recover(choice, error.recovery.token);
+          host.view.closeProgressRecovery();
+          trace.complete('ok');
+          return { kind: 'ready', state };
+        } catch (recoveryError) {
+          if (host.disposed) return { kind: 'stopped' };
+          if (!(recoveryError instanceof ProgressStorageRecoveryRequiredError))
+            await host.view.progressRecoveryFailed(recoveryError);
+          // Re-read below: a failed recovery may have changed one file and its token.
+        }
+      }
+    }
+    return { kind: 'stopped' };
+  }
 
   async initialize(): Promise<void> {
     const host = this.host;
@@ -96,7 +138,6 @@ export class WriterFlow {
             at: Date.now(),
             kind: 'connection',
             action: 'shared-credentials-failed',
-            message: errorMessage(error),
           });
         }
       } else {
@@ -107,10 +148,20 @@ export class WriterFlow {
         trace.complete('ok');
       }
       trace.advance('progress');
-      const state = host.testMode ? host.readTestState() : await host.progressStorage.read();
-      trace.complete('ok');
-      if (host.disposed) return;
-      host.engine = host.makeEngine(state);
+      const loaded = await this.loadProgress(trace);
+      if (loaded.kind === 'stopped' || host.disposed) return;
+      const state = loaded.state;
+      const migrated = state
+        ? retireStoryTaskRuns(state as { taskRuns?: Record<string, unknown> })
+        : { state, changed: false };
+      host.engine = host.makeEngine(migrated.state);
+      if (migrated.changed) {
+        try {
+          await host.persist();
+        } catch (error) {
+          host.report(error, 'progress.persist');
+        }
+      }
       host.activity = new ActivityProgress(host.engine.state);
       host.activity.day();
       trace.advance('activity');
@@ -203,25 +254,28 @@ export class WriterFlow {
       );
       host.timer = setInterval(() => {
         const elapsed = Date.now() - (host.lastScan || 0);
+        const runs = activeTaskRuns(host.engine.state as TaskRewardProgress);
+        const watchingPage = runs.some(
+          ([, run]) =>
+            !run.completion &&
+            (run.objective.kind === 'page-text-delta' || run.objective.kind === 'page-block-delta'),
+        );
+        const watchingTodos = runs.some(([, run]) => run.pendingTodos?.length);
         host.editing?.prefetch();
         if (
-          ((Object.keys(host.engine.state.pending).length ||
-            (host.engine.state as TaskRewardProgress).taskRun?.pendingTodos?.length) &&
+          ((Object.keys(host.engine.state.pending).length || watchingTodos || watchingPage) &&
             elapsed >= (host.testMode ? 1000 : 5000)) ||
           elapsed > 60000
         )
           host.scan();
       }, 1000);
       host.startQueueTimer();
-      trace.advance('connect');
-      let connectKind: DiagnosticErrorKind | undefined;
-      if (!host.testMode && host.credentials.userId && host.credentials.token)
-        await host.connect(host.credentials).catch((error) => {
-          connectKind = diagnosticErrorKind(error);
-          host.report(error, 'connection.connect');
-        });
-      trace.complete(connectKind ? 'failed' : 'ok', connectKind, true);
       trace.ready();
+      host.render();
+      if (!host.testMode && !host.disposed && host.credentials.userId && host.credentials.token)
+        void host.connect(host.credentials).catch((error) => {
+          if (!host.disposed) host.report(error, 'connection.connect');
+        });
     } catch (error) {
       trace.fail(error);
       throw error;

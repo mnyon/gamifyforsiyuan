@@ -5,6 +5,22 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { verifyMapViewport } from './verify-map-viewport.js';
+import { verifyMapRegions } from './verify-map-regions.js';
+import { verifyMapReadingRoute } from './verify-map-reading-route.js';
+import { verifyMapEvolution } from './verify-map-evolution.js';
+import { verifyIslandAtlas, verifyMapAtlas } from './verify-map-atlas.js';
+import { storyAssetName } from '../src/features/story/application/ParseStoryContent.js';
+import { verifyStoryInMap } from './verify-story-in-map.js';
+import { verifyReadingCafe } from './verify-reading-cafe.js';
+import { verifyReadingMap } from './verify-reading-map.js';
+import { verifyConnectionOnboarding } from './verify-connection-onboarding.js';
+import { verifyEmptyLibrary, verifySingleNoteLibrary } from './verify-story-small-library.js';
+import type { CafePresence } from '../src/features/story/domain/ReadingPresence.js';
+import type {
+  MapPresence,
+  ReadingPresenceState,
+} from '../src/features/story/domain/ReadingPresence.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(
@@ -17,17 +33,22 @@ const code = fs.readFileSync(path.join(root, 'dist/dev/preview.js'), 'utf8');
 
 const id = (n: number) => '20260101000000-' + n.toString(36).padStart(7, '0');
 const notebooks = [id(101), id(102)];
+const surveyTitle = '山地 北部航路踏勘與沿岸關口修訂記錄';
 const pages = Array.from({ length: 6 }, (_, index) => {
   const pageId = id(index + 1);
   return {
     id: pageId,
     box: notebooks[index < 3 ? 0 : 1],
-    title: ['港口', '山地', '农田', '书库', '市场', '森林'][index] + ' ' + (index + 1),
+    title:
+      index === 1
+        ? surveyTitle
+        : ['港口', '山地', '农田', '书库', '市场', '森林'][index] + ' ' + (index + 1),
     path: '/Page ' + (index + 1),
     updated: '20260201000000',
   };
 });
-const ids = pages.map((page) => page.id).join('|');
+const partnerAnchor = pages[2];
+let pageCount = pages.length;
 const sizes = pages.map((page) => ({
   id: page.id,
   chars: 200 + Number(page.id.slice(-1)) * 30,
@@ -53,41 +74,68 @@ const links = [
 ];
 
 const sql = (stmt: string) => {
+  const visiblePages = pages.slice(0, pageCount);
+  const fullLibrary = pageCount === pages.length;
   if (stmt.includes('COUNT(*) AS pages')) {
+    const updated = visiblePages.map((page) => page.updated).sort();
     return [
       {
-        pages: pages.length,
-        updated_total: '12012012000000',
-        updated_min: '20260201000000',
-        updated_max: '20260201000000',
+        pages: visiblePages.length,
+        updated_total: String(
+          visiblePages.reduce((sum, page) => sum + Number(page.updated || 0), 0),
+        ),
+        updated_min: updated[0] ?? '',
+        updated_max: updated.at(-1) ?? '',
         title_chars: 24,
         path_chars: 36,
-        tag_entries: 6,
-        asset_entries: 0,
-        ids,
+        min_id: visiblePages[0]?.id ?? '',
+        max_id: visiblePages.at(-1)?.id ?? '',
       },
     ];
   }
-  if (stmt.includes('pairs.source_box')) return regionReferences;
+  if (stmt.includes('COUNT(*) AS total FROM spans') && !stmt.includes('json_group_array'))
+    return [{ total: 6 }];
+  if (stmt.includes('COUNT(*) AS total FROM assets') && !stmt.includes('json_group_array'))
+    return [{ total: 0 }];
+  if (stmt.includes('pairs.source_box')) return fullLibrary ? regionReferences : [];
   if (stmt.includes('SELECT id,box,content AS title')) {
     const cursor = /AND id>'([^']+)'/.exec(stmt)?.[1];
-    return pages
+    return visiblePages
       .filter((page) => !cursor || page.id > cursor)
       .map((page) => ({
         id: page.id,
         box: page.box,
         title: page.title,
         hpath: page.path,
-        storage_path: '/' + page.id + '.sy',
+        storage_path:
+          (page.path.startsWith('/港口 1/')
+            ? '/' + pages[0].id
+            : fullLibrary && page.box === partnerAnchor.box && page.id !== partnerAnchor.id
+              ? '/' + partnerAnchor.id
+              : '') +
+          '/' +
+          page.id +
+          '.sy',
         created: '20260101000000',
         updated: page.updated,
       }));
   }
-  if (stmt.includes('SUM(chars)')) return sizes;
-  if (stmt.includes('json_group_array(content) AS tags')) return tags;
-  if (stmt.includes('json_group_array(json_object')) return assets;
-  if (stmt.includes('SELECT t.root_id AS id,COUNT(*) AS total')) return incoming;
-  if (stmt.includes('SELECT r.root_id AS source,t.root_id AS target')) return links;
+  if (stmt.includes('SUM(chars)')) return sizes.slice(0, pageCount);
+  if (stmt.includes('json_group_array(content) AS tags')) return tags.slice(0, pageCount);
+  if (stmt.includes('SELECT DISTINCT root_id AS id,content AS tag'))
+    return tags
+      .filter(({ id }) => stmt.includes(`'${id}'`))
+      .map(({ id, tags }) => ({ id, tag: JSON.parse(tags)[0] }));
+  if (stmt.includes('json_group_array(json_object')) return assets.slice(0, pageCount);
+  if (stmt.includes('SELECT t.root_id AS id,COUNT(*) AS total')) return fullLibrary ? incoming : [];
+  if (stmt.includes('SELECT r.root_id AS source,t.root_id AS target')) {
+    const scoped = new Set(
+      [...stmt.matchAll(/'([\d]{14}-[a-z0-9]{7})'/g)].map((match) => match[1]),
+    );
+    return fullLibrary
+      ? links.filter(({ source, target }) => scoped.has(source) && scoped.has(target))
+      : [];
+  }
   throw new Error('Unhandled fake SQL: ' + stmt);
 };
 
@@ -99,6 +147,7 @@ try {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 1000 },
     deviceScaleFactor: 1,
+    hasTouch: true,
   });
   const page = await context.newPage();
   const errors: string[] = [];
@@ -110,6 +159,14 @@ try {
       return route.fulfill({
         body: '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><body></body></html>',
         contentType: 'text/html; charset=utf-8',
+      });
+    }
+    const assetRoot = '/plugins/gamify-for-siyuan/assets/';
+    const storyAsset = url.pathname.slice(assetRoot.length);
+    if (url.pathname.startsWith(assetRoot) && storyAssetName.test(storyAsset)) {
+      return route.fulfill({
+        path: path.join(root, 'dist/gamify-for-siyuan/assets', storyAsset),
+        contentType: 'image/png',
       });
     }
     if (url.pathname === '/api/notebook/lsNotebooks') {
@@ -142,7 +199,17 @@ try {
     }
     return route.abort();
   });
-  await page.addInitScript('globalThis.__name = value => value;');
+  await page.addInitScript(() => {
+    Reflect.set(globalThis, '__name', (value: unknown) => value);
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = 0x5e4a17c;
+        return array;
+      }
+      return random(array);
+    };
+  });
   await page.goto('http://localhost:9876/');
   await page.evaluate(
     ({ code }) => {
@@ -154,55 +221,117 @@ try {
       let layout: unknown = null;
       let cached: unknown = null;
       const writes = { seed: 0, layout: 0, cache: 0 };
-      const view = new lib.GamifyView({
-        css: lib.PLUGIN_CSS,
-        coinSkinPreferences: new lib.CoinSkinPreferences('gamify-for-siyuan', 'verify-map'),
-        onConnect: async () => {},
-        onSound: () => {},
-        onAdventureLoad: async () => {},
-        onAdventureAction: async () => undefined,
-        worldSeed: {
-          read: async () => seed,
-          write: async (value: number) => {
-            seed = value;
-            writes.seed++;
-          },
+      const openedNotes: string[] = [];
+      let canOpenNotes = true;
+      let connectionAttempts = 0;
+      let view: InstanceType<typeof lib.GamifyView> | undefined;
+      let readingPresence: CafePresence | null = null;
+      let pendingCafeLoads: ((value: CafePresence) => void)[] | undefined;
+      let readingMapMode = false;
+      let failReadingConsumption = false;
+      let readingMapPresences: Partial<Record<string, MapPresence>> = {};
+      const fakeReadingDirector = {
+        async resolveMap(pageIds: readonly string[]): Promise<ReadingPresenceState> {
+          const allowed = new Set(pageIds);
+          return {
+            map: Object.fromEntries(
+              Object.entries(readingMapPresences).filter(
+                ([, presence]) => presence && allowed.has(presence.item.pageId),
+              ),
+            ),
+            emotionalPageIds: [],
+          } as ReadingPresenceState;
         },
-        worldLayout: {
-          read: async () => layout as never,
-          write: async (value: unknown) => {
-            layout = value;
-            writes.layout++;
-          },
-        },
-        mapCache: {
-          read: async () => cached,
-          write: async (value: unknown) => {
-            cached = value;
-            writes.cache++;
-          },
-        },
-      });
-      view.update({ state: lib.newProgress() });
-      view.open();
-      (
-        window as unknown as {
-          __mapView: {
-            mapPanel: { open(): Promise<void> };
-            mapPanelState: {
-              mode(): string;
-            };
+        async consumeMap(characterId: string, pageId: string): Promise<void> {
+          if (failReadingConsumption) throw new Error('Fictional storage failure');
+          const current = readingMapPresences[characterId];
+          if (!current || current.item.pageId !== pageId) return;
+          readingMapPresences = {
+            ...readingMapPresences,
+            [characterId]: { ...current, consumedAt: Date.now() },
           };
-          __mapWrites: typeof writes;
-          __mapLayout: () => unknown;
-        }
-      ).__mapView = view as never;
-      (
-        window as unknown as { __mapWrites: typeof writes; __mapLayout: () => unknown }
-      ).__mapWrites = writes;
-      (
-        window as unknown as { __mapWrites: typeof writes; __mapLayout: () => unknown }
-      ).__mapLayout = () => layout;
+        },
+      };
+      const mount = (storyWorkspace: string) =>
+        new lib.GamifyView({
+          css: lib.PLUGIN_CSS,
+          coinSkinPreferences: new lib.CoinSkinPreferences('gamify-for-siyuan', 'verify-map'),
+          story: new lib.Story(
+            new lib.LocalStoryStore(storyWorkspace, localStorage, navigator.locks),
+            lib.DEFAULT_STORY_CONTENT,
+          ),
+          resolveCafe: () =>
+            pendingCafeLoads
+              ? new Promise<CafePresence>((resolve) => pendingCafeLoads?.push(resolve))
+              : Promise.resolve(readingPresence ?? undefined),
+          readingDirector: readingMapMode ? fakeReadingDirector : undefined,
+          onConnect: async ({ userId, token }) => {
+            if (userId !== 'fictional-user-id' || token !== 'fictional-api-token') {
+              throw new Error('浏览器测试收到意外的连接信息');
+            }
+            connectionAttempts++;
+            if (connectionAttempts === 1) throw new Error('User ID 或 API Token 不正确');
+            if (connectionAttempts === 2) throw new Error('暂时无法连接 Habitica，请稍后重试');
+            const name = '演示旅人';
+            view?.update({ state: lib.newProgress(), user: { profile: { name } } });
+            return name;
+          },
+          onSound: () => {},
+          onOpenNote: (pageId) => {
+            if (!canOpenNotes) return false;
+            const editor = document.querySelector<HTMLElement>('.protyle-wysiwyg');
+            editor?.focus();
+            openedNotes.push(pageId);
+            return true;
+          },
+          onAdventureLoad: async () => {},
+          onAdventureAction: async () => undefined,
+          worldSeed: {
+            read: async () => seed,
+            write: async (value: number) => {
+              seed = value;
+              writes.seed++;
+            },
+          },
+          worldLayout: {
+            read: async () => layout as never,
+            write: async (value: unknown) => {
+              layout = value;
+              writes.layout++;
+            },
+          },
+          mapCache: {
+            read: async () => cached,
+            write: async (value: unknown) => {
+              cached = value;
+              writes.cache++;
+            },
+          },
+        });
+      function openView(storyWorkspace = 'verify-map') {
+        view?.destroy();
+        view = mount(storyWorkspace);
+        view.update({ state: lib.newProgress() });
+        view.open();
+        return view;
+      }
+      Object.assign(window, {
+        __mapView: openView(),
+        __remountMapView: openView,
+        __mapWrites: writes,
+        __mapOpenedNotes: openedNotes,
+        __allowMapNoteOpening: (allowed: boolean) => (canOpenNotes = allowed),
+        __setReadingPresence: (value: CafePresence | null) => (readingPresence = value),
+        __deferCafeLoads: (enabled: boolean) => (pendingCafeLoads = enabled ? [] : undefined),
+        __pendingCafeLoadCount: () => pendingCafeLoads?.length ?? 0,
+        __resolveCafeLoad: (index: number, value: CafePresence) =>
+          pendingCafeLoads?.[index]?.(value),
+        __setReadingMapMode: (enabled: boolean) => (readingMapMode = enabled),
+        __failReadingConsumption: (enabled: boolean) => (failReadingConsumption = enabled),
+        __setReadingMapPresences: (value: Partial<Record<string, MapPresence>>) =>
+          (readingMapPresences = value),
+        __mapLayout: () => layout,
+      });
     },
     { code },
   );
@@ -239,63 +368,41 @@ try {
   assert.ok(result.writes.cache >= 1);
   assert.equal(result.mode, 'semantic');
   assert.deepEqual(errors, []);
-  const screenshot = path.join(root, 'dist/dev/formal-map.png');
-  const panel = page.locator('.map-panel');
-  const stage = panel.locator('.map-stage');
-  const townLabels = stage.locator('.map-label.map-label-town');
-  const landmarks = stage.locator('.map-site');
-  const legend = panel.locator('.map-legend');
-  assert.ok((await landmarks.count()) > 0);
-  assert.equal(await landmarks.first().isVisible(), false);
-  assert.equal(await legend.locator('svg').isVisible(), false);
-  await legend.locator('summary').click();
-  const legendSvg = legend.locator('.map-legend-sheet');
-  assert.ok(await legendSvg.isVisible());
-  const illustration = await legendSvg
-    .locator('use')
-    .first()
-    .evaluate((node) => {
-      const box = (node as SVGUseElement).getBBox();
-      return box.width > 0 && box.height > 0;
-    });
-  assert.ok(illustration, 'Legend symbols render after moving the legend into the panel');
-  await legend.locator('summary').click();
-  assert.ok((await townLabels.count()) > 0);
-  assert.equal(await townLabels.first().isVisible(), false);
-  assert.ok(await stage.locator('.map-label.map-label-city').first().isVisible());
-  await panel.screenshot({ path: screenshot });
-
-  const zoomIn = stage.locator('[data-zoom-in]');
-  await zoomIn.click();
-  await zoomIn.click();
-  assert.ok(await townLabels.first().isVisible());
-  assert.ok(await landmarks.first().isVisible());
-  await stage.screenshot({ path: path.join(root, 'dist/dev/formal-map-zoom.png') });
-  await stage.locator('[data-zoom-out]').click();
-  await stage.locator('[data-zoom-out]').click();
-  assert.equal(await townLabels.first().isVisible(), false);
-
-  await panel.locator('[data-fullscreen]').click();
-  await townLabels.first().waitFor({ state: 'visible' });
-  assert.ok(await legendSvg.isVisible());
-  const stageBox = await stage.boundingBox();
-  const legendBox = await legendSvg.boundingBox();
-  assert.ok(stageBox && legendBox && legendBox.y >= stageBox.y + stageBox.height);
-  await panel.screenshot({ path: path.join(root, 'dist/dev/formal-map-fullscreen.png') });
-
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    panel.locator('[data-export-image]').click(),
-  ]);
-  const downloadPath = await download.path();
-  assert.ok(downloadPath);
-  const exported = fs.readFileSync(downloadPath, 'utf8');
-  const placement = /height="(\d+)" viewBox="0 0 \d+ \d+" data-map-height="(\d+)"/.exec(exported);
-  assert.ok(placement && Number(placement[1]) > Number(placement[2]));
-  assert.match(
-    exported,
-    new RegExp(`class="map-legend-sheet" x="8" y="${Number(placement[2]) + 4}"`),
+  await verifyMapHeader();
+  await verifyMapViewport(browser, page, {
+    previewDirectory: path.join(root, 'dist/dev'),
+    survey: pages[1],
+    writes: result.writes,
+  });
+  await verifyStoryInMap(page, {
+    pages,
+    notebooks,
+    partnerAnchor,
+    previewDirectory: path.join(root, 'dist/dev'),
+  });
+  await verifyReadingCafe(page, pages[0], path.join(root, 'dist/dev'));
+  await verifyReadingMap(page, path.join(root, 'dist/dev'));
+  const mapLog = await page.evaluate(
+    () => (window as unknown as { __gamifyMapLog?: string[] }).__gamifyMapLog?.join('\n') ?? '',
   );
+  assert.ok(mapLog.length > 0);
+  for (const privateValue of [
+    ...notebooks,
+    ...pages.flatMap((page) => [page.id, page.title, page.title.split(' ')[0]]),
+  ]) {
+    assert.equal(
+      mapLog.includes(privateValue),
+      false,
+      'Map debug log exposed fictional notebook, page or title data',
+    );
+  }
+  assert.doesNotMatch(
+    mapLog,
+    /"(?:pageId|title|meta|message|error|seed|digest)":/,
+    'Map debug log exposed a non-whitelisted field',
+  );
+
+  assert.deepEqual(errors, []);
   const switchedMode = await page.evaluate(() => {
     (
       window as unknown as { __gamifyMapDev: { setMapMode(mode: string): void } }
@@ -305,8 +412,148 @@ try {
     ).__gamifyMapDev.mapMode();
   });
   assert.equal(switchedMode, 'seed');
+  pageCount = 0;
+  await verifyEmptyLibrary(page);
+  pageCount = 1;
+  await verifySingleNoteLibrary(page, pages[0]);
+  const cacheWritesBefore = await page.evaluate(
+    () => (window as unknown as { __mapWrites: { cache: number } }).__mapWrites.cache,
+  );
+  pages[0].updated = '20260301000000';
+  await page.evaluate(
+    (workspace) =>
+      (window as unknown as { __remountMapView(key: string): void }).__remountMapView(workspace),
+    'verify-content-only-map',
+  );
+  await page.locator('.map-toggle').click();
+  await page
+    .locator('.map-panel .map-status')
+    .filter({ hasText: '正文变化不影响地图结构' })
+    .waitFor();
+  assert.equal(
+    await page.evaluate(
+      () => (window as unknown as { __mapWrites: { cache: number } }).__mapWrites.cache,
+    ),
+    cacheWritesBefore,
+  );
+  await page.locator('.map-panel [data-close]').click();
+  pages[0].updated = '20260201000000';
+  await verifyConnectionOnboarding(page);
+  const regionalPages = Array.from({ length: 10 }, (_, index) => ({
+    id: id(index + 11),
+    box: notebooks[0],
+    title: `潮汐手记 ${index + 1}`,
+    path: `/港口 1/潮汐手记 ${index + 1}`,
+    updated: '20260201000000',
+  }));
+  pages.push(...regionalPages);
+  tags.push(...regionalPages.map(({ id }) => ({ id, tags: '["书库"]' })));
+  const worldRoute = [pages[0].id, pages[3].id, pages[4].id, pages[5].id];
+  const regionalRoute = regionalPages.slice(0, 4).map(({ id }) => id);
+  for (const route of [worldRoute, regionalRoute]) {
+    for (let index = 1; index < route.length; index++) {
+      const source = route[index - 1];
+      const target = route[index];
+      if (!links.some((link) => link.source === source && link.target === target))
+        links.push({ source, target, weight: 1, direct: 1 });
+    }
+  }
+  pageCount = pages.length;
+  await verifyMapRegions(page, notebooks[0], path.join(root, 'dist/dev'));
+  await page.locator('.map-panel').getByRole('button', { name: '大陆总览', exact: true }).click();
+  await verifyMapReadingRoute(page, {
+    world: worldRoute,
+    regional: regionalRoute,
+    regionId: notebooks[0],
+    previewDirectory: path.join(root, 'dist/dev'),
+  });
+  const addition = {
+    id: id(21),
+    box: notebooks[1],
+    title: '东湾灯塔',
+    path: '/东湾灯塔',
+    updated: '20260301000000',
+  };
+  await verifyMapEvolution(
+    page,
+    () => {
+      const target = pages[5].id;
+      pages.push(addition);
+      sizes.push({ id: addition.id, chars: 4000, body_blocks: 4, block_counts: '{"p":4}' });
+      tags.push({ id: addition.id, tags: '["港口"]' });
+      incoming.push({ id: addition.id, total: 12 });
+      links.push({ source: addition.id, target, weight: 5, direct: 1 });
+      pageCount = pages.length;
+    },
+    addition.title,
+    path.join(root, 'dist/dev'),
+  );
+  await verifyMapAtlas(page, path.join(root, 'dist/dev'));
+  await verifyIslandAtlas(page, path.join(root, 'dist/dev'));
+  assert.deepEqual(errors, []);
   console.log('Formal semantic map open passed');
-  console.log('PNG: ' + screenshot);
+  console.log('PNG: ' + path.join(root, 'dist/dev/formal-map.png'));
+
+  async function verifyMapHeader() {
+    const panel = page.locator('.map-panel');
+    const host = page.locator('#gamify-for-siyuan-view');
+    const header = panel.locator('.map-head');
+    await page.setViewportSize({ width: 320, height: 720 });
+    await host.evaluate((element) => {
+      element.classList.add('mobile');
+      (element as HTMLElement).dataset.theme = 'light';
+    });
+    try {
+      const fits = await header.evaluate((row) => {
+        const [back, title, fullscreen, more] = [...row.children].map((element) =>
+          element.getBoundingClientRect(),
+        );
+        return (
+          row.scrollWidth <= row.clientWidth &&
+          back.right <= title.left &&
+          title.right <= fullscreen.left &&
+          fullscreen.right <= more.left &&
+          row.querySelector('h3')!.scrollWidth <= title.width &&
+          (['[data-close]', '[data-fullscreen]', 'summary'] as const).every((selector) => {
+            const { width, height } = row.querySelector(selector)!.getBoundingClientRect();
+            return width >= 44 && height >= 44;
+          })
+        );
+      });
+      assert.ok(fits, 'One-line map header and touch targets fit at 320px');
+      const reference = panel.locator('.map-reference-actions');
+      const legend = reference.locator('summary');
+      const atlas = reference.locator('button');
+      const [legendBox, atlasBox] = await Promise.all([legend.boundingBox(), atlas.boundingBox()]);
+      assert.ok(legendBox && atlasBox && legendBox.y === atlasBox.y);
+      assert.ok(legendBox.x + legendBox.width < atlasBox.x, 'Reference targets do not overlap');
+      for (const target of [
+        legend,
+        atlas,
+        panel.locator('.map-region-navigation select'),
+        panel.locator('[data-reading-route]'),
+        panel.locator('details.map-chronicle:not([hidden]) summary'),
+        ...(await panel.locator('.map-zoom button').all()),
+      ]) {
+        const box = await target.boundingBox();
+        assert.ok(box && box.width >= 44 && box.height >= 44, 'Map touch target is at least 44px');
+      }
+      await legend.click();
+      assert.ok(await reference.locator('svg').isVisible());
+      assert.ok(await atlas.isVisible());
+      await legend.click();
+      await panel.screenshot({
+        path: path.join(root, 'dist/dev/formal-map-mobile-light.png'),
+        animations: 'disabled',
+      });
+    } finally {
+      await host.evaluate((element) => {
+        element.classList.remove('mobile');
+        delete (element as HTMLElement).dataset.theme;
+      });
+      await page.setViewportSize({ width: 1280, height: 1000 });
+    }
+  }
   await context.close();
 } finally {
   await browser.close();

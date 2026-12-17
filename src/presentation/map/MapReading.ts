@@ -1,0 +1,200 @@
+import type { ReadingDirector } from '../../features/story/application/ReadingDirector.js';
+import {
+  readingCharacterIds,
+  type ReadingCharacterId,
+} from '../../features/story/domain/ReadingTypes.js';
+import type { MapPresence } from '../../features/story/domain/ReadingPresence.js';
+import {
+  defaultReadingCharacters,
+  readingReasonCopy,
+} from '../../features/story/presentation/readingCopy.js';
+import { storyImage } from '../../features/story/presentation/StoryArt.js';
+import type { ReadingCharacterVisuals } from '../../features/story/application/StoryContent.js';
+import type { WorldSemantics } from '../../features/world/application/semantics/WorldSemantics.js';
+import type { SemanticSettlement } from '../../features/world/application/semantics/WorldSemantics.js';
+
+import {
+  createMapStoryMarkerPlacer,
+  MAP_STORY_MARKER_HEIGHT,
+  type MapStoryMarkerBounds,
+} from './MapStoryMarkerPlacement.js';
+
+/** Projects frozen ReadingItems onto visible settlements in the live map. */
+export class MapReading {
+  private readonly card = document.createElement('section');
+  private markers: SVGForeignObjectElement[] = [];
+  private activeTrigger?: HTMLButtonElement;
+  private stage?: HTMLElement;
+  private semantics?: WorldSemantics;
+  private run = 0;
+
+  constructor(
+    panel: HTMLElement,
+    private readonly director: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>,
+    private readonly characters: ReadingCharacterVisuals = defaultReadingCharacters,
+    private readonly openNote: (pageId: string) => boolean,
+    private readonly say?: (message: string) => void,
+  ) {
+    this.card.className = 'map-story-card map-reading-card';
+    this.card.hidden = true;
+    this.card.setAttribute('aria-label', '地图阅读邀约');
+    this.card.setAttribute('aria-live', 'polite');
+    const stage = panel.querySelector('.map-stage');
+    stage?.setAttribute('role', 'region');
+    stage?.after(this.card);
+  }
+
+  clear(): void {
+    this.run++;
+    this.stage = undefined;
+    this.semantics = undefined;
+    this.clearMarkers();
+  }
+
+  async show(stage: HTMLElement, semantics?: WorldSemantics): Promise<void> {
+    const run = ++this.run;
+    this.clearMarkers();
+    this.stage = stage;
+    this.semantics = semantics;
+    const svg = stage.querySelector<SVGSVGElement>('.map-canvas svg');
+    if (!svg || !semantics) return;
+    const anchors = new Map<string, SVGCircleElement>();
+    for (const hit of svg.querySelectorAll('.map-hit[data-page-id]:not(.map-site)')) {
+      const pageId = hit.getAttribute('data-page-id');
+      const circle = hit.querySelector('circle');
+      if (pageId && circle) anchors.set(pageId, circle);
+    }
+    if (!anchors.size) return;
+    try {
+      const presence = await this.director.resolveMap([...anchors.keys()]);
+      if (run !== this.run) return;
+      const placeMarker = createMapStoryMarkerPlacer(svg);
+      for (const characterId of readingCharacterIds) {
+        const current = presence.map[characterId];
+        const settlement = current && this.settlementFor(current);
+        const anchor = current && anchors.get(current.item.pageId);
+        if (!current || !settlement || !anchor || current.consumedAt !== undefined) continue;
+        const bounds = placeMarker(anchor, current.item.pageId, MAP_STORY_MARKER_HEIGHT);
+        this.addMarker(svg, current, settlement, bounds);
+      }
+    } catch {
+      // A failed reading lookup leaves the map usable.
+    }
+  }
+
+  private settlementFor(presence: MapPresence): SemanticSettlement | undefined {
+    return this.semantics?.settlements.find(({ pageId }) => pageId === presence.item.pageId);
+  }
+
+  private addMarker(
+    svg: SVGSVGElement,
+    presence: MapPresence,
+    settlement: SemanticSettlement,
+    bounds: MapStoryMarkerBounds,
+  ): void {
+    const visual = this.characters[presence.characterId];
+    const trigger = document.createElement('button');
+    trigger.className = 'story-avatar map-reading-avatar';
+    if (presence.characterId === 'cafe-regular') trigger.classList.add('map-reading-avatar-girl');
+    trigger.title = `${visual.label}：${settlement.title}`;
+    trigger.setAttribute('aria-label', trigger.title);
+    trigger.append(storyImage(visual.avatar, 'story-avatar-art'));
+    const marker = this.addForeignObject(svg, bounds, trigger, () =>
+      this.openReadingCard(trigger, presence, settlement),
+    );
+    marker.setAttribute('data-reading-character', presence.characterId);
+  }
+
+  private addForeignObject(
+    svg: SVGSVGElement,
+    bounds: MapStoryMarkerBounds,
+    trigger: HTMLButtonElement,
+    open: () => void,
+  ): SVGForeignObjectElement {
+    const marker = document.createElementNS(
+      svg.namespaceURI,
+      'foreignObject',
+    ) as SVGForeignObjectElement;
+    marker.setAttribute('class', 'map-story-marker');
+    marker.setAttribute('data-anchor-page-id', bounds.pageId);
+    for (const key of ['x', 'y', 'width'] as const) marker.setAttribute(key, String(bounds[key]));
+    marker.setAttribute('height', String(MAP_STORY_MARKER_HEIGHT));
+    trigger.type = 'button';
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.onclick = (event) => {
+      event.stopPropagation();
+      const wasActive = this.activeTrigger === trigger;
+      this.close();
+      if (!wasActive) open();
+    };
+    marker.append(trigger);
+    svg.append(marker);
+    this.markers.push(marker);
+    return marker;
+  }
+
+  private openReadingCard(
+    trigger: HTMLButtonElement,
+    presence: MapPresence,
+    settlement: SemanticSettlement,
+  ): void {
+    const visual = this.characters[presence.characterId];
+    this.card.replaceChildren();
+    const speaker = document.createElement('p');
+    speaker.className = 'story-speaker';
+    speaker.textContent = visual.name;
+    const line = document.createElement('p');
+    line.setAttribute('role', 'status');
+    line.textContent = `我停在「${settlement.title || '这一页'}」旁边。`;
+    const copy = document.createElement('p');
+    copy.className = 'map-reading-copy';
+    copy.textContent = readingReasonCopy(presence.item.reason);
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'map-control story-open-note';
+    open.textContent = '去读这一页';
+    open.onclick = () => {
+      open.disabled = true;
+      let opened = false;
+      try {
+        opened = this.openNote(presence.item.pageId);
+      } catch {
+        opened = false;
+      }
+      if (!opened) {
+        status.textContent = '这一页暂时打不开了。';
+        open.disabled = false;
+        return;
+      }
+      void this.director.consumeMap(presence.characterId, presence.item.pageId).then(
+        () => {
+          this.say?.('已记下这次阅读邀约。');
+          if (this.stage && this.semantics) void this.show(this.stage, this.semantics);
+        },
+        () => {
+          status.textContent = '已打开笔记。这次邀约暂时没能记下来。';
+          open.disabled = false;
+        },
+      );
+    };
+    this.card.append(speaker, line, copy, open, status);
+    this.card.hidden = false;
+    this.activeTrigger = trigger;
+    trigger.setAttribute('aria-expanded', 'true');
+  }
+
+  private clearMarkers(): void {
+    for (const marker of this.markers) marker.remove();
+    this.markers = [];
+    this.close();
+    this.card.replaceChildren();
+  }
+
+  private close(): void {
+    this.card.hidden = true;
+    this.activeTrigger?.setAttribute('aria-expanded', 'false');
+    this.activeTrigger = undefined;
+  }
+}

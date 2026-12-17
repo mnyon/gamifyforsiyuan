@@ -1,3 +1,4 @@
+import { createUuid } from '../features/progress/domain/uuid.js';
 import type { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
 import {
   createLocalShard,
@@ -136,7 +137,7 @@ export class ActivityLedgerFlow {
     } catch {
       // Local storage is optional; an ephemeral id still keeps shards distinct.
     }
-    const value = crypto.randomUUID();
+    const value = createUuid();
     try {
       localStorage.setItem(key, value);
     } catch {

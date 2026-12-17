@@ -161,6 +161,8 @@ test('in-memory map cache honours keys and ttl', () => {
   const cache = new MapCache(1000);
   cache.set('a', '<svg/>', { draw: 10 }, 1000);
   assert.deepEqual(cache.get('a', 1500), {
+    key: 'a',
+    storedAt: 1000,
     svg: '<svg/>',
     timings: { draw: 10 },
     command: undefined,
@@ -205,6 +207,8 @@ test('persistent cache round-trips and rejects unsafe svg', async () => {
       async write() {},
     }).load('key', 1500),
     {
+      key: 'key',
+      storedAt: 1000,
       svg: '<svg></svg>',
       timings: { draw: 5 },
       command: undefined,
@@ -219,6 +223,60 @@ test('persistent cache round-trips and rejects unsafe svg', async () => {
     timings: { draw: 5 },
   };
   assert.equal(await new MapCache(1000, store).load('key', 1500), undefined);
+});
+
+test('latest cache is loadable without a fingerprint key', async () => {
+  let stored: unknown = null;
+  const store = {
+    async read() {
+      return stored;
+    },
+    async write(document: unknown) {
+      stored = document;
+    },
+  };
+  const cache = new MapCache(1000, store);
+  const fingerprint = {
+    pageCount: 12,
+    referenceCount: 3,
+    notebookDigest: 'nb111111',
+    structuralDigest: 'st111111',
+    contentDigest: 'ct111111',
+    minId: id(1),
+    maxId: id(12),
+    tagEntries: 2,
+    assetEntries: 1,
+    updatedTotal: '120',
+    updatedMin: '20260101000000',
+    updatedMax: '20260201000000',
+    titleChars: 100,
+    pathChars: 200,
+  };
+  await cache.save(
+    'fresh',
+    '<svg></svg>',
+    { draw: 7 },
+    1000,
+    undefined,
+    undefined,
+    12,
+    3,
+    fingerprint,
+  );
+
+  const restarted = new MapCache(1000, store);
+  const latest = await restarted.loadLatest(1500);
+  assert.deepEqual(latest, {
+    key: 'fresh',
+    storedAt: 1000,
+    svg: '<svg></svg>',
+    timings: { draw: 7 },
+    command: undefined,
+    pages: 12,
+    references: 3,
+    fingerprint,
+  });
+  assert.equal(await restarted.loadLatest(2001), undefined);
 });
 
 test('classifies map errors and offline state', () => {

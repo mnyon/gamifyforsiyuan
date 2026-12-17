@@ -5,6 +5,7 @@ import type { RewardAuditLog } from '../features/progress/adapters/RewardAuditLo
 import { reconcileRewards } from '../features/progress/application/reconcileRewards.js';
 import { settleRewards } from '../features/progress/application/settleRewards.js';
 import type { TodoProgress } from '../features/progress/domain/TodoProgress.js';
+import type { RewardStatus } from '../features/progress/domain/types.js';
 import type { CompanionUser } from '../features/companion/domain/types.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { GamifyView } from '../presentation/GamifyView.js';
@@ -78,25 +79,25 @@ export class RewardFlow {
     )
       return;
     if (host.engine.state.rewards.some((r) => ['sending', 'uncertain'].includes(r.status))) return;
+    const client = host.client;
     const startedAt = Date.now();
     const queued = host.engine.state.rewards.filter((reward) => reward.status === 'queued').length;
     host.sending = true;
     const before = this.rewardStatuses();
-    let failure: unknown;
     try {
       await settleRewards({
         state: host.engine.state,
-        gateway: new RewardGateway(host.client),
+        gateway: new RewardGateway(client),
         save: () => host.persist(),
         now: () => Date.now(),
-        shouldStop: () => host.disposed,
+        shouldStop: () => host.disposed || host.storageFailed || host.client !== client,
         onSettled: (reward, stats) => {
           if (host.user) {
             host.user.stats = { ...host.user.stats, ...stats };
             host.client?.rememberUser?.(host.user);
           }
           host.message = '';
-          host.status = 'online';
+          if (host.client === client) host.status = 'online';
           host.render();
           host.view.rewardFeedback(reward.gold, {
             blockId: reward.sources?.at(-1),
@@ -113,9 +114,8 @@ export class RewardFlow {
           count: queued,
         });
     } catch (error) {
-      failure = error;
       host.retryAfter = Date.now() + 60000;
-      host.status = 'waiting';
+      if (host.client === client) host.status = 'waiting';
       host.diagnostics?.record({
         event: 'reward.flush',
         outcome: 'failed',
@@ -127,7 +127,7 @@ export class RewardFlow {
         host.message = `${errorMessage(error)}；进度已保留`;
       }
     } finally {
-      this.auditTransitions(before, failure);
+      this.auditTransitions(before);
       host.sending = false;
       host.render();
     }
@@ -162,7 +162,6 @@ export class RewardFlow {
             at: Date.now(),
             kind: 'reward',
             action: 'reconcile',
-            message,
           });
         },
         onRetryQueued: () => {
@@ -173,7 +172,7 @@ export class RewardFlow {
       failure = error;
       host.report(error, 'reward.resolve');
     } finally {
-      this.auditTransitions(before, failure);
+      this.auditTransitions(before);
       host.resolving = false;
       if (unresolved || failure !== undefined)
         host.diagnostics?.record({
@@ -227,6 +226,7 @@ export class RewardFlow {
         );
         if (unresolved && Date.now() < host.queueRetryAt) return;
         await host.resolveRewards();
+        if (!host.client) return;
         if (unresolved) {
           host.queueRetryAt = Date.now() + 10 * 60000;
         }
@@ -238,19 +238,10 @@ export class RewardFlow {
       if (Date.now() < host.queueRetryAt) return;
       await host.connect(host.credentials);
     } catch (error) {
-      const message =
-        typeof error === 'object' &&
-        error !== null &&
-        typeof (error as { message?: unknown }).message === 'string'
-          ? (error as { message: string }).message
-          : '暂时无法完成操作';
-      if (/User ID 或 API Token/.test(message)) {
-        host.autoRetryBlocked = true;
-        return;
-      }
+      if (host.autoRetryBlocked) return;
       host.queueAttempts++;
       const delay = [60, 120, 300, 600][Math.min(host.queueAttempts - 1, 3)] ?? 600;
-      host.queueRetryAt = Date.now() + delay * 1000;
+      host.queueRetryAt = Math.max(host.queueRetryAt, Date.now() + delay * 1000);
       host.diagnostics?.record({
         event: 'reward.reconnect',
         kind: diagnosticErrorKind(error),
@@ -261,19 +252,17 @@ export class RewardFlow {
         at: Date.now(),
         kind: 'connection',
         action: 'reconnect-backoff',
-        message,
       });
     }
   }
 
-  private rewardStatuses(): Map<string, string> {
+  private rewardStatuses(): Map<string, RewardStatus> {
     return new Map(this.host.engine.state.rewards.map((reward) => [reward.id, reward.status]));
   }
 
-  private auditTransitions(before: Map<string, string>, failure?: unknown): void {
+  private auditTransitions(before: Map<string, RewardStatus>): void {
     const host = this.host;
     if (!host.audit || !host.engine) return;
-    const message = failure === undefined ? undefined : errorMessage(failure);
     for (const reward of host.engine.state.rewards) {
       const from = before.get(reward.id);
       if (from === reward.status) continue;
@@ -296,7 +285,6 @@ export class RewardFlow {
         to: reward.status,
         count: reward.count,
         gold: reward.gold ?? null,
-        message,
       });
     }
   }

@@ -1,14 +1,17 @@
 import type { ProgressState, Reward } from '../../progress/domain/types.js';
 import type { ProgressWriter } from '../../progress/application/persistence.js';
-import { objectiveComplete } from '../domain/objectives.js';
+import { isLocalTaskObjective, objectiveComplete } from '../domain/objectives.js';
 import type { ObjectiveProgress, TaskRun } from '../domain/objectives.js';
 import {
   guildHistoryEntry,
-  guildHistoryLimit,
-  type GuildHistoryEntry,
   type GuildPreferences,
   type GuildRound,
 } from '../application/guildRound.js';
+import {
+  completedGuildTypes,
+  guildHistoryLimit,
+  type GuildProgress,
+} from '../domain/GuildProgress.js';
 import { bonusActivities, validateRewardSpecs } from '../domain/rewards.js';
 import type { BonusActivity, TaskCompletion } from '../domain/rewards.js';
 
@@ -25,13 +28,33 @@ interface TaskRewardLedger {
   effects: BonusEffect[];
 }
 
-export type TaskRewardProgress = ProgressState & {
-  taskRewards?: TaskRewardLedger;
-  taskRun?: TaskRun;
-  guildRound?: GuildRound;
-  guildPreferences?: GuildPreferences;
-  guildHistory?: readonly GuildHistoryEntry[];
-};
+export type TaskRewardProgress = ProgressState &
+  GuildProgress & {
+    taskRewards?: TaskRewardLedger;
+    /** Legacy single guild run; new writes use taskRuns. */
+    taskRun?: TaskRun;
+    taskRuns?: Record<string, TaskRun>;
+    guildRound?: GuildRound;
+    guildPreferences?: GuildPreferences;
+  };
+
+export const guildTaskKey = 'guild';
+const taskRunKeyPattern = /^[a-z][a-z0-9:-]{0,80}$/;
+
+export function taskRunFor(
+  state: Pick<TaskRewardProgress, 'taskRun' | 'taskRuns'>,
+  key: string,
+): TaskRun | undefined {
+  return state.taskRuns?.[key] ?? (key === guildTaskKey ? state.taskRun : undefined);
+}
+
+export function activeTaskRuns(
+  state: Pick<TaskRewardProgress, 'taskRun' | 'taskRuns'>,
+): readonly [string, TaskRun][] {
+  const runs = new Map(Object.entries(state.taskRuns ?? {}));
+  if (state.taskRun && !runs.has(guildTaskKey)) runs.set(guildTaskKey, state.taskRun);
+  return [...runs];
+}
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -58,7 +81,7 @@ function objective(value: unknown): value is ObjectiveProgress {
   if (value.kind === 'all' || value.kind === 'any')
     return Array.isArray(value.items) && value.items.length > 0 && value.items.every(objective);
   if (!timestamp(value.count) || !value.count) return false;
-  if (value.kind === 'page-text-delta')
+  if (value.kind === 'page-text-delta' || value.kind === 'page-block-delta')
     return (
       text(value.pageId) &&
       (value.direction === 'increase' || value.direction === 'decrease') &&
@@ -96,8 +119,7 @@ export function validateStoredTaskRun(
   const invalid = () => new Error('进度文件格式不正确（taskRun）');
   if (
     !object(run) ||
-    !text(accountId) ||
-    run.accountId !== accountId ||
+    (run.accountId !== null && (!text(accountId) || run.accountId !== accountId)) ||
     !text(run.id) ||
     !text(run.definitionId) ||
     !ids(run.editEventIds) ||
@@ -120,10 +142,15 @@ export function validateStoredTaskRun(
       ))
   )
     throw invalid();
-  try {
-    validateRewardSpecs(run.rewards as unknown as TaskRun['rewards']);
-  } catch {
-    throw invalid();
+  const local = run.accountId === null;
+  if (local) {
+    if (!isLocalTaskObjective(run.objective) || run.rewards.length) throw invalid();
+  } else {
+    try {
+      validateRewardSpecs(run.rewards as TaskRun['rewards']);
+    } catch {
+      throw invalid();
+    }
   }
   const recorded = ledger?.completedRuns.includes(run.id) ?? false;
   if (!objectiveComplete(run.objective)) {
@@ -133,13 +160,29 @@ export function validateStoredTaskRun(
   const completion = run.completion;
   if (
     !object(completion) ||
-    completion.accountId !== accountId ||
+    completion.accountId !== run.accountId ||
     completion.taskRunId !== run.id ||
     completion.completedAt !== run.observedAt ||
     JSON.stringify(completion.rewards) !== JSON.stringify(run.rewards) ||
-    !recorded
+    recorded === local
   )
     throw invalid();
+}
+
+export function validateStoredTaskRuns(
+  runs: unknown,
+  accountId: unknown,
+  ledger: TaskRewardLedger | undefined,
+): asserts runs is Record<string, TaskRun> {
+  const invalid = () => new Error('进度文件格式不正确（taskRuns）');
+  if (!object(runs) || Array.isArray(runs)) throw invalid();
+  const seen = new Set<string>();
+  for (const [key, run] of Object.entries(runs)) {
+    if (!taskRunKeyPattern.test(key)) throw invalid();
+    validateStoredTaskRun(run, accountId, ledger);
+    if (seen.has(run.id)) throw invalid();
+    seen.add(run.id);
+  }
 }
 
 export function validateTaskRewardLedger(value: unknown): asserts value is TaskRewardLedger {
@@ -256,39 +299,58 @@ export function stageTaskRewards(
 
 export function stageTaskUpdate(
   state: TaskRewardProgress,
-  update: { run: TaskRun; activityRewardIds?: readonly string[] },
+  update: { key: string; run: TaskRun; activityRewardIds?: readonly string[] },
 ): TaskRewardProgress {
+  if (!taskRunKeyPattern.test(update.key)) throw new Error('任务来源标识不正确');
   const run = structuredClone(update.run);
-  const current = state.taskRun;
+  const current = taskRunFor(state, update.key);
   if (
     current &&
     (current.id === run.id
       ? run.startedAt !== current.startedAt ||
         run.definitionId !== current.definitionId ||
+        run.accountId !== current.accountId ||
         run.observedAt < current.observedAt ||
         (current.completion !== undefined &&
           run.completion?.completedAt !== current.completion.completedAt)
       : !current.completion || !!run.completion)
   )
     throw new Error('任务进度已变更');
-  const next = stageTaskRewards(state, {
-    accountId: run.accountId,
-    activityRewardIds: update.activityRewardIds,
-    completion: run.completion,
-  });
+  const accountId = run.accountId ?? state.account;
+  const next = accountId
+    ? stageTaskRewards(state, {
+        accountId,
+        activityRewardIds: update.activityRewardIds,
+        completion: run.accountId === null ? undefined : run.completion,
+      })
+    : state;
   validateStoredTaskRun(run, next.account, next.taskRewards);
-  if (run.completion && !current?.completion && next.guildRound) {
+  let { guildHistory, guildCompletedTypes } = next;
+  if (update.key === guildTaskKey && run.completion && !current?.completion && next.guildRound) {
     const entry = guildHistoryEntry(next.guildRound, run.definitionId);
-    if (entry) next.guildHistory = [...(next.guildHistory ?? []), entry].slice(-guildHistoryLimit);
+    if (entry) {
+      guildCompletedTypes = completedGuildTypes(next, entry.type);
+      guildHistory = [
+        ...(guildHistory ?? []),
+        { ...entry, completedAt: run.completion.completedAt },
+      ].slice(-guildHistoryLimit);
+    }
   }
-  return { ...next, taskRun: run };
+  const { taskRun: legacy, ...rest } = next;
+  return {
+    ...rest,
+    ...(update.key !== guildTaskKey && legacy ? { taskRun: legacy } : {}),
+    taskRuns: { ...next.taskRuns, [update.key]: run },
+    guildHistory,
+    guildCompletedTypes,
+  };
 }
 
 /** Save the run and its rewards before publishing the updated account state. */
 export async function saveTaskUpdate(
   writer: Pick<ProgressWriter, 'save'>,
   state: TaskRewardProgress,
-  update: { run: TaskRun; activityRewardIds?: readonly string[] },
+  update: { key: string; run: TaskRun; activityRewardIds?: readonly string[] },
 ): Promise<TaskRewardProgress> {
   const snapshot = stageTaskUpdate(state, update);
   await writer.save(snapshot);

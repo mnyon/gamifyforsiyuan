@@ -2,6 +2,7 @@ import type { Timings } from '../../features/world/application/shared/Generation
 import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
 import { mapDebug } from '../MapDebug.js';
 import type { MapViewport } from './MapViewport.js';
+import type { MapSnapshot } from './types.js';
 
 /** Owns the status line, map viewport and collapsed chronicle DOM. */
 export class MapResultView {
@@ -13,7 +14,7 @@ export class MapResultView {
   constructor(
     private readonly panel: HTMLElement,
     private readonly viewport: MapViewport,
-    private readonly onShow: (svg: string) => void,
+    private readonly onShow: (svg: string, chronicle?: WorldChronicle) => void,
   ) {
     this.status = required(panel, '.map-status');
     this.chronicle = required(panel, '.map-chronicle') as HTMLDetailsElement;
@@ -25,6 +26,11 @@ export class MapResultView {
     this.status.textContent = message;
   }
 
+  showSnapshot(snapshot: MapSnapshot): void {
+    const { svg, pages, references, timings, summary, chronicle } = snapshot;
+    this.show(svg, pages, references, timings, true, summary, chronicle);
+  }
+
   show(
     svg: string,
     pages: number,
@@ -34,14 +40,15 @@ export class MapResultView {
     summary?: string,
     chronicle?: WorldChronicle,
   ): void {
-    this.onShow(svg);
     this.viewport.show(svg);
+    this.onShow(svg, chronicle);
     this.setChronicle(chronicle);
     mapDebug('show', {
       pages,
       references,
       cached,
       hitTargets: this.panel.querySelectorAll('.map-canvas [data-page-id]').length,
+      durationMs: Math.round(timings.draw ?? 0),
     });
     this.say(
       summary ??

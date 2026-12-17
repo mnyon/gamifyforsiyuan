@@ -25,16 +25,43 @@
 .identity h2 {
   font-size: 24px;
 }
+.dashboard-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 10px;
+}
+:host(:not(.mobile)) .dashboard-actions.is-connected,
+.cafe-lamp-icon {
+  display: none;
+}
+.dashboard-actions .cafe-entry {
+  width: auto;
+  padding-inline: 18px;
+  color: #422d21;
+  background: linear-gradient(100deg, #edc895, #f2dbb9);
+}
+.habitica-entry {
+  padding: 6px 3px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+.habitica-entry:hover {
+  color: var(--ink);
+}
 .identity .shop-entry {
-  width: 138px;
-  height: 120px;
+  width: 128px;
+  height: 110px;
 }
 .identity .shop-window {
-  height: 83px;
+  height: 76px;
 }
 .identity .shop-window img {
-  height: 79px;
-  width: 99px;
+  height: 73px;
+  width: 92px;
   left: 12px;
 }
 .identity .shop-plaque {
@@ -91,10 +118,11 @@
   bottom: 0;
 }
 .adventure {
-  padding: 0 22px;
+  --adventure-gutter: 22px;
+  padding: 0 var(--adventure-gutter);
 }
 .section-label {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 2px;
   color: var(--muted);
   margin: 16px 0 11px;
@@ -134,23 +162,26 @@
   height: 40px;
 }
 .skill small {
-  font-size: 9px;
+  font-size: 11px;
+}
+.skill > span:not(.skill-icon) {
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 .skill-unavailable {
-  font-size: 8px;
+  font-size: 11px;
   line-height: 1.4;
   color: #b29aa8;
   display: block;
   letter-spacing: 0;
 }
 .skill-guidance {
-  font-size: 9px;
+  margin: 6px 0 0;
   color: var(--muted);
-  line-height: 1.7;
-  margin: 11px 0 0;
+  font-size: 11px;
 }
 .empty-copy {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   grid-column: 1/-1;
 }
@@ -194,7 +225,7 @@
   background: none;
   border: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   padding: 5px 0;
 }
 .adventure-shop,
@@ -231,25 +262,26 @@
   padding: 8px;
   border-top: 1px solid #ffffff08;
 }
-.product-info b {
+.product-info > b {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 .product-info small {
-  font-size: 10px;
+  font-size: 11px;
   color: #eac787;
 }
 .product-info .gap {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.5;
   color: var(--muted);
   margin-top: 3px;
 }
 .shop-state,
 .adventure-status {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
   line-height: 1.7;
   overflow-wrap: anywhere;
@@ -263,10 +295,6 @@
 }
 .bag-tabs {
   gap: 2px;
-}
-.bag-tabs button {
-  font-size: 9px;
-  padding: 7px 1px;
 }
 .bag-tabs button[aria-pressed='true'] {
   background: linear-gradient(#53434b, #3c323d);
@@ -401,30 +429,27 @@
 .bag-title-art svg {
   max-width: 100%;
 }
-:host([data-theme='light']) .adventure {
-  --muted: #9a91ab;
-  color: #eeeaf7;
-}
-:host([data-theme='light']) .adventure-shop,
-:host([data-theme='light']) .adventure-bag {
+:host([data-theme='light']) :is(.adventure-shop, .adventure-bag, .skills) {
+  --ink: #eeeaf7;
+  --muted: #b4abc7;
+  --line: #ffffff1b;
+  --mint: #a8e8c9;
+  color: var(--ink);
+  color-scheme: dark;
   background: #211e30;
-  margin: 0 -22px;
-  padding: 18px 22px;
-  border-radius: 0 0 15px 15px;
+  border-radius: 10px;
 }
-:host([data-theme='light']) .skill-guidance {
-  color: #81778f;
-}
-:host([data-theme='light']) .adventure h2 {
-  color: #eeeaf7;
+:host([data-theme='light']) :is(.adventure-shop, .adventure-bag) {
+  margin: 0 calc(10px - var(--adventure-gutter)) 10px;
+  padding: 18px calc(var(--adventure-gutter) - 10px);
+  overflow: hidden;
 }
 @media (max-width: 400px) {
   .card {
     width: calc(100vw - 24px);
   }
   .adventure {
-    padding-left: 18px;
-    padding-right: 18px;
+    --adventure-gutter: 18px;
   }
   .vitals {
     padding-left: 18px;
@@ -513,77 +538,10 @@
 .adventure .skill:focus-visible {
   outline: 2px solid #b4e7ce;
 }
-.shop-gold {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.shop-gold .currency-label {
-  font-size: 9px;
-  color: var(--muted);
-}
 .coins .coins-art {
   width: 14px;
   height: 14px;
   object-fit: contain;
   image-rendering: pixelated;
   vertical-align: -3px;
-}
-.price {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.price-art {
-  width: 13px;
-  height: 13px;
-  object-fit: contain;
-  image-rendering: pixelated;
-  flex: none;
-}
-.price-value {
-  font-size: 11px;
-  font-weight: 500;
-  color: #eac787;
-  font-variant-numeric: tabular-nums;
-}
-.price-unit {
-  font-size: 9px;
-  color: var(--muted);
-}
-.product[data-currency='gems'] .price-value {
-  color: #a9d3fb;
-}
-.product[data-currency='gems'] .price-art {
-  width: 14px;
-  height: 14px;
-}
-.dialog-price {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: -4px 0 0;
-  font-size: 12px !important;
-  white-space: normal;
-}
-.dialog-price .dialog-price-label {
-  color: var(--muted);
-  font-size: 11px;
-}
-.dialog-price .price-value {
-  font-size: 14px;
-}
-.dialog-price .price-unit {
-  font-size: 10px;
-}
-.shop-retry {
-  margin-left: 6px;
-  padding: 2px 7px;
-  font: inherit;
-  font-size: 10px;
-  color: #b4e7ce;
-  background: none;
-  border: 1px solid #ffffff1a;
-  border-radius: 5px;
-  cursor: pointer;
 }

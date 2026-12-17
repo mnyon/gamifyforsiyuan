@@ -165,13 +165,86 @@ test('atlas fingerprint detects changed notes and is stable when unchanged', asy
     assert.equal(first.pageCount, 4);
     assert.equal(first.referenceCount, 6);
 
-    db.prepare(
-      "UPDATE blocks SET content='Page 1 renamed', updated='20260301000000' WHERE id=?",
-    ).run(id(1));
+    db.prepare("UPDATE blocks SET updated='20260301000000' WHERE id=?").run(id(1));
     const changed = await readNoteAtlasFingerprint(post);
     assert.equal(changed.pageCount, 4);
     assert.equal(changed.referenceCount, 6);
-    assert.notEqual(changed.digest, first.digest);
+    assert.equal(changed.structuralDigest, first.structuralDigest);
+    assert.equal(changed.digest, first.digest);
+    assert.notEqual(changed.contentDigest, first.contentDigest);
+
+    db.prepare('INSERT INTO blocks VALUES (?,?,?,?,?,?,?,?,?)').run(
+      id(5),
+      id(101),
+      'Page 5',
+      'd',
+      id(5),
+      '/Page 5',
+      '/' + id(5) + '.sy',
+      '20260101000000',
+      '20260201000000',
+    );
+    const structural = await readNoteAtlasFingerprint(post);
+    assert.equal(structural.pageCount, 5);
+    assert.notEqual(structural.structuralDigest, first.structuralDigest);
+    assert.notEqual(structural.digest, first.digest);
+  } finally {
+    db.close();
+  }
+});
+
+test('page metadata skips closed notebooks and fills aggregates for open pages', async () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`
+      CREATE TABLE blocks (id TEXT PRIMARY KEY, box TEXT, content TEXT, type TEXT, root_id TEXT,
+        hpath TEXT, path TEXT, created TEXT, updated TEXT);
+      CREATE TABLE refs (root_id TEXT, def_block_id TEXT);
+      CREATE TABLE spans (root_id TEXT, box TEXT, content TEXT, type TEXT);
+      CREATE TABLE assets (root_id TEXT, box TEXT, path TEXT);
+    `);
+    const block = db.prepare('INSERT INTO blocks VALUES (?,?,?,?,?,?,?,?,?)');
+    for (let n = 1; n <= 3; n++) {
+      const page = id(n);
+      const notebook = id(n === 3 ? 103 : 101);
+      block.run(
+        page,
+        notebook,
+        'Page ' + n,
+        'd',
+        page,
+        '/Page ' + n,
+        '/' + page + '.sy',
+        '20260101000000',
+        '20260201000000',
+      );
+      block.run(id(1000 + n), notebook, 'Body ' + n, 'p', page, '/Page ' + n, null, null, null);
+    }
+    db.prepare('INSERT INTO spans VALUES (?,?,?,?)').run(id(1), id(101), 'port', 'tag');
+    db.prepare('INSERT INTO spans VALUES (?,?,?,?)').run(id(3), id(103), 'closed', 'tag');
+    db.prepare('INSERT INTO assets VALUES (?,?,?)').run(id(2), id(101), 'assets/map.png');
+    db.prepare('INSERT INTO assets VALUES (?,?,?)').run(id(3), id(103), 'assets/closed.png');
+    const post: SiYuanPost = async (path, body) => {
+      if (path === '/api/notebook/lsNotebooks') {
+        return {
+          notebooks: [
+            { id: id(101), name: 'Open', closed: false },
+            { id: id(103), name: 'Closed', closed: true },
+          ],
+        };
+      }
+      return db.prepare((body as { stmt: string }).stmt).all();
+    };
+
+    const atlas = await collectNoteAtlas(post, { references: 'summary' });
+    assert.deepEqual(
+      atlas.pages.map((page) => page.id),
+      [id(1), id(2)],
+    );
+    assert.equal(atlas.pages[0].characters, 'Page 1'.length + 'Body 1'.length);
+    assert.deepEqual(atlas.pages[0].tags, ['port']);
+    assert.deepEqual(atlas.pages[0].blockCounts, { p: 1 });
+    assert.deepEqual(atlas.pages[1].assets, [{ path: 'assets/map.png', count: 1 }]);
   } finally {
     db.close();
   }

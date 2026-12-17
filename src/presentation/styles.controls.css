@@ -39,6 +39,51 @@
   color: var(--purple);
   text-decoration: none;
 }
+.connection-guide {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings .connection-guide a {
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.connection-help summary {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+.connection-help summary::-webkit-details-marker {
+  display: none;
+}
+.connection-help summary:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+.connection-tip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  top: calc(100% + 5px);
+  left: 0;
+  width: min(265px, 100%);
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 4px 16px #0005;
+  font-size: 11px;
+}
 .sound {
   display: flex;
   align-items: center;
@@ -74,6 +119,9 @@
   font-size: 11px;
   color: var(--mint);
   margin-top: 12px;
+}
+.form-status[data-error] {
+  color: var(--ink);
 }
 .toast {
   position: fixed;
@@ -130,6 +178,56 @@
     opacity: 0;
   }
 }
+.particles i.confetti {
+  width: var(--w);
+  height: var(--h);
+  border-radius: 1px;
+  background: var(--c);
+  font-size: 0;
+  opacity: 0;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--c) 55%, transparent);
+  animation: guild-confetti var(--duration) cubic-bezier(0.2, 0.7, 0.3, 1) var(--delay) both;
+}
+.particles .guild-flash {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 12%, currentColor 24%, transparent 70%);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.4);
+  animation: guild-flash 620ms ease-out both;
+}
+@keyframes guild-confetti {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg) scale(0.4);
+  }
+  10% {
+    opacity: 1;
+  }
+  38% {
+    opacity: 1;
+    transform: translate(var(--mx), var(--my)) rotate(var(--mr)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--ex), var(--ey)) rotate(var(--er)) scale(0.85);
+  }
+}
+@keyframes guild-flash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  18% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(7);
+  }
+}
 @keyframes arrive {
   from {
     opacity: 0;
@@ -142,7 +240,7 @@
 }
 :host([data-theme='light']) {
   --ink: #302a3f;
-  --muted: #81778f;
+  --muted: #706681;
   --panel: #fcfafd;
   --line: #35244712;
   --mint: #407f68;

@@ -18,6 +18,7 @@ export type Objective =
   | { kind: 'edit-blocks'; target: EditTarget; count: number }
   | { kind: 'change-characters'; target: EditTarget; metric: 'inserted' | 'deleted'; count: number }
   | { kind: 'page-text-delta'; pageId: string; direction: 'increase' | 'decrease'; count: number }
+  | { kind: 'page-block-delta'; pageId: string; direction: 'increase' | 'decrease'; count: number }
   | { kind: Group; items: readonly [Objective, ...Objective[]] };
 
 export interface TaskDefinition {
@@ -45,7 +46,7 @@ export type ObjectiveProgress =
       value: number;
     }
   | {
-      kind: 'page-text-delta';
+      kind: 'page-text-delta' | 'page-block-delta';
       pageId: string;
       direction: 'increase' | 'decrease';
       count: number;
@@ -54,7 +55,7 @@ export type ObjectiveProgress =
     };
 
 export interface TaskRun {
-  accountId: string;
+  accountId: string | null;
   id: string;
   definitionId: string;
   startedAt: number;
@@ -64,6 +65,14 @@ export interface TaskRun {
   editEventIds: readonly string[];
   pendingTodos?: readonly { id: string; since: number }[];
   completion?: TaskCompletion;
+}
+
+export function isLocalTaskObjective(objective: Objective | ObjectiveProgress): boolean {
+  if (objective.kind === 'page-text-delta' || objective.kind === 'page-block-delta') return true;
+  if (objective.kind !== 'complete-todos') return false;
+  return 'target' in objective
+    ? objective.target.kind === 'eligible-todos'
+    : objective.by === 'workspace';
 }
 
 export type TaskObservation =
@@ -84,7 +93,11 @@ export type TaskObservation =
       inserted: number;
       deleted: number;
     }
-  | { kind: 'page-text'; at: number; counts: ReadonlyMap<string, number | null> };
+  | {
+      kind: 'page-stats';
+      at: number;
+      stats: ReadonlyMap<string, { characters: number | null; blocks: number | null }>;
+    };
 
 export function objectiveComplete(progress: ObjectiveProgress): boolean {
   switch (progress.kind) {
@@ -140,9 +153,16 @@ function advance(progress: ObjectiveProgress, observation: TaskObservation): Obj
         progress.value + Math.min(progress.count - progress.value, observation[progress.metric]);
       return value === progress.value ? progress : { ...progress, value };
     }
-    case 'page-text-delta': {
+    case 'page-text-delta':
+    case 'page-block-delta': {
+      const page =
+        observation.kind === 'page-stats' ? observation.stats.get(progress.pageId) : undefined;
       const current =
-        observation.kind === 'page-text' ? observation.counts.get(progress.pageId) : undefined;
+        page === undefined
+          ? undefined
+          : progress.kind === 'page-text-delta'
+            ? page.characters
+            : page.blocks;
       if (current === undefined) return progress;
       const delta = current === null ? 0 : current - progress.baseline;
       const value = Math.max(0, progress.direction === 'increase' ? delta : -delta);
@@ -169,10 +189,11 @@ export function applyTaskObservation(run: TaskRun, observation: TaskObservation)
       throw new Error('任务编辑记录不正确');
     if ((!inserted && !deleted) || run.editEventIds.includes(id)) return run;
   }
-  if (observation.kind === 'page-text') {
-    for (const count of observation.counts.values())
-      if (count !== null && (!Number.isSafeInteger(count) || count < 0))
-        throw new Error('页面字符数不正确');
+  if (observation.kind === 'page-stats') {
+    for (const { characters, blocks } of observation.stats.values())
+      for (const count of [characters, blocks])
+        if (count !== null && (!Number.isSafeInteger(count) || count < 0))
+          throw new Error('页面统计不正确');
   }
   const objective = advance(run.objective, observation);
   const editEventIds =

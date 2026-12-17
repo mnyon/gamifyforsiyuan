@@ -1,5 +1,8 @@
 import { required } from '../elements.js';
-import { mapDebug } from '../MapDebug.js';
+import { mapDebug, type MapDebugTargetKind } from '../MapDebug.js';
+import type { WorldPoint, WorldRect } from '../../features/world/domain/SpatialPrimitives.js';
+
+const NOTE_HIT = '.map-hit[data-page-id]';
 
 export interface MapViewportOptions {
   openNote(pageId: string): boolean;
@@ -29,8 +32,10 @@ export class MapViewport {
     moved: boolean;
   };
   private suppressClick = false;
-  private lastHit?: string;
+  private lastHit?: Element;
   private mapSize?: { width: number; height: number };
+  private stageSize?: { width: number; height: number };
+  private regionFrame?: WorldRect;
   private observer?: ResizeObserver;
   private immersive = false;
 
@@ -61,16 +66,32 @@ export class MapViewport {
     return this.immersive;
   }
 
+  get isRegionFocused(): boolean {
+    return this.regionFrame !== undefined;
+  }
+
   setLoading(value: boolean): void {
     this.stage.classList.toggle('loading', value);
   }
 
   show(svg: string): void {
+    this.cancelPendingClick();
     this.hideTooltip();
+    this.regionFrame = undefined;
+    delete this.stage.dataset.mapScope;
     const holder = document.createElement('div');
     holder.className = 'map-canvas';
     holder.innerHTML = svg;
     const drawing = holder.querySelector('svg');
+    this.stage.removeAttribute('aria-description');
+    const noteHits = drawing?.querySelectorAll<SVGGElement>(NOTE_HIT);
+    if (noteHits?.length)
+      this.stage.setAttribute('aria-description', '用方向键选择地名，用回车或空格打开笔记。');
+    for (const hit of noteHits ?? []) {
+      hit.setAttribute('role', 'button');
+      hit.setAttribute('tabindex', '-1');
+      hit.setAttribute('aria-label', hit.getAttribute('data-title')?.trim() || '打开地图笔记');
+    }
     this.mapSize = {
       width: Number(drawing?.getAttribute('width')) || 640,
       height:
@@ -89,7 +110,11 @@ export class MapViewport {
   }
 
   clear(): void {
+    this.stage.removeAttribute('aria-description');
     this.viewport.replaceChildren();
+    delete this.stage.dataset.mapDetail;
+    delete this.stage.dataset.mapScope;
+    this.regionFrame = undefined;
     required(this.legend, '.map-legend-content').replaceChildren();
     this.legend.hidden = true;
     this.legend.open = this.immersive;
@@ -107,9 +132,49 @@ export class MapViewport {
   }
 
   resetView(): void {
+    if (this.regionFrame) {
+      this.focusRegion(this.regionFrame);
+      return;
+    }
     this.zoom = 1;
     this.panX = 0;
     this.panY = 0;
+    this.applyTransform();
+  }
+
+  focusRegion(frame: WorldRect): void {
+    this.regionFrame = frame;
+    this.stage.dataset.mapScope = 'region';
+    this.fitFrame(frame, 3.2);
+  }
+
+  fitReadingRoute(stations: readonly WorldPoint[]): void {
+    if (!this.mapSize || !stations.length) return;
+    const { width, height } = this.mapSize;
+    const xs = stations.map(({ x }) => x / width);
+    const ys = stations.map(({ y }) => y / height);
+    this.fitFrame(
+      {
+        minx: Math.min(...xs) - 0.09,
+        maxx: Math.max(...xs) + 0.09,
+        miny: Math.min(...ys) - 0.12,
+        maxy: Math.max(...ys) + 0.12,
+      },
+      2.6,
+    );
+  }
+
+  private fitFrame(frame: WorldRect, maxZoom: number): void {
+    this.zoom = Math.max(
+      1,
+      Math.min(maxZoom, 1 / Math.max(frame.maxx - frame.minx, frame.maxy - frame.miny)),
+    );
+    const width = this.stage.clientWidth;
+    const height = this.stage.clientHeight;
+    this.stageSize = { width, height };
+    this.panX = width * (0.5 - (this.zoom * (frame.minx + frame.maxx)) / 2);
+    this.panY = height * (0.5 - (this.zoom * (frame.miny + frame.maxy)) / 2);
+    this.clampPan();
     this.applyTransform();
   }
 
@@ -122,7 +187,7 @@ export class MapViewport {
     this.immersive = value;
     this.panel.classList.toggle('immersive', value);
     this.legend.open = value;
-    this.fullscreenButton.textContent = value ? '退出全屏' : '全屏';
+    this.fullscreenButton.textContent = value ? '还原' : '全屏';
     this.fullscreenButton.setAttribute('aria-label', value ? '退出全屏' : '全屏查看地图');
     mapDebug('fullscreen', { value });
     setTimeout(() => this.applyTransform(), 0);
@@ -154,13 +219,22 @@ export class MapViewport {
     const stageWidth = this.stage.clientWidth;
     const stageHeight = this.stage.clientHeight;
     if (!stageWidth || !stageHeight) return;
+    if (this.stageSize?.width && this.stageSize.height) {
+      this.panX *= stageWidth / this.stageSize.width;
+      this.panY *= stageHeight / this.stageSize.height;
+    }
+    this.stageSize = { width: stageWidth, height: stageHeight };
     const viewWidth = this.mapSize.width / this.zoom;
     const viewHeight = this.mapSize.height / this.zoom;
     const x = (-this.panX / this.zoom) * (this.mapSize.width / stageWidth);
     const y = (-this.panY / this.zoom) * (this.mapSize.height / stageHeight);
     svg.setAttribute('viewBox', `${x} ${y} ${viewWidth} ${viewHeight}`);
     const displayScale = Math.min(stageWidth / viewWidth, stageHeight / viewHeight);
-    this.stage.classList.toggle('map-labels-compact', displayScale < 0.85);
+    const detail = displayScale < 0.85 ? 'overview' : displayScale < 1.2 ? 'local' : 'full';
+    if (this.stage.dataset.mapDetail !== detail) {
+      this.stage.dataset.mapDetail = detail;
+      this.hideTooltip();
+    }
   }
 
   private clampPan(): void {
@@ -209,6 +283,53 @@ export class MapViewport {
     this.tooltip.replaceChildren();
   }
 
+  private openNote(pageId: string, startedAt: number): void {
+    const opened = this.options.openNote(pageId);
+    mapDebug('open-note', { opened, durationMs: Date.now() - startedAt });
+    if (!opened) this.options.say('无法打开对应笔记，请检查思源版本。');
+  }
+
+  private handleNoteKey(event: KeyboardEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const hit = target instanceof SVGGElement && target.matches(NOTE_HIT) ? target : null;
+    if (hit && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      const pageId = hit.getAttribute('data-page-id');
+      if (!event.repeat && pageId) this.openNote(pageId, Date.now());
+      return;
+    }
+    if (!hit && target !== this.stage) return;
+    const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+    const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+    if (!forward && !backward) return;
+    const bounds = this.stage.getBoundingClientRect();
+    const localized = this.stage.dataset.mapScope === 'region';
+    const layer = this.viewport.querySelector('.map-reading-route-layer') ?? this.viewport;
+    if (hit && !layer.contains(hit)) return;
+    const visible = Array.from(layer.querySelectorAll<SVGGElement>(NOTE_HIT)).filter((marker) => {
+      if (!marker.getClientRects().length) return false;
+      if (!localized || layer !== this.viewport) return true;
+      const { left, right, top, bottom } = marker.getBoundingClientRect();
+      return (
+        left < bounds.right && right > bounds.left && top < bounds.bottom && bottom > bounds.top
+      );
+    });
+    if (!visible.length) return;
+    event.preventDefault();
+    const index = hit ? visible.indexOf(hit) : -1;
+    const offset = forward ? 1 : -1;
+    const nextIndex = index < 0 ? (forward ? 0 : visible.length - 1) : index + offset;
+    const next = visible[(nextIndex + visible.length) % visible.length];
+    const marker = next.getBoundingClientRect();
+    const stage = this.stage.getBoundingClientRect();
+    const x = marker.left + marker.width / 2;
+    const y = marker.top + marker.height / 2;
+    if (x < stage.left || x > stage.right || y < stage.top || y > stage.bottom)
+      this.focusAt(x, y, this.zoom);
+    next.focus({ preventScroll: true });
+  }
+
   private showTooltip(target: Element, clientX: number, clientY: number): void {
     const title = target.getAttribute('data-title')?.trim();
     if (!title) {
@@ -248,7 +369,7 @@ export class MapViewport {
     );
     this.stage.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.canvas()) return;
-      if ((event.target as Element | null)?.closest?.('.map-zoom')) return;
+      if ((event.target as Element | null)?.closest?.('.map-zoom, .map-story-marker')) return;
       this.hideTooltip();
       this.drag = {
         pointerId: event.pointerId,
@@ -258,16 +379,18 @@ export class MapViewport {
         panY: this.panY,
         moved: false,
       };
-      this.stage.setPointerCapture(event.pointerId);
-      this.stage.classList.add('dragging');
     });
     this.stage.addEventListener('pointermove', (event) => {
       const drag = this.drag;
       if (!drag || drag.pointerId !== event.pointerId) return;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) > 3) drag.moved = true;
-      if (!drag.moved) return;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) <= 3) return;
+        drag.moved = true;
+        this.stage.setPointerCapture(event.pointerId);
+        this.stage.classList.add('dragging');
+      }
       this.panX = drag.panX + dx;
       this.panY = drag.panY + dy;
       this.clampPan();
@@ -298,22 +421,20 @@ export class MapViewport {
       }
       const target = (event.target as Element | null)?.closest?.('[data-page-id]');
       const pageId = target?.getAttribute('data-page-id');
+      const openStarted = Date.now();
       mapDebug('click', {
-        target: (event.target as Element | null)?.tagName ?? null,
-        pageId: pageId ?? null,
-        title: target?.getAttribute('data-title') ?? null,
+        hit: Boolean(target),
+        targetKind: targetKind(event.target),
       });
       if (event.detail > 1) return;
       if (!pageId) return;
       this.clickTimer = window.setTimeout(() => {
         this.clickTimer = undefined;
-        const opened = this.options.openNote(pageId);
-        mapDebug('open-note', { pageId, opened });
-        if (!opened) this.options.say('无法打开对应笔记，请检查思源版本。');
+        this.openNote(pageId, openStarted);
       }, 220);
     });
     this.stage.addEventListener('dblclick', (event) => {
-      if ((event.target as Element | null)?.closest?.('.map-zoom')) return;
+      if ((event.target as Element | null)?.closest?.('.map-zoom, .map-story-marker')) return;
       if (this.clickTimer) {
         clearTimeout(this.clickTimer);
         this.clickTimer = undefined;
@@ -326,7 +447,8 @@ export class MapViewport {
       const rect = target.getBoundingClientRect();
       this.focusAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 2.5);
       mapDebug('focus', {
-        title: target.getAttribute('data-title'),
+        hit: true,
+        targetKind: targetKind(target),
         zoom: 2.5,
       });
       event.preventDefault();
@@ -345,21 +467,20 @@ export class MapViewport {
         this.hideTooltip();
         return;
       }
-      const hit = target.getAttribute('data-page-id') + '|' + target.getAttribute('data-title');
-      if (hit !== this.lastHit) {
-        this.lastHit = hit;
+      if (target !== this.lastHit) {
+        this.lastHit = target;
         mapDebug('hit', {
-          tag: target.tagName,
-          pageId: target.getAttribute('data-page-id'),
-          title: target.getAttribute('data-title'),
-          meta: target.getAttribute('data-meta'),
+          hit: true,
+          targetKind: targetKind(target),
         });
       }
       this.showTooltip(target, event.clientX, event.clientY);
     });
     this.stage.addEventListener('pointerleave', () => this.hideTooltip());
     this.panel.addEventListener('keydown', (event) => {
-      if (this.panel.hidden) return;
+      if (this.panel.hidden || event.defaultPrevented || event.target instanceof HTMLSelectElement)
+        return;
+      this.handleNoteKey(event);
       if (event.key === '+' || event.key === '=') {
         event.preventDefault();
         this.zoomBy(1.25);
@@ -372,4 +493,13 @@ export class MapViewport {
       }
     });
   }
+}
+
+function targetKind(target: EventTarget | null): MapDebugTargetKind {
+  const element = target instanceof Element ? target : null;
+  if (element?.closest('.map-zoom')) return 'zoom';
+  if (element?.closest('.map-story-marker')) return 'story';
+  if (element?.closest('[data-page-id]')) return 'page';
+  if (element?.closest('svg')) return 'map';
+  return 'other';
 }

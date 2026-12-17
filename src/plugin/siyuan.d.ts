@@ -1,11 +1,27 @@
 /** The host supplies these APIs. Keep this contract limited to the APIs this plugin uses. */
 declare module 'siyuan' {
+  export interface ProtylePluginEventDetail {
+    protyle?: {
+      block?: {
+        rootID?: string;
+      };
+    };
+  }
   export class Plugin {
     name: string;
+    app: object;
     setting: { open(): void };
     eventBus: {
       on(name: 'ws-main', listener: (event: CustomEvent<{ cmd?: string }>) => void): void;
+      on(
+        name: 'loaded-protyle-static' | 'loaded-protyle-dynamic' | 'switch-protyle',
+        listener: (event: CustomEvent<ProtylePluginEventDetail>) => void,
+      ): void;
       off(name: 'ws-main', listener: (event: CustomEvent<{ cmd?: string }>) => void): void;
+      off(
+        name: 'loaded-protyle-static' | 'loaded-protyle-dynamic' | 'switch-protyle',
+        listener: (event: CustomEvent<ProtylePluginEventDetail>) => void,
+      ): void;
     };
     addIcons(svg: string): void;
     addDock(options: {
@@ -34,6 +50,11 @@ declare module 'siyuan' {
   }
   export function getFrontend(): string;
   export function openTabById(id: string): void;
+  export function openTab(options: {
+    app: Plugin['app'];
+    doc: { id: string; action: string[] };
+  }): void;
+  export function openMobileFileById(app: Plugin['app'], id: string): Promise<boolean>;
   export function toggleRightDock(show: boolean): void;
 }
 declare var siyuan:

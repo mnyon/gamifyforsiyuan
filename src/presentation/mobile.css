@@ -23,9 +23,9 @@
   padding-left: calc(16px + env(safe-area-inset-left));
   padding-right: calc(12px + env(safe-area-inset-right));
 }
-:host(.mobile) .icon.close {
-  width: 42px;
-  height: 42px;
+:host(.mobile) header .tools .icon {
+  width: 44px;
+  height: 44px;
 }
 :host(.mobile) .settings {
   padding: 20px calc(18px + env(safe-area-inset-left)) 26px calc(18px + env(safe-area-inset-right));
@@ -35,13 +35,37 @@
   padding: 12px;
 }
 :host(.mobile) .primary,
+:host(.mobile) .habitica-entry,
+:host(.mobile) .adventure .back,
+:host(.mobile) .bag-tabs button,
 :host(.mobile) .test-actions button {
   min-height: 44px;
+  min-width: 44px;
+}
+:host(.mobile) .connection-help summary {
+  width: 44px;
+  height: 44px;
 }
 :host(.mobile) .toast {
   right: calc(12px + env(safe-area-inset-right));
   bottom: calc(18px + env(safe-area-inset-bottom));
   max-width: calc(100vw - 24px);
+}
+:host(.mobile) .story-lamp {
+  display: none;
+}
+:host(.mobile) .cafe-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+:host(.mobile) .cafe-lamp-icon {
+  display: block;
+  flex: 0 0 12px;
+  height: 16px;
+  border: 2px solid #70432d;
+  border-block-width: 3px;
+  background: linear-gradient(90deg, #e59a53 25%, #ffe5a6 25% 75%, #e59a53 75%);
 }
 @keyframes mobile-rise {
   from {

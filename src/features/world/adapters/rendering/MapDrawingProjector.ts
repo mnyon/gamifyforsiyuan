@@ -1,8 +1,8 @@
 import type { WorldPoint } from '../../domain/SpatialPrimitives.js';
 import type { WorldMap } from '../../application/map/WorldMap.js';
-import { cullOverlappingLabels } from '../../application/labels/MapLabel.js';
 import type { MapDrawing, MapDrawingOptions } from '../../application/rendering/MapDrawing.js';
 import type { MapDrawingProjector } from '../../application/rendering/MapDrawingRepository.js';
+import { projectOcean } from './MapOceanProjector.js';
 
 const markerSize = (weight: number | undefined): number =>
   0.6 + 0.4 * Math.max(0, Math.min(1, weight ?? 1));
@@ -37,6 +37,10 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
       points.map((p) => map.extents.normalized(p));
 
     const contour = options.contours === false ? [] : map.contours.map(normalize);
+    const ocean =
+      options.textures === false || options.contours === false
+        ? undefined
+        : projectOcean(map.requireGraph(), map.requireHydrology().land, map.extents);
     const river = options.rivers === false ? [] : map.rivers.map(normalize);
     const slope =
       options.slopes === false
@@ -70,10 +74,10 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
     const texture =
       options.textures === false
         ? []
-        : map.terrainTextures.map((item) => ({
-            ...map.extents.normalized(item.position),
-            kind: item.kind,
-            strength: item.strength,
+        : map.terrainTextures.map(({ position, id: _id, ...mark }) => ({
+            ...mark,
+            ...map.extents.normalized(position),
+            ...(mark.kind === 'water' && { strokes: mark.strokes.map(normalize) }),
           }));
     const feature =
       options.landforms === false
@@ -98,7 +102,7 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
             x: map.extents.normalized(c.position).x,
             y: map.extents.normalized(c.position).y,
             r: 10 * markerScale * markerSize(c.weight),
-            name: c.name,
+            name: c.fullTitle ?? c.name,
             pageId: c.pageId,
             detail: detailFor(c),
           }));
@@ -109,42 +113,15 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
             x: map.extents.normalized(t.position).x,
             y: map.extents.normalized(t.position).y,
             r: 5 * markerScale * markerSize(t.weight),
-            name: t.name,
+            name: t.fullTitle ?? t.name,
             pageId: t.pageId,
             detail: detailFor(t),
           }));
 
-    let labels = options.labels === false ? [] : [...map.labels];
-    if (options.areaLabels === false) {
-      labels = labels.filter((l) => l.kind !== 'area');
-    }
-
-    // Keep text boxes inside the canvas even when every candidate was
-    // rejected because the marker sits on the border.
-    labels = labels.map((label) => {
-      const box = label.extents;
-      const marginX = (label.fontsize / map.imgWidth) * 2.0;
-      const marginY = (label.fontsize / map.imgHeight) * 2.2;
-      let dx = 0;
-      let dy = 0;
-      if (box.minx < marginX) dx = marginX - box.minx;
-      else if (box.maxx > 1 - marginX) dx = 1 - marginX - box.maxx;
-      if (box.miny < marginY) dy = marginY - box.miny;
-      else if (box.maxy > 1 - marginY) dy = 1 - marginY - box.maxy;
-      if (dx === 0 && dy === 0) return label;
-      return {
-        ...label,
-        position: { x: label.position.x + dx, y: label.position.y + dy },
-        extents: {
-          minx: box.minx + dx,
-          miny: box.miny + dy,
-          maxx: box.maxx + dx,
-          maxy: box.maxy + dy,
-        },
-      };
-    });
-    // Clamping can push two edge labels into each other; cull again.
-    labels = cullOverlappingLabels(labels);
+    const labels =
+      options.labels === false
+        ? []
+        : map.labels.filter((label) => options.areaLabels !== false || label.kind !== 'area');
 
     return {
       title: options.title ?? '笔记世界',
@@ -152,6 +129,7 @@ export class DefaultMapDrawingProjector implements MapDrawingProjector {
       height: map.imgHeight,
       drawScale,
       contour,
+      ...(ocean && { ocean }),
       river,
       slope,
       city,

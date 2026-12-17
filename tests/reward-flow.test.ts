@@ -145,7 +145,7 @@ test('new activity reward kinds use the existing durable Habitica queue', async 
   assert.equal(scores, 2);
 });
 
-test('the drain timer reconnects pending rewards and stops after bad credentials', async () => {
+test('the drain timer backs off reconnecting pending rewards after a temporary failure', async () => {
   const p = plugin(false);
   assert.equal(p.testMode, false);
   p.active = true;
@@ -167,15 +167,6 @@ test('the drain timer reconnects pending rewards and stops after bad credentials
   assert.ok(p.queueRetryAt > Date.now());
   await p.drainQueue();
   assert.equal(p.queueAttempts, 1);
-
-  p.connect = async () => {
-    throw new HabiticaError('User ID 或 API Token 不正确');
-  };
-  p.queueRetryAt = 0;
-  await p.drainQueue();
-  assert.equal(p.autoRetryBlocked, true);
-  await p.drainQueue();
-  assert.equal(p.autoRetryBlocked, true);
 });
 
 test('the drain timer sends through an existing client instead of reconnecting', async () => {

@@ -35,6 +35,11 @@ export function plugin(testBuild = true, extra: Record<string, unknown> = {}) {
     }),
     console,
     crypto: globalThis.crypto,
+    structuredClone,
+    TextEncoder,
+    TextDecoder,
+    Blob,
+    FormData,
     AbortSignal,
     setTimeout,
     clearTimeout,
@@ -63,7 +68,15 @@ export function plugin(testBuild = true, extra: Record<string, unknown> = {}) {
   });
   p.persist = async () => {};
   p.render = () => {};
-  p.view = viewStub({ feedback: () => {}, rewardFeedback: () => {} });
+  p.view = viewStub({
+    feedback: () => {},
+    rewardFeedback: () => {},
+    requestProgressRecovery: async () => 'backup',
+    progressRecoveryFailed: async () => {},
+    closeProgressRecovery: () => {},
+    cancelProgressRecovery: () => {},
+    destroy: () => {},
+  });
   p.user = { stats: { hp: 32, gp: 1 } };
   return p;
 }

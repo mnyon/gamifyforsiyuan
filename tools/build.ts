@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readStorySource } from './story-source.js';
 
+readStorySource();
 const root = fileURLToPath(new URL('../', import.meta.url));
 const testBuild = process.argv.includes('--test-mode');
 const out = path.join(root, 'dist', ...(testBuild ? ['test'] : []), 'gamify-for-siyuan');
 if (!path.resolve(out).startsWith(path.resolve(root, 'dist') + path.sep))
   throw Error('Invalid output directory');
-fs.rmSync(out, { recursive: true, force: true });
+fs.rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 fs.mkdirSync(out, { recursive: true });
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 const manifest = JSON.parse(read('plugin.json')) as { version: string; displayName?: unknown };
@@ -54,20 +56,26 @@ await build({
   loader: { '.css': 'text' },
   define: { __WORLD_WORKER_SOURCE__: JSON.stringify(worldWorkerSource) },
 });
-for (const file of [
-  'plugin.json',
-  'README.md',
-  'README.zh-CN.md',
-  'docs/Document.md',
-  'icon.svg',
-  'icon.png',
-  'preview.png',
-  'THIRD-PARTY-NOTICES.md',
-  'LICENSE',
-  'LICENSE-HABITICA.txt',
-]) {
+const packageFiles = new Map<string, string>([
+  ...[
+    'plugin.json',
+    'README.md',
+    'README.zh-CN.md',
+    'docs/Document.md',
+    'docs/world/LICENSE.md',
+    'icon.svg',
+    'icon.png',
+    'preview.png',
+    'THIRD-PARTY-NOTICES.md',
+    'LICENSE',
+    'LICENSE-HABITICA.txt',
+  ].map((file): [string, string] => [file, file]),
+  ['licenses/delaunator.txt', 'node_modules/delaunator/LICENSE'],
+  ['licenses/robust-predicates.txt', 'node_modules/robust-predicates/LICENSE'],
+]);
+for (const [file, source] of packageFiles) {
   fs.mkdirSync(path.dirname(path.join(out, file)), { recursive: true });
-  fs.copyFileSync(path.join(root, file), path.join(out, file));
+  fs.copyFileSync(path.join(root, source), path.join(out, file));
 }
 if (testBuild) {
   manifest.displayName = {
@@ -86,16 +94,7 @@ fs.writeFileSync(
 const files = [
   'index.js',
   'index.css',
-  'plugin.json',
-  'README.md',
-  'README.zh-CN.md',
-  'docs/Document.md',
-  'icon.svg',
-  'icon.png',
-  'preview.png',
-  'THIRD-PARTY-NOTICES.md',
-  'LICENSE',
-  'LICENSE-HABITICA.txt',
+  ...packageFiles.keys(),
   ...fs.readdirSync(path.join(out, 'images')).map((name) => 'images/' + name),
   ...fs.readdirSync(path.join(out, 'assets')).map((name) => 'assets/' + name),
 ];

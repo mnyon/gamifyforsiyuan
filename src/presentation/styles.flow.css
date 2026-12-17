@@ -6,7 +6,8 @@
   padding: 0 22px;
 }
 .flow-state {
-  color: var(--muted);
+  color: var(--ink);
+  font-weight: 600;
   letter-spacing: 0.08em;
 }
 .flow-band {

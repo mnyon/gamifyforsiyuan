@@ -4,7 +4,11 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,11 +19,23 @@ jobs:
       - run: npm run benchmark:world -- --assert
       - run: npm run build
       - run: npm run build:test
+      - name: Verify browser behavior with fictional data
+        shell: bash
+        env:
+          GAMIFY_BROWSER_CHANNEL: msedge
+        run: |
+          npm run verify:activity
+          npm run verify:chronicle
+          npm run verify:semantic
+          npm run verify:map
+          npm run verify:story
       - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
         with:
           name: gamify-for-siyuan
           path: dist/package.zip
       - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
         with:
           name: gamify-for-siyuan-test
           path: dist/package-test.zip

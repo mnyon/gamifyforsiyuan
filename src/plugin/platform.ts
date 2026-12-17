@@ -3,12 +3,12 @@
 // Probe capabilities, never sniff user agents. The presentation layer reads
 // the .mobile class projection applied by the composition root instead of
 // importing this module (no upward dependency).
-import { getFrontend } from 'siyuan';
+import * as siyuan from 'siyuan';
 
 /** Official frontend label, kept safe for diagnostics and capability decisions. */
 export function frontendKind(): string {
   try {
-    return getFrontend();
+    return siyuan.getFrontend();
   } catch {
     return 'unknown';
   }
@@ -16,7 +16,28 @@ export function frontendKind(): string {
 
 /** SiYuan's official frontend detection: mobile app and mobile browser. */
 export function isMobileFrontend(): boolean {
-  return ['mobile', 'browser-mobile'].includes(getFrontend());
+  return ['mobile', 'browser-mobile'].includes(siyuan.getFrontend());
+}
+
+/** Open in the running SiYuan client, including when it is hosted in a browser. */
+export function openSiYuanBlock(app: siyuan.Plugin['app'], id: string): boolean {
+  const globalOpen = (globalThis as { openTabById?: (id: string) => void }).openTabById;
+  if (typeof globalOpen === 'function') {
+    globalOpen(id);
+    return true;
+  }
+  if (typeof siyuan.openTabById === 'function') {
+    siyuan.openTabById(id);
+    return true;
+  }
+  if (isMobileFrontend()) {
+    if (typeof siyuan.openMobileFileById !== 'function') return false;
+    void siyuan.openMobileFileById(app, id);
+    return true;
+  }
+  if (typeof siyuan.openTab !== 'function') return false;
+  siyuan.openTab({ app, doc: { id, action: ['cb-get-hl'] } });
+  return true;
 }
 
 /** Some mobile WebViews do not expose Web Locks; without them we assume a

@@ -2,11 +2,15 @@ import type { NoteAtlas } from '../../features/world/domain/NoteAtlas.js';
 import type { ChronicleFacts } from '../../features/world/application/chronicle/ChronicleFacts.js';
 import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
 import type { Timings } from '../../features/world/application/shared/GenerationTelemetry.js';
-import type { MapCache } from '../../features/world/application/cache/MapCache.js';
+import type { CachedMap, MapCache } from '../../features/world/application/cache/MapCache.js';
 import {
   mapCacheKey,
   mapFingerprintCacheKey,
 } from '../../features/world/application/cache/MapCache.js';
+import {
+  planMapRefresh,
+  type MapRefreshPlan,
+} from '../../features/world/application/cache/MapRefreshPolicy.js';
 import { mapErrorKind, mapErrorMessage, type MapErrorPhase } from '../MapError.js';
 import { mapDebug } from '../MapDebug.js';
 import {
@@ -16,6 +20,7 @@ import {
   readNoteLinksBetween,
   toWorldMapCommand,
   type GenerateWorldMapCommand,
+  type NoteAtlasFingerprint,
   type WorldMapGenerator,
 } from '../../features/world/index.js';
 import type { WorldWorkerClient } from '../../features/world/worker/WorldWorkerClient.js';
@@ -51,6 +56,8 @@ export interface MapOpenFlowOptions {
   setLoading(value: boolean): void;
   clear(): void;
   clearChronicle(): void;
+  scheduleRefresh(plan: MapRefreshPlan): void;
+  markRefreshed(): void;
 }
 
 type Chronicle = WorldChronicle | undefined;
@@ -69,7 +76,12 @@ function snapshot(
 export class MapOpenFlow {
   constructor(private readonly options: MapOpenFlowOptions) {}
 
-  async open(force: boolean, active: () => boolean, signal: AbortSignal): Promise<void> {
+  async open(
+    force: boolean,
+    active: () => boolean,
+    signal: AbortSignal,
+    runOptions: { preserveOnFailure?: boolean } = {},
+  ): Promise<void> {
     const options = this.options;
     const overallStarted = Date.now();
     const report = (
@@ -86,7 +98,35 @@ export class MapOpenFlow {
         ...detail,
       });
     let phase: MapErrorPhase = 'collect';
+    let displayedCache = false;
+    let latestCache: CachedMap | undefined;
+    let fingerprintState: NoteAtlasFingerprint | undefined;
     try {
+      if (!force) {
+        const staleStarted = Date.now();
+        const latest = await options.cache.loadLatest();
+        latestCache = latest;
+        if (!active()) return;
+        if (latest) {
+          options.setCommand(latest.command);
+          const chronicle = renderMapChronicle(latest.chronicleFacts);
+          const pages = latest.pages ?? latest.command?.semantics?.settlements.length ?? 0;
+          const references = latest.references ?? latest.command?.semantics?.routes.length ?? 0;
+          options.setSnapshot(snapshot(latest.svg, latest.timings, pages, references, chronicle));
+          options.show(
+            latest.svg,
+            pages,
+            references,
+            latest.timings,
+            true,
+            '显示上次地图，正在检查更新…',
+            chronicle,
+          );
+          displayedCache = true;
+          mapDebug('stale-cache-hit', { pages, references });
+          report('cache', staleStarted, 'ok', { cached: true, pages, references });
+        }
+      }
       const seedStarted = Date.now();
       const seedState = await options.worldSeed.loadOrCreate();
       report('seed', seedStarted, seedState.enabled ? 'ok' : 'failed');
@@ -107,6 +147,7 @@ export class MapOpenFlow {
           shouldStop: () => !active(),
         });
         if (!active()) return;
+        fingerprintState = fingerprint;
         fingerprintDigest = fingerprint.digest;
         report('fingerprint', fingerprintStarted, 'ok', {
           pages: fingerprint.pageCount,
@@ -118,38 +159,54 @@ export class MapOpenFlow {
           seed: seedState.seed,
           ...semanticCache,
         });
-        if (!force) {
+        if (!force && fingerprint.pageCount > 0) {
           const cacheStarted = Date.now();
           const cached = await options.cache.load(fingerprintKey);
           if (!active()) return;
           if (cached) {
+            const plan = planMapRefresh(cached.fingerprint, fingerprint, {
+              now: Date.now(),
+              lastRefreshedAt: cached.storedAt,
+            });
+            const summary =
+              plan.action === 'schedule'
+                ? plan.change.kind === 'content'
+                  ? '已从缓存加载 · 稍后更新地图'
+                  : '已从缓存加载 · 地图结构有更新，稍后刷新…'
+                : plan.reason === 'content-current'
+                  ? '已从缓存加载 · 正文变化不影响地图结构'
+                  : undefined;
             options.setCommand(cached.command);
             const chronicle = renderMapChronicle(cached.chronicleFacts);
             const next = snapshot(
               cached.svg,
               cached.timings,
-              fingerprint.pageCount,
-              fingerprint.referenceCount,
+              cached.pages ?? fingerprint.pageCount,
+              cached.references ?? fingerprint.referenceCount,
               chronicle,
             );
             options.setSnapshot(next);
             options.show(
               cached.svg,
-              fingerprint.pageCount,
-              fingerprint.referenceCount,
+              cached.pages ?? fingerprint.pageCount,
+              cached.references ?? fingerprint.referenceCount,
               cached.timings,
               true,
-              undefined,
+              summary,
               chronicle,
             );
             mapDebug('fingerprint-cache-hit', {
-              pages: fingerprint.pageCount,
-              references: fingerprint.referenceCount,
+              pages: cached.pages ?? fingerprint.pageCount,
+              references: cached.references ?? fingerprint.referenceCount,
             });
+            options.scheduleRefresh(plan);
+            if (plan.action === 'schedule') {
+              mapDebug('refresh-scheduled', { durationMs: plan.delayMs });
+            }
             report('cache', cacheStarted, 'ok', {
               cached: true,
-              pages: fingerprint.pageCount,
-              references: fingerprint.referenceCount,
+              pages: cached.pages ?? fingerprint.pageCount,
+              references: cached.references ?? fingerprint.referenceCount,
             });
             return;
           }
@@ -158,6 +215,34 @@ export class MapOpenFlow {
             pages: fingerprint.pageCount,
             references: fingerprint.referenceCount,
           });
+          if (latestCache) {
+            const plan = planMapRefresh(latestCache.fingerprint, fingerprint, {
+              now: Date.now(),
+              lastRefreshedAt: latestCache.storedAt,
+              optionsChanged:
+                latestCache.key !== fingerprintKey &&
+                latestCache.fingerprint?.structuralDigest === fingerprint.structuralDigest,
+            });
+            if (plan.action === 'none') {
+              options.say('地图结构未变，继续使用上次地图。');
+            } else if (plan.action === 'schedule') {
+              options.say(
+                plan.change.kind === 'content'
+                  ? '正文有变化，地图结构未变；稍后按需更新。'
+                  : '地图结构有变化，将在空闲时更新…',
+              );
+              mapDebug('refresh-scheduled', { durationMs: plan.delayMs });
+            }
+            options.scheduleRefresh(plan);
+            if (plan.action !== 'immediate') {
+              report('cache', cacheStarted, 'ok', {
+                cached: true,
+                pages: latestCache.pages ?? fingerprint.pageCount,
+                references: latestCache.references ?? fingerprint.referenceCount,
+              });
+              return;
+            }
+          }
         }
         mapDebug('fingerprint-miss', {
           pages: fingerprint.pageCount,
@@ -168,8 +253,12 @@ export class MapOpenFlow {
         if ((error as Error).name === 'AbortError') throw error;
         report('fingerprint', fingerprintStarted, 'failed', { kind: mapErrorKind(error) });
         mapDebug('fingerprint-failed', {
-          message: error instanceof Error ? error.message : String(error),
+          errorKind: mapErrorKind(error),
         });
+        if (!force && latestCache) {
+          options.say('暂时无法检查地图更新，先显示上次地图。');
+          return;
+        }
       }
       if (!active()) return;
 
@@ -192,6 +281,7 @@ export class MapOpenFlow {
         options.setAtlas(undefined);
         options.hideFilters();
         options.say('没有采集到笔记，无法生成地图。');
+        options.markRefreshed();
         return;
       }
       options.setAtlas(atlas);
@@ -218,15 +308,15 @@ export class MapOpenFlow {
           const next = snapshot(
             cached.svg,
             cached.timings,
-            atlas.pages.length,
-            atlas.referenceCount ?? atlas.references.length,
+            cached.pages ?? atlas.pages.length,
+            cached.references ?? atlas.referenceCount ?? atlas.references.length,
             chronicle,
           );
           options.setSnapshot(next);
           options.show(
             cached.svg,
-            atlas.pages.length,
-            atlas.referenceCount ?? atlas.references.length,
+            cached.pages ?? atlas.pages.length,
+            cached.references ?? atlas.referenceCount ?? atlas.references.length,
             cached.timings,
             true,
             undefined,
@@ -240,12 +330,16 @@ export class MapOpenFlow {
               Date.now(),
               cached.command,
               cached.chronicleFacts,
+              cached.pages ?? atlas.pages.length,
+              cached.references ?? atlas.referenceCount ?? atlas.references.length,
+              fingerprintState,
             );
           report('cache', cacheStarted, 'ok', {
             cached: true,
             pages: atlas.pages.length,
             references: atlas.referenceCount ?? atlas.references.length,
           });
+          options.markRefreshed();
           return;
         }
         report('cache', cacheStarted, 'ok', {
@@ -356,10 +450,19 @@ export class MapOpenFlow {
         Date.now(),
         command,
         generated.chronicleFacts,
+        atlas.pages.length,
+        atlas.referenceCount ?? atlas.references.length,
+        fingerprintState,
       );
+      options.markRefreshed();
     } catch (error) {
       if (!active()) return;
       report(phase, overallStarted, 'failed', { kind: mapErrorKind(error) });
+      if (displayedCache || runOptions.preserveOnFailure) {
+        options.setLoading(false);
+        options.say(mapErrorMessage(error, { phase }) + '；仍显示上次地图。');
+        return;
+      }
       options.clear();
       options.clearChronicle();
       options.setLoading(false);

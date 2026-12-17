@@ -1,0 +1,149 @@
+/* Blocking progress recovery dialog. */
+.progress-recovery {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 24px;
+  background: #100d18e8;
+  color: var(--ink);
+  backdrop-filter: blur(8px);
+}
+.progress-recovery[hidden] {
+  display: none;
+}
+.progress-recovery-card {
+  width: min(760px, 100%);
+  padding: 28px;
+  border: 1px solid #d7a55a66;
+  border-radius: 18px;
+  background: var(--panel, #211b2b);
+  box-shadow: 0 28px 90px #0008;
+}
+.progress-recovery-kicker {
+  margin: 0 0 8px;
+  color: #e3b96d;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.progress-recovery h2 {
+  margin: 0 0 10px;
+  font-size: 22px;
+}
+.progress-recovery p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.75;
+}
+.progress-recovery-reason {
+  color: #f1d39a !important;
+  font-weight: 600;
+}
+.progress-recovery-candidates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+.progress-recovery-candidates article {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #ffffff08;
+}
+.progress-recovery-candidates article.is-unavailable {
+  opacity: 0.58;
+}
+.progress-recovery-name {
+  color: var(--ink) !important;
+  font-size: 14px !important;
+  font-weight: 700;
+}
+.progress-recovery-state {
+  color: #9bd9b1 !important;
+  font-size: 10px !important;
+  font-weight: 700;
+}
+.is-unavailable .progress-recovery-state,
+.progress-recovery-problem {
+  color: #e7a09b !important;
+}
+.progress-recovery dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 12px;
+  margin: 13px 0;
+  font-size: 11px;
+}
+.progress-recovery dt {
+  color: var(--muted);
+}
+.progress-recovery dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.progress-recovery-problem {
+  min-height: 18px;
+  font-size: 10px !important;
+}
+.progress-recovery button {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #d7a55a88;
+  border-radius: 9px;
+  background: #d7a55a18;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.progress-recovery button:hover:not(:disabled) {
+  border-color: #e7c17d;
+  background: #d7a55a2c;
+}
+.progress-recovery button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+.progress-recovery-safety {
+  display: grid;
+  gap: 5px;
+  padding: 13px 15px;
+  border-left: 3px solid #d7a55a;
+  background: #d7a55a10;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.7;
+}
+.progress-recovery-safety strong {
+  color: #f1d39a;
+}
+.progress-recovery-status {
+  min-height: 18px;
+  margin-top: 14px !important;
+  color: #f0c67b !important;
+}
+@media (max-width: 640px) {
+  .progress-recovery {
+    align-items: start;
+    padding: 10px;
+  }
+  .progress-recovery-card {
+    padding: 20px 16px;
+  }
+  .progress-recovery-candidates {
+    grid-template-columns: 1fr;
+  }
+  .progress-recovery button {
+    min-height: 46px;
+  }
+}

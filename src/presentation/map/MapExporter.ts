@@ -36,7 +36,7 @@ export class MapExporter {
       this.options.say('请先生成地图。');
       return;
     }
-    this.downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), 'note-world.svg');
+    downloadMapFile(new Blob([svg], { type: 'image/svg+xml' }), 'note-world.svg');
     this.options.say('已导出 SVG。');
   }
 
@@ -70,7 +70,7 @@ export class MapExporter {
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('PNG 编码失败');
-      this.downloadBlob(blob, 'note-world.png');
+      downloadMapFile(blob, 'note-world.png');
       this.options.say('已导出 PNG。');
     } catch {
       this.options.say('PNG 导出失败，请改用 SVG。');
@@ -96,10 +96,7 @@ export class MapExporter {
       const generated = await this.options.generate(command, (message) =>
         this.options.say(message),
       );
-      this.downloadBlob(
-        new Blob([generated.svg], { type: 'image/svg+xml' }),
-        'note-world-large.svg',
-      );
+      downloadMapFile(new Blob([generated.svg], { type: 'image/svg+xml' }), 'note-world-large.svg');
       this.options.say('已导出大图 SVG。');
     } catch {
       this.options.say('大图导出失败，请稍后重试。');
@@ -108,18 +105,17 @@ export class MapExporter {
     }
   }
 
-  exportSnapshot(): void {
-    const command = this.options.currentCommand();
+  exportSnapshot(command = this.options.currentCommand()): void {
     if (!command) {
       this.options.say('请先生成地图。');
       return;
     }
     const snapshot = createWorldSnapshot(command);
-    this.downloadBlob(
+    downloadMapFile(
       new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }),
       'note-world.snapshot.json',
     );
-    mapDebug('snapshot-export', { seed: command.seed });
+    mapDebug('snapshot-export');
     this.options.say('已导出快照（seed + semantics + options）。');
   }
 
@@ -153,22 +149,22 @@ export class MapExporter {
 </html>`);
     win.document.close();
     win.focus();
-    mapDebug('print', { title: rawTitle });
+    mapDebug('print');
     setTimeout(() => win.print(), 300);
     this.options.say('已打开打印视图。');
   }
+}
 
-  private downloadBlob(blob: Blob, filename: string): void {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.hidden = true;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+export function downloadMapFile(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function escapeHtml(text: string): string {

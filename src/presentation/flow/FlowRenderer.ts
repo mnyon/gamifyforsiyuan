@@ -80,6 +80,20 @@ export function drawFlow(
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
+  const quiet = 1 - clamp01((flow.intensity - 0.12) / 0.26);
+  if (quiet > 0) {
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 2) {
+      const y = center + Math.sin((x / width) * Math.PI * 3 - time * 0.35) * 5;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    const quietInk = theme === 'light' ? mixHex(palette.mid, '#24212e', 0.48) : palette.highlight;
+    ctx.strokeStyle = rgba(quietInk, quiet * 0.9);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
   for (let i = motion.count - 1; i >= 0; i--) {
     const base = center + (i - (motion.count - 1) / 2) * motion.spacing;
     const points: Array<{ x: number; y: number; width: number }> = [];

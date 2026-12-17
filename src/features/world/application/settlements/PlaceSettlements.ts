@@ -55,6 +55,7 @@ export class PlaceSettlementsUseCase {
     map.cities = placed.cities.map((city, i) => ({
       ...city,
       name: semanticCities[i]?.title ?? names.settlementNames[i * 2] ?? `City ${i + 1}`,
+      fullTitle: semanticCities[i]?.fullTitle,
       territoryName:
         (semanticCities[i] && regionNames.get(semanticCities[i].regionId)) ??
         names.territoryNames[i] ??
@@ -74,6 +75,7 @@ export class PlaceSettlementsUseCase {
         semanticTowns[i]?.title ??
         names.settlementNames[placed.cities.length * 2 + i] ??
         `Town ${i + 1}`,
+      fullTitle: semanticTowns[i]?.fullTitle,
       pageId: semanticTowns[i]?.pageId,
       regionId: semanticTowns[i]?.regionId,
       regionName: (semanticTowns[i] && regionNames.get(semanticTowns[i].regionId)) ?? undefined,

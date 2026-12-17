@@ -92,8 +92,8 @@ npm run deploy -- --to "<工作空间>/data/plugins/gamify-for-siyuan"
 地图交互的示例实现：
 
 ```ts
-mapDebug('click', { target, pageId, title });
-mapDebug('open-note', { pageId, opened });
+mapDebug('click', { hit: true, targetKind: 'page' });
+mapDebug('open-note', { opened: true, durationMs: 238 });
 ```
 
 日志保存在：
@@ -113,10 +113,14 @@ copy(JSON.stringify(window.__gamifyMapLog, null, 2))
 然后把结果贴回来。这样能同时看到：
 
 - 事件是否触发
-- 命中元素是什么
-- 页面 ID/标题是否存在
+- 命中的是页面、故事标记、缩放控件还是地图背景
+- 笔记本、标签、页面和引用的数量
 - 打开笔记是否返回成功
 - 是否走了缓存或后台任务
+- 失败的错误类别和耗时
+
+`mapDebug()` 只接受源码中列出的脱敏字段，并在写入前再次按白名单过滤。不要传入
+页面 ID、块 ID、笔记标题、正文、标签原文、筛选 ID、种子或原始错误文本。
 
 ### 适用场景
 
@@ -127,16 +131,18 @@ copy(JSON.stringify(window.__gamifyMapLog, null, 2))
 
 埋点应保持低噪声：只在状态变化时记录，不要在每个 `pointermove` 上刷日志。
 
-地图缓存可查看 `fingerprint-cache-hit`、`fingerprint-miss` 和
-`fingerprint-failed`。它们分别表示轻量指纹命中、内容已变化需要完整采集，
-以及当前内核不支持该优化而回退到正常采集。
+地图缓存可查看 `stale-cache-hit`、`fingerprint-cache-hit`、`fingerprint-miss`、
+`fingerprint-failed`、`refresh-scheduled` 和 `refresh-started`。
+`stale-cache-hit` 表示已经先显示上次地图，随后才做指纹校验；`fingerprint-miss`
+表示进入刷新策略，`refresh-scheduled` 记录延迟毫秒数，`refresh-started` 表示后台
+刷新真正开始；`fingerprint-failed` 表示当前内核不支持该优化而回退。
 
 ### 地图开发者命令
 
 地图打开后，控制台可使用：
 
 ```js
-window.__gamifyMapDev.refresh();
+window.__gamifyMapDev.refresh(); // 强制立即刷新，忽略智能延迟和冷却
 window.__gamifyMapDev.resetView();
 window.__gamifyMapDev.exportSvg();
 window.__gamifyMapDev.exportPng();
@@ -163,7 +169,7 @@ window.__gamifyMapDev.mapMode(); // 查看当前模式
 4. 推送与版本一致的 `v版本号` 标签。Release 工作流会安装锁定依赖、执行完整检查、构建正式包，并创建附带安装包的草稿 Release。
 5. 核对草稿内容和安装包后再发布。
 
-普通提交和 PR 也会执行完整检查并生成正式、测试两个安装包。本地打包不会创建标签或发布 Release。
+普通提交和 PR 在 Linux 和 Windows 上执行完整检查、地图基准、两种构建及使用虚构数据的浏览器检查。冒险面板的原画验证依赖 Habitica 公共素材服务器，保留为本地验证。CI 上传 Linux 构建的正式、测试两个安装包。本地打包不会创建标签或发布 Release。
 
 ## 本地诊断日志
 
@@ -180,7 +186,7 @@ window.__gamifyMapDev.mapMode(); // 查看当前模式
 
 启动会记录 `writer.started`、每个阶段的 `writer.stage`、`writer.ready`，失败时记录带 `stage`、错误 `kind`、耗时和稳定支持码的 `writer.failed`。界面的启动错误会附带类似 `GM-WRITER-PROGRESS-TIMEOUT` 的诊断码，便于用户直接回传。
 
-思源文件、SQL 和 Habitica 请求会以 `transport` 事件记录归一化端点、超时配置、耗时、HTTP 状态和结果；只记录失败请求和慢请求，避免刷屏。Todo 扫描、奖励结算与重连、活动账本、连接状态、光标抑制原因和金币效果也会写入结构化事件。地图打开和筛选以 `map` 事件记录 `seed`、`semantic`、`fingerprint`、`cache`、`collect`、`references`、`generate`、`render` 阶段，不记录页面 ID 或标题。连续 60 秒内相同来源、类型、操作和名称的错误合并为一条，用 `count` 与 `lastAt` 表示次数和最后发生时间。
+思源文件、SQL 和 Habitica 请求会以 `transport` 事件记录归一化端点、超时配置、耗时、HTTP 状态和结果；只记录失败请求和慢请求，避免刷屏。Todo 扫描、奖励结算与重连、活动账本、连接状态、光标抑制原因和金币效果也会写入结构化事件。编辑进入进度链路时记录 `edit.tracked`；若因插件卸载、非主写窗口或持久化失败被安全跳过，则记录 `edit.skipped` 及 `reason`。持久化失败和经主文件/备份校验确认的外部进度更新造成的自动奖励暂停分别记录为 `progress.blocked` 的 `persist-failed` 与 `external-change`；校验读取本身失败记录为 `progress.verify` 错误，不会仅凭存储通知暂停写入。地图打开和筛选以 `map` 事件记录 `seed`、`semantic`、`fingerprint`、`cache`、`collect`、`references`、`generate`、`render` 阶段，不记录页面 ID 或标题。连续 60 秒内相同来源、类型、操作和名称的错误合并为一条，用 `count` 与 `lastAt` 表示次数和最后发生时间。
 
 开发时可在 Console 搜索 `[gamify] diagnostic`，也可按导出文件的 `at` 时间戳关联事件。非发布环境还可以使用：
 
@@ -190,4 +196,4 @@ window.__gamifyDiagnostics.export();
 window.__gamifyDiagnostics.download();
 ```
 
-导出只包含结构化诊断，凭据、笔记内容、块 ID、请求体、响应体和原始错误文本不进入导出文件。
+导出只包含结构化诊断，凭据、笔记内容、块 ID、请求体、响应体和原始错误文本不进入导出文件。奖励审计 `reward-audit.json` 也只写入固定动作、奖励状态和汇总字段。旧版本留下的审计自由文本会在下一次成功写入时移除。

@@ -4,6 +4,9 @@ import { refreshTaskText, startTask } from '../src/features/task/application/run
 import { applyTaskObservation } from '../src/features/task/domain/objectives.js';
 import type { Objective, TaskRun } from '../src/features/task/domain/objectives.js';
 import type { BlockRef, PageRef, TaskScope, TodoItem } from '../src/features/task/domain/types.js';
+import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
+import { stageTaskUpdate } from '../src/features/task/adapters/TaskRewardQueue.js';
+import { parseProgress } from '../src/features/progress/adapters/progressSchema.js';
 
 const block: BlockRef = {
   id: 'todo',
@@ -22,6 +25,7 @@ const start = { accountId: 'player', id: 'run-1', startedAt: 100 };
 
 function fixture() {
   let count = 100;
+  let blocks = 1;
   const textReads: string[] = [];
   const todoScopes: Array<TaskScope | undefined> = [];
   const source = {
@@ -41,7 +45,7 @@ function fixture() {
     },
     async getPageTextStats(id: string) {
       textReads.push(id);
-      return { blockCount: 1, characterCount: count };
+      return { blockCount: blocks, characterCount: count };
     },
   };
   return {
@@ -50,6 +54,9 @@ function fixture() {
     textReads,
     setCount(value: number) {
       count = value;
+    },
+    setBlocks(value: number) {
+      blocks = value;
     },
   };
 }
@@ -210,4 +217,87 @@ test('a missing page cannot start or complete a page text objective', async () =
   present = true;
   characterCount = 0;
   assert.equal((await refreshTaskText(notes, missing, 102)).completion?.completedAt, 102);
+});
+
+test('page block delta completes only when the requested blocks disappear', async () => {
+  const { source, setBlocks } = fixture();
+  setBlocks(3);
+  let run = await startTask(
+    source,
+    {
+      id: 'remove-block',
+      rewards: [],
+      objective: {
+        kind: 'page-block-delta',
+        pageId: 'page',
+        direction: 'decrease',
+        count: 1,
+      },
+    },
+    { accountId: null, id: 'run-block', startedAt: 100 },
+  );
+  assert.ok(run);
+  assert.deepEqual(run.objective, {
+    kind: 'page-block-delta',
+    pageId: 'page',
+    direction: 'decrease',
+    count: 1,
+    baseline: 3,
+    value: 0,
+  });
+  setBlocks(2);
+  run = await refreshTaskText(source, run, 101);
+  assert.equal(run.objective.kind === 'page-block-delta' && run.objective.value, 1);
+  assert.equal(run.completion?.completedAt, 101);
+  assert.deepEqual(run.completion?.rewards, []);
+});
+
+test('task runs from different sources coexist in one progress document', () => {
+  const base = {
+    ...newProgress(),
+    account: 'player',
+  };
+  const guild: TaskRun = {
+    accountId: 'player',
+    id: 'guild-run',
+    definitionId: 'guild-task',
+    startedAt: 100,
+    observedAt: 100,
+    objective: {
+      kind: 'change-characters',
+      candidateIds: [],
+      by: 'workspace',
+      count: 10,
+      metric: 'inserted',
+      value: 0,
+    },
+    rewards: [{ kind: 'habitica-score', count: 1 }],
+    editEventIds: [],
+  };
+  const story: TaskRun = {
+    accountId: null,
+    id: 'story-run',
+    definitionId: 'story:trail-partner:first',
+    startedAt: 101,
+    observedAt: 101,
+    objective: {
+      kind: 'page-block-delta',
+      pageId: 'page',
+      direction: 'decrease',
+      count: 1,
+      baseline: 3,
+      value: 0,
+    },
+    rewards: [],
+    editEventIds: [],
+  };
+  const next = stageTaskUpdate(stageTaskUpdate(base, { key: 'guild', run: guild }), {
+    key: 'story:trail-partner:first',
+    run: story,
+  });
+  assert.equal(next.taskRuns?.guild?.id, 'guild-run');
+  assert.equal(next.taskRuns?.['story:trail-partner:first']?.id, 'story-run');
+  assert.equal(next.taskRun, undefined);
+  const restored = parseProgress(JSON.parse(JSON.stringify(next)));
+  assert.equal(restored.taskRuns?.['story:trail-partner:first']?.id, 'story-run');
 });

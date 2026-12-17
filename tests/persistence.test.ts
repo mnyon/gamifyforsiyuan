@@ -6,6 +6,7 @@ import { ActivityProgress } from '../src/features/progress/domain/ActivityProgre
 import { parseProgress } from '../src/features/progress/adapters/progressSchema.js';
 import { ProgressWriter } from '../src/features/progress/application/persistence.js';
 import { SiYuanProgressRepository as ProgressStorage } from '../src/features/progress/adapters/SiYuanProgressRepository.js';
+import { ProgressStorageCorruptError } from '../src/features/progress/adapters/progressBackup.js';
 import { SiYuanConnectionRepository as ConnectionStorage } from '../src/features/connection/adapters/SiYuanConnectionRepository.js';
 
 const now = new Date(2026, 10, 20, 12).getTime();
@@ -98,7 +99,7 @@ test('invalid document never reaches a write, and null/array JSON cannot initial
       'gamify-for-siyuan',
       stubFetch(async () => ({ ok: true, status: 200, json: async () => value })),
     );
-    await assert.rejects(store.read(), /不正确/);
+    await assert.rejects(store.read(), ProgressStorageCorruptError);
   }
 });
 

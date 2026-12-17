@@ -21,7 +21,6 @@ import type { ActivityLedgerSnapshot } from '../features/progress/domain/Activit
 import type { FeedbackContext, ViewOptions } from '../presentation/types.js';
 import { required } from '../presentation/elements.js';
 import { Plugin, toggleRightDock } from 'siyuan';
-import * as siyuanApi from 'siyuan';
 import { ProgressWriter } from '../features/progress/application/persistence.js';
 import { LocalCredentialsRepository } from '../features/connection/adapters/LocalCredentialsRepository.js';
 import { GamifyView } from '../presentation/GamifyView.js';
@@ -31,6 +30,7 @@ import {
   isMobileFrontend,
   supportsWebLocks,
   applyMobileTaskQuirk,
+  openSiYuanBlock,
 } from './platform.js';
 import { HABITICA_ICON } from '../presentation/icon.js';
 import { CoinSkinPreferences } from '../presentation/coin-skins/CoinSkinPreferences.js';
@@ -38,6 +38,7 @@ import { TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
 import { EditTracker } from '../features/progress/presentation/EditTracker.js';
 import { HabiticaClient } from '../adapters/habitica/HabiticaClient.js';
+import { SiYuanTaskAdapter } from '../adapters/siyuan/SiYuanTaskAdapter.js';
 import { RewardAuditLog } from '../features/progress/adapters/RewardAuditLog.js';
 import {
   Diagnostics,
@@ -48,6 +49,7 @@ import {
   type WriterStage,
 } from './Diagnostics.js';
 import { reportPluginError } from './errorReporting.js';
+import { beginPluginShutdown } from './pluginShutdown.js';
 import { DiagnosticFlow } from './diagnosticFlow.js';
 import { WriterFlow } from './writerFlow.js';
 import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
@@ -57,11 +59,20 @@ import { SiYuanWorldLayoutStore } from '../features/world/adapters/siyuan/SiYuan
 import { AdventureFlow } from './adventureFlow.js';
 import { ConnectionFlow } from './connectionFlow.js';
 import { GuildFlow } from './guildFlow.js';
+import { TaskRunFlow } from './taskRunFlow.js';
 import { ProgressFlow } from './progressFlow.js';
 import { RewardFlow } from './rewardFlow.js';
 import { ActivityLedgerFlow } from './activityLedgerFlow.js';
 import { createEngine, readTestState as readPersistedTestState } from './testFlow.js';
 import { ViewFlow } from './viewFlow.js';
+import { Story } from '../features/story/application/Story.js';
+import { DEFAULT_STORY_CONTENT } from '../features/story/application/DefaultStoryContent.js';
+import { LocalStoryStore } from '../features/story/adapters/LocalStoryStore.js';
+import { LocalReadingStateStore } from '../features/story/adapters/LocalReadingStateStore.js';
+import { ReadingFlow } from './readingFlow.js';
+import { ReadingDirector } from '../features/story/application/ReadingDirector.js';
+import { SiYuanReadingSignalReader } from '../adapters/siyuan/SiYuanReadingSignalReader.js';
+import { SiYuanKernelClient } from '../adapters/siyuan/SiYuanKernelClient.js';
 
 export default class GamifyForSiYuan extends Plugin {
   disposed = false;
@@ -90,6 +101,9 @@ export default class GamifyForSiYuan extends Plugin {
   engine!: TodoProgress;
   activity!: ActivityProgress;
   activityLedger?: ActivityLedgerSnapshot;
+  readingFlow?: ReadingFlow;
+  readingStore?: LocalReadingStateStore;
+  readingDirector?: ReadingDirector;
   progressStorage?: ProgressStorage;
   progressWriter?: ProgressWriter;
   audit?: RewardAuditLog;
@@ -101,7 +115,8 @@ export default class GamifyForSiYuan extends Plugin {
   shops: AdventureSnapshot['shops'] = null;
   private readonly adventureFlow = new AdventureFlow(this);
   private readonly connectionFlow = new ConnectionFlow(this);
-  readonly guildFlow = new GuildFlow(this);
+  readonly guildFlow = new GuildFlow(this, new SiYuanTaskAdapter());
+  readonly taskRunFlow = new TaskRunFlow(this, new SiYuanTaskAdapter());
   private readonly progressFlow = new ProgressFlow(this);
   private readonly rewardFlow = new RewardFlow(this);
   readonly activityLedgerFlow = new ActivityLedgerFlow(this);
@@ -124,6 +139,8 @@ export default class GamifyForSiYuan extends Plugin {
   lastReconcileMessage = '';
   scanTimer?: ReturnType<typeof setTimeout>;
   activitySaveTimer?: ReturnType<typeof setTimeout>;
+  persistenceInFlight?: Promise<void>;
+  unloadPersistence?: Promise<void>;
   lastScan = 0;
   lastScanOutcome: 'idle' | 'ok' | 'failed' = 'idle';
   lastScanDurationMs: number | null = null;
@@ -136,20 +153,30 @@ export default class GamifyForSiYuan extends Plugin {
   writerStage?: WriterStage;
   writerFailedStage?: WriterStage;
   writerFailureCode?: string;
+  get guildRewardAccount(): string | null {
+    return this.client ? (this.engine?.state.account ?? null) : null;
+  }
+
+  get savedGuildCommissionCompleted(): boolean {
+    return this.progressFlow.savedGuildCommissionCompleted;
+  }
+
+  get savedGuildHistory() {
+    return this.progressFlow.savedGuildHistory;
+  }
+
+  get savedGuildCompletedTypes() {
+    return this.progressFlow.savedGuildCompletedTypes;
+  }
+
   createView(options: ViewOptions): GamifyView {
     return new GamifyView(options);
   }
   openNote(pageId: string): boolean {
-    const globalOpen = (globalThis as { openTabById?: (id: string) => void }).openTabById;
-    if (typeof globalOpen === 'function') {
-      globalOpen(pageId);
-      return true;
-    }
-    if (typeof siyuanApi.openTabById === 'function') {
-      siyuanApi.openTabById(pageId);
-      return true;
-    }
-    return false;
+    return openSiYuanBlock(this.app, pageId);
+  }
+  now(): number {
+    return Date.now();
   }
   // --- Host lifecycle and initialization ---------------------------------
 
@@ -162,9 +189,22 @@ export default class GamifyForSiYuan extends Plugin {
     )
       return;
     this.storeKey = `gamify-for-siyuan:${globalThis.siyuan?.config?.system?.workspaceDir || location.origin}`;
+    this.testMode = TEST_BUILD;
+    this.readingStore = new LocalReadingStateStore(
+      this.testMode ? this.storeKey + ':test' : this.storeKey,
+      localStorage,
+      supportsWebLocks() ? navigator.locks : undefined,
+    );
+    this.readingFlow = new ReadingFlow(this, this.readingStore);
+    this.readingDirector = new ReadingDirector(
+      this.readingStore,
+      new SiYuanReadingSignalReader(new SiYuanKernelClient()),
+      { now: () => this.now() },
+      { next: () => Math.random() },
+    );
+    this.readingFlow.start();
     this.localCredentials = new LocalCredentialsRepository(this.storeKey);
     this.credentials = this.localCredentials.read();
-    this.testMode = TEST_BUILD;
     this.isMobile = isMobileFrontend();
     const platform = this.isMobile ? 'mobile' : 'desktop';
     if (!this.testMode) {
@@ -195,7 +235,10 @@ export default class GamifyForSiYuan extends Plugin {
     }
     this.view = this.createView({
       css: PLUGIN_CSS,
-      onConnect: (value) => this.connect(value),
+      onConnect: async (value) => {
+        await this.connect(value);
+        return this.user?.profile?.name || undefined;
+      },
       onSound: (value) => {
         this.credentials.sound = value;
         this.saveCredentials();
@@ -207,6 +250,20 @@ export default class GamifyForSiYuan extends Plugin {
       mapCache: new SiYuanMapCacheStore(this.name),
       worldSeed: new SiYuanWorldSeedStore(this.name),
       worldLayout: new SiYuanWorldLayoutStore(this.name),
+      resolveCafe: () => this.readingDirector?.resolveCafe() ?? Promise.resolve(undefined),
+      readingDirector: this.readingDirector,
+      story: new Story(
+        new LocalStoryStore(
+          this.testMode ? this.storeKey + ':test' : this.storeKey,
+          localStorage,
+          supportsWebLocks() ? navigator.locks : undefined,
+        ),
+        DEFAULT_STORY_CONTENT,
+        () => ({
+          guildCommissionCompleted: this.savedGuildCommissionCompleted,
+          guildCompletedTypes: this.savedGuildCompletedTypes,
+        }),
+      ),
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),
       onExportDiagnostics: this.diagnostics ? () => this.exportDiagnostics() : undefined,
@@ -334,7 +391,13 @@ export default class GamifyForSiYuan extends Plugin {
   }
 
   async persist() {
-    return this.progressFlow.persist();
+    const pending = this.progressFlow.persist();
+    this.persistenceInFlight = pending;
+    try {
+      await pending;
+    } finally {
+      if (this.persistenceInFlight === pending) this.persistenceInFlight = undefined;
+    }
   }
   credentialsRepository() {
     return (this.localCredentials ||= new LocalCredentialsRepository(this.storeKey));
@@ -343,6 +406,7 @@ export default class GamifyForSiYuan extends Plugin {
     this.credentialsRepository().write(this.credentials);
   }
   recordEdits(edits: BlockEdit[], now: number) {
+    this.readingFlow?.recordEdit();
     this.progressFlow.recordEdits(edits, now);
   }
   // --- Adventurers Guild --------------------------------------------------
@@ -364,6 +428,10 @@ export default class GamifyForSiYuan extends Plugin {
   async connect(value: Credentials) {
     return this.connectionFlow.connect(value);
   }
+
+  async refreshHabitica() {
+    return this.connectionFlow.refresh();
+  }
   // --- Reward queue and reconciliation -----------------------------------
 
   async flushRewards() {
@@ -376,6 +444,10 @@ export default class GamifyForSiYuan extends Plugin {
 
   startQueueTimer() {
     this.rewardFlow.startQueueTimer();
+  }
+
+  stopQueueTimer() {
+    this.rewardFlow.stopQueueTimer();
   }
 
   async drainQueue() {
@@ -432,33 +504,14 @@ export default class GamifyForSiYuan extends Plugin {
   }
   makeEngine(state: unknown) {
     const made = createEngine(state, this.testMode);
+    this.progressFlow.acceptSavedProgress(made.engine.state);
     this.testRows = made.testRows;
     return made.engine;
   }
   onDataChanged() {
-    this.storageFailed = true;
-    this.message = '收到其他设备更新的进度，自动奖励已暂停；请只保留一台主设备，并重新启用插件。';
-    this.progressWriter?.stop(new Error(this.message));
-    this.render();
+    return this.progressFlow.verifyExternalProgressChange();
   }
   onunload() {
-    this.diagnosticFlow.dispose();
-    if (this.activitySaveTimer && !this.storageFailed) this.persist().catch(() => {});
-    clearTimeout(this.activitySaveTimer);
-    this.editing?.stop();
-    this.activityLedgerFlow.stop();
-    this.disposed = true;
-    clearInterval(this.timer);
-    this.rewardFlow.stopQueueTimer();
-    clearTimeout(this.scanTimer);
-    void this.audit?.flush();
-    this.taskObserver?.disconnect();
-    if (this.click) document.removeEventListener('click', this.click, true);
-    if (this.dockClick) document.removeEventListener('click', this.dockClick, true);
-    if (this.ws) this.eventBus.off('ws-main', this.ws);
-    this.view?.destroy();
-    this.lockAbort?.abort();
-    this.releaseLock?.();
-    this.mobileTaskStyle?.remove();
+    beginPluginShutdown(this);
   }
 }

@@ -75,7 +75,7 @@ test('migrated use cases depend only on their application contracts and domain',
 });
 
 test('migrated domain and application cannot reach browser or network globals', () => {
-  for (const feature of ['progress', 'connection', 'companion', 'task'])
+  for (const feature of ['progress', 'connection', 'companion', 'task', 'story'])
     for (const layer of ['domain', 'application']) {
       const directory = 'src/features/' + feature + '/' + layer;
       for (const file of fs.readdirSync(directory)) {

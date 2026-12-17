@@ -2,6 +2,7 @@ import type { NoteAtlas } from '../../domain/NoteAtlas.js';
 import type { GenerateWorldMapCommand } from '../generation/ChartSpec.js';
 import { parseChronicleFacts, type ChronicleFacts } from '../chronicle/ChronicleFacts.js';
 import type { Timings } from '../shared/GenerationTelemetry.js';
+import { parseMapFingerprint, type MapFingerprint } from './MapFingerprint.js';
 import {
   createWorldSnapshot,
   parseWorldSnapshot,
@@ -25,10 +26,15 @@ export interface MapFingerprintKeyOptions {
 }
 
 export interface CachedMap {
+  key: string;
+  storedAt: number;
   svg: string;
   timings: Timings;
   command?: GenerateWorldMapCommand;
   chronicleFacts?: ChronicleFacts;
+  pages?: number;
+  references?: number;
+  fingerprint?: MapFingerprint;
 }
 
 export interface CachedMapDocument {
@@ -39,6 +45,9 @@ export interface CachedMapDocument {
   timings: Timings;
   snapshot?: WorldSnapshot;
   chronicleFacts?: ChronicleFacts;
+  pages?: number;
+  references?: number;
+  fingerprint?: MapFingerprint;
 }
 
 export interface MapCacheStore {
@@ -49,6 +58,7 @@ export interface MapCacheStore {
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 const MAX_CACHED_SVG = 2 * 1024 * 1024;
+const MAP_CACHE_REVISION = 'map-v24';
 
 function feed(hash: number, value: string): number {
   let next = hash;
@@ -68,7 +78,7 @@ const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  */
 export function mapCacheKey(atlas: NoteAtlas, options: MapCacheKeyOptions): string {
   let hash = FNV_OFFSET;
-  hash = feed(hash, 'map-v16');
+  hash = feed(hash, MAP_CACHE_REVISION);
   hash = feed(hash, `${options.width}x${options.height}:${options.seed ?? ''}`);
   hash = feed(hash, `mode:${options.mode ?? 'seed'}:${options.layoutDigest ?? ''}`);
   hash = feed(hash, `refs:${atlas.referenceCount ?? atlas.references.length}`);
@@ -110,7 +120,7 @@ export function mapFingerprintCacheKey(
   options: MapFingerprintKeyOptions,
 ): string {
   let hash = FNV_OFFSET;
-  hash = feed(hash, 'map-v16:fast');
+  hash = feed(hash, `${MAP_CACHE_REVISION}:fast`);
   hash = feed(hash, `${options.width}x${options.height}`);
   hash = feed(hash, `seed:${options.seed ?? ''}`);
   hash = feed(hash, `mode:${options.mode ?? 'seed'}:${options.layoutDigest ?? ''}`);
@@ -126,6 +136,9 @@ export class MapCache {
     storedAt: number;
     command?: GenerateWorldMapCommand;
     chronicleFacts?: ChronicleFacts;
+    pages?: number;
+    references?: number;
+    fingerprint?: MapFingerprint;
   };
 
   constructor(
@@ -140,10 +153,15 @@ export class MapCache {
       return undefined;
     }
     return {
+      key: this.entry.key,
+      storedAt: this.entry.storedAt,
       svg: this.entry.svg,
       timings: this.entry.timings,
       command: this.entry.command,
       ...(this.entry.chronicleFacts ? { chronicleFacts: this.entry.chronicleFacts } : {}),
+      ...(this.entry.pages !== undefined ? { pages: this.entry.pages } : {}),
+      ...(this.entry.references !== undefined ? { references: this.entry.references } : {}),
+      ...(this.entry.fingerprint ? { fingerprint: this.entry.fingerprint } : {}),
     };
   }
 
@@ -154,8 +172,21 @@ export class MapCache {
     now = Date.now(),
     command?: GenerateWorldMapCommand,
     chronicleFacts?: ChronicleFacts,
+    pages?: number,
+    references?: number,
+    fingerprint?: MapFingerprint,
   ): void {
-    this.entry = { key, svg, timings, storedAt: now, command, chronicleFacts };
+    this.entry = {
+      key,
+      svg,
+      timings,
+      storedAt: now,
+      command,
+      chronicleFacts,
+      pages,
+      references,
+      fingerprint,
+    };
   }
 
   async load(key: string, now = Date.now()): Promise<CachedMap | undefined> {
@@ -172,12 +203,54 @@ export class MapCache {
       storedAt: cached.storedAt,
       command: cached.snapshot?.command,
       chronicleFacts: cached.chronicleFacts,
+      pages: cached.pages,
+      references: cached.references,
+      fingerprint: cached.fingerprint,
     };
     return {
+      key: cached.key,
+      storedAt: cached.storedAt,
       svg: cached.svg,
       timings: cached.timings,
       command: cached.snapshot?.command,
       ...(cached.chronicleFacts ? { chronicleFacts: cached.chronicleFacts } : {}),
+      ...(cached.pages !== undefined ? { pages: cached.pages } : {}),
+      ...(cached.references !== undefined ? { references: cached.references } : {}),
+      ...(cached.fingerprint ? { fingerprint: cached.fingerprint } : {}),
+    };
+  }
+
+  /**
+   * Read the last good map without validating the current note fingerprint.
+   * Callers show it immediately and then revalidate in the background.
+   */
+  async loadLatest(now = Date.now()): Promise<CachedMap | undefined> {
+    if (this.entry && now - this.entry.storedAt <= this.ttlMs) {
+      return {
+        key: this.entry.key,
+        storedAt: this.entry.storedAt,
+        svg: this.entry.svg,
+        timings: this.entry.timings,
+        command: this.entry.command,
+        ...(this.entry.chronicleFacts ? { chronicleFacts: this.entry.chronicleFacts } : {}),
+        ...(this.entry.pages !== undefined ? { pages: this.entry.pages } : {}),
+        ...(this.entry.references !== undefined ? { references: this.entry.references } : {}),
+        ...(this.entry.fingerprint ? { fingerprint: this.entry.fingerprint } : {}),
+      };
+    }
+    if (!this.store) return undefined;
+    const cached = parseCachedMap(await this.store.read().catch(() => null));
+    if (!cached || now - cached.storedAt > this.ttlMs) return undefined;
+    return {
+      key: cached.key,
+      storedAt: cached.storedAt,
+      svg: cached.svg,
+      timings: cached.timings,
+      command: cached.snapshot?.command,
+      ...(cached.chronicleFacts ? { chronicleFacts: cached.chronicleFacts } : {}),
+      ...(cached.pages !== undefined ? { pages: cached.pages } : {}),
+      ...(cached.references !== undefined ? { references: cached.references } : {}),
+      ...(cached.fingerprint ? { fingerprint: cached.fingerprint } : {}),
     };
   }
 
@@ -188,8 +261,11 @@ export class MapCache {
     now = Date.now(),
     command?: GenerateWorldMapCommand,
     chronicleFacts?: ChronicleFacts,
+    pages?: number,
+    references?: number,
+    fingerprint?: MapFingerprint,
   ): Promise<void> {
-    this.set(key, svg, timings, now, command, chronicleFacts);
+    this.set(key, svg, timings, now, command, chronicleFacts, pages, references, fingerprint);
     if (!this.store) return;
     await this.store
       .write({
@@ -200,6 +276,9 @@ export class MapCache {
         timings,
         snapshot: command ? createWorldSnapshot(command) : undefined,
         chronicleFacts,
+        pages,
+        references,
+        fingerprint,
       })
       .catch(() => undefined);
   }
@@ -237,6 +316,13 @@ function parseCachedMap(value: unknown): CachedMapDocument | undefined {
   const chronicleFacts =
     value.chronicleFacts === undefined ? undefined : parseChronicleFacts(value.chronicleFacts);
   if (value.chronicleFacts !== undefined && !chronicleFacts) return undefined;
+  const pages = optionalCount(value.pages);
+  const references = optionalCount(value.references);
+  if (value.pages !== undefined && pages === undefined) return undefined;
+  if (value.references !== undefined && references === undefined) return undefined;
+  const fingerprint =
+    value.fingerprint === undefined ? undefined : parseMapFingerprint(value.fingerprint);
+  if (value.fingerprint !== undefined && !fingerprint) return undefined;
   const timings: Timings = {};
   for (const [stage, ms] of Object.entries(value.timings)) {
     if (typeof ms !== 'number' || !Number.isFinite(ms)) return undefined;
@@ -250,5 +336,13 @@ function parseCachedMap(value: unknown): CachedMapDocument | undefined {
     timings,
     snapshot,
     chronicleFacts,
+    pages,
+    references,
+    fingerprint,
   };
+}
+
+function optionalCount(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }

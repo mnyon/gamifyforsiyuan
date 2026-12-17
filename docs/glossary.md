@@ -14,11 +14,18 @@
 | reward receipt | 奖励持久化收据，用于防止重复打分和跨日核对。 |
 | reward queue | 待发送奖励及其 `queued` / `sending` / `sent` / `uncertain` 状态。 |
 | timed bonus | 任务完成后限时生效的额外打分额度。 |
-| Guild / 冒险家协会 | 每日三选一任务委托面板。 |
+| Guild / 冒险家协会 | 可连续抽取的三选一任务委托面板；完成当前委托后可立即抽取下一轮。 |
+| 协会印记 | 首次完成某类协会委托后在工作空间永久保留的记录。 |
 | guild round | 当日候选、已跳过卡片和重抽状态。 |
 | offer | 一张可领取的委托卡。 |
 | task run | 已领取并正在推进的任务实例。 |
 | objective | 任务验收目标，如完成 Todo、编辑块或净字数变化。 |
+| ReadingItem | 咖啡馆或地图角色指向的一篇阅读邀约；没有目标、完成状态或 Habitica 奖励。 |
+| ReadingWindow | 当前设备最近浏览页面的有界窗口，只保存页面 ID、时间和打开/编辑次数。 |
+| cafe presence | 咖啡馆当前时段的冻结角色与 ReadingItem；同一时段内不重新抽取。 |
+| map presence | 地图角色当前的冻结阅读项、消耗时间和冷却状态。 |
+| emotional interrupt | 当前时段出现 3 个不同强情感页面后，下一次打开咖啡馆强制少女出现的规则。 |
+| reading cooldown | 地图 Item 被打开后，角色在 2 小时或 5 个不同页面后重新出现的等待期。 |
 | uncertain | 远端写操作结果未知，必须人工核对，不能自动重试。 |
 | Companion | 角色、商店、背包、技能和宝箱相关功能。 |
 | action journal | 本机操作标记，用于恢复结果未知的购买、施法或装备。 |

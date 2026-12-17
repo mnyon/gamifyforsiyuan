@@ -1,28 +1,37 @@
 /**
- * Note-driven world map panel.
- *
- * Responsibilities: panel lifecycle, cache/generation hand-off and the
- * developer-only `window.__gamifyMapDev` API. Collection and generation
- * orchestration live in `map/MapOpenFlow`; view interaction, export and
- * filters live in sibling `map/` modules. Map algorithms stay in
- * `src/features/world/`.
+ * Coordinates the note map lifecycle, cached drawings and developer API.
+ * MapOpenFlow owns generation; the sibling map modules own user interaction.
+ * Map algorithms live in src/features/world.
  */
 import { required } from './elements.js';
 import type { GamifyView } from './GamifyView.js';
 import { MapExporter } from './map/MapExporter.js';
+import { MapEvolutionView } from './map/MapEvolutionView.js';
+import { MapAtlasView } from './map/MapAtlasView.js';
 import { installMapDevApi } from './map/MapDevApiController.js';
 import { MapOpenFlow } from './map/MapOpenFlow.js';
 import { MapFilterControls } from './map/MapFilterControls.js';
 import { MapFilterRunner } from './map/MapFilterRunner.js';
 import { MapSnapshotImporter } from './map/MapSnapshotImporter.js';
 import { MapViewport } from './map/MapViewport.js';
+import { MapRegionNavigation } from './map/MapRegionNavigation.js';
+import { MapReadingRoute } from './map/MapReadingRoute.js';
+import { MapRegionalLoader } from './map/MapRegionalLoader.js';
+import {
+  createSiYuanPost,
+  readNoteLinksBetween,
+} from '../features/world/adapters/siyuan/NoteAtlasCollector.js';
 import { SemanticMapFlow } from './map/SemanticMapFlow.js';
 import { MapWorldSeed } from './map/MapWorldSeed.js';
 import { MapResultView } from './map/MapResultView.js';
+import { MapStory } from './map/MapStory.js';
+import { MapReading } from './map/MapReading.js';
+import type { ReadingDirector } from '../features/story/application/ReadingDirector.js';
+import { defaultReadingCharacters } from '../features/story/presentation/readingCopy.js';
+import type { Story } from '../features/story/application/Story.js';
 import type { MapDevApi, MapPanelToggle, MapSnapshot } from './map/types.js';
 import { MapCache, type MapCacheStore } from '../features/world/application/cache/MapCache.js';
-import type { ChronicleFacts } from '../features/world/application/chronicle/ChronicleFacts.js';
-import type { Timings } from '../features/world/application/shared/GenerationTelemetry.js';
+import type { MapRefreshPlan } from '../features/world/application/cache/MapRefreshPolicy.js';
 import type { NoteAtlas } from '../features/world/domain/NoteAtlas.js';
 import type { WorldSeedStore } from '../features/world/application/world/WorldSeed.js';
 import type { SemanticLayoutStore } from '../features/world/application/semantics/layout/SemanticLayoutRepository.js';
@@ -32,6 +41,7 @@ import {
   type GenerateWorldMapCommand,
 } from '../features/world/index.js';
 import { mapDebug } from './MapDebug.js';
+import { MapActions } from './map/MapActions.js';
 
 const SNAPSHOT_TTL = 5 * 60_000;
 const PERSISTENT_CACHE_TTL = 30 * 24 * 60 * 60_000;
@@ -39,19 +49,30 @@ const PERSISTENT_CACHE_TTL = 30 * 24 * 60 * 60_000;
 export class MapPanel {
   private readonly trigger: HTMLButtonElement;
   private readonly panel: HTMLElement;
+  private readonly actions: MapActions;
   private readonly mapViewport: MapViewport;
+  private readonly regionNavigation: MapRegionNavigation;
+  private readonly readingRoute: MapReadingRoute;
   private readonly result: MapResultView;
+  private readonly storyMap?: MapStory;
+  private readonly readingMap?: MapReading;
+  private storySemantics?: GenerateWorldMapCommand['semantics'];
   private readonly exporter: MapExporter;
+  private readonly evolution: MapEvolutionView;
+  private readonly atlasView: MapAtlasView;
   private readonly filterControls: MapFilterControls;
   private readonly filterRunner: MapFilterRunner;
   private readonly snapshotImporter: MapSnapshotImporter;
   private readonly generator = createWorldMapGenerator();
   private readonly worker = new WorldWorkerClient();
+  private readonly regionalLoader = new MapRegionalLoader(this.generator);
   private readonly cache: MapCache;
   private readonly worldSeed: MapWorldSeed;
   private readonly semanticMap: SemanticMapFlow;
   private readonly openFlow: MapOpenFlow;
   private busy = false;
+  private refreshDirty = false;
+  private refreshTimer?: number;
   private run = 0;
   private controller?: AbortController;
   private lastCommand?: GenerateWorldMapCommand;
@@ -67,6 +88,8 @@ export class MapPanel {
     cacheStore?: MapCacheStore,
     worldSeedStore?: WorldSeedStore,
     worldLayoutStore?: SemanticLayoutStore,
+    story?: Story,
+    readingDirector?: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>,
   ) {
     this.cache = new MapCache(PERSISTENT_CACHE_TTL, cacheStore);
     this.worldSeed = new MapWorldSeed(worldSeedStore);
@@ -75,18 +98,76 @@ export class MapPanel {
     this.panel = required(root, '.map-panel');
     const filters = required(this.panel, '.map-filters');
     this.mapViewport = new MapViewport(this.panel, {
-      openNote: (pageId) => this.view.openNote(pageId),
+      openNote: (pageId) => this.openMapNote(pageId),
       say: (message) => this.say(message),
     });
-    this.result = new MapResultView(this.panel, this.mapViewport, (svg) => {
+    this.readingRoute = new MapReadingRoute(this.panel, {
+      readLinks: (notebooks, pages, signal) =>
+        readNoteLinksBetween(createSiYuanPost(), notebooks, pages, {
+          shouldStop: () => signal.aborted,
+        }),
+      fitRoute: (points) => this.mapViewport.fitReadingRoute(points),
+      openNote: (pageId) => this.openMapNote(pageId),
+      onToggle: () => {
+        if (!this.readingRoute.active) this.mapViewport.resetView();
+        this.refreshStory();
+      },
+    });
+    this.regionNavigation = new MapRegionNavigation(this.panel, this.mapViewport, {
+      load: (command, regionId, signal) =>
+        this.regionalLoader.load(command, regionId, this.currentAtlas, signal),
+      say: (message) => this.say(message),
+      onDrawingChange: (regionId) => this.showDrawingOverlays(regionId),
+      openNote: (pageId) => this.view.openNote(pageId),
+    });
+    if (readingDirector)
+      this.readingMap = new MapReading(
+        this.panel,
+        readingDirector,
+        story?.readingCharacters() ?? defaultReadingCharacters,
+        (pageId) => {
+          if (!this.view.openNote(pageId)) return false;
+          if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
+          return true;
+        },
+        (message) => this.say(message),
+      );
+    else if (story)
+      this.storyMap = new MapStory(this.panel, story, (pageId) => {
+        if (!this.view.openNote(pageId)) return false;
+        if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
+        return true;
+      });
+    this.atlasView = new MapAtlasView(this.panel, new MapRegionalLoader(this.generator));
+    this.result = new MapResultView(this.panel, this.mapViewport, (svg, chronicle) => {
       this.lastSvg = svg;
+      this.evolution.setCurrent(this.lastCommand);
+      this.regionNavigation.setWorld(svg, this.storySemantics && this.lastCommand);
+      this.atlasView.setWorld({
+        svg,
+        chronicle,
+        title: this.lastCommand?.title,
+        command: this.storySemantics && this.lastCommand,
+        atlas: this.currentAtlas,
+      });
+      this.showDrawingOverlays();
     });
     this.exporter = new MapExporter({
       say: (message) => this.say(message),
       setLoading: (value) => this.mapViewport.setLoading(value),
       currentSvg: () => this.lastSvg,
       currentCommand: () => this.lastCommand,
-      generate: (command, onProgress) => this.generateCommand(command, onProgress),
+      generate: async (command, onProgress) =>
+        (await this.worker.generate(command, { onProgress })) ??
+        this.generator.generateAsync(command, { onProgress }),
+    });
+    this.evolution = new MapEvolutionView(this.panel, this.generator, {
+      save: (command) => this.exporter.exportSnapshot(command),
+      refresh: async () => {
+        if (this.busy) return false;
+        await this.open(true);
+        return Boolean(this.lastSvg && this.lastCommand?.layout);
+      },
     });
     this.filterControls = new MapFilterControls(filters, (atlas) => {
       void this.filterRunner.apply(atlas);
@@ -109,9 +190,10 @@ export class MapPanel {
       },
       setSnapshot: (snapshot) => {
         this.snapshot = snapshot;
+        this.storySemantics = this.lastCommand?.semantics;
       },
       setLoading: (value) => this.mapViewport.setLoading(value),
-      clear: () => this.mapViewport.clear(),
+      clear: () => this.clearDrawing(),
       say: (message) => this.say(message),
       show: (svg, pages, references, timings, cached, summary, chronicle) =>
         this.result.show(svg, pages, references, timings, cached, summary, chronicle),
@@ -132,6 +214,7 @@ export class MapPanel {
       },
       setSnapshot: (snapshot) => {
         this.snapshot = snapshot;
+        this.storySemantics = undefined;
       },
       show: (svg, pages, references, timings, cached, summary, chronicle) =>
         this.result.show(svg, pages, references, timings, cached, summary, chronicle),
@@ -152,6 +235,7 @@ export class MapPanel {
       },
       setSnapshot: (snapshot) => {
         this.snapshot = snapshot;
+        this.storySemantics = this.lastCommand?.semantics;
       },
       setAtlas: (atlas) => {
         this.currentAtlas = atlas;
@@ -159,10 +243,18 @@ export class MapPanel {
       renderFilters: (atlas) => this.filterControls.render(atlas),
       hideFilters: () => this.filterControls.hide(),
       setLoading: (value) => this.mapViewport.setLoading(value),
-      clear: () => this.mapViewport.clear(),
+      clear: () => this.clearDrawing(),
       clearChronicle: () => this.result.clearChronicle(),
+      scheduleRefresh: (plan) => this.scheduleRefresh(plan),
+      markRefreshed: () => {
+        this.refreshDirty = false;
+      },
     });
-    required(this.panel, '[data-export-image]').onclick = () => this.exporter.exportImage();
+    this.actions = new MapActions(
+      this.panel,
+      () => this.exporter.exportImage(),
+      () => this.evolution.open(),
+    );
     required(this.panel, '[data-close]').onclick = () => this.close(true);
     this.trigger.onclick = () => {
       if (this.isOpen) this.close(true);
@@ -196,12 +288,45 @@ export class MapPanel {
     });
   }
 
+  private openMapNote(pageId: string): boolean {
+    const opened = this.view.openNote(pageId);
+    if (opened && this.readingRoute.active) this.mapViewport.exitImmersive();
+    return opened;
+  }
+
+  private showDrawingOverlays(regionId?: string): void {
+    this.readingRoute.setDrawing(this.storySemantics, regionId);
+    this.refreshStory();
+  }
+
+  refreshStory(): void {
+    const semantics =
+      this.isOpen && !this.mapViewport.isRegionFocused && !this.readingRoute.active
+        ? this.storySemantics
+        : undefined;
+    if (this.readingMap) {
+      void this.readingMap.show(this.mapViewport.stageElement, semantics);
+      return;
+    }
+    this.storyMap?.show(this.mapViewport.stageElement, semantics);
+  }
+
   get isOpen(): boolean {
     return !this.panel.hidden;
   }
 
   private say(message: string): void {
     this.result.say(message);
+  }
+
+  private clearDrawing(): void {
+    this.atlasView.setWorld(undefined);
+    this.evolution.setCurrent(undefined);
+    this.regionNavigation.clear();
+    this.readingRoute.clear();
+    this.readingMap?.clear();
+    this.storyMap?.clear();
+    this.mapViewport.clear();
   }
 
   private reveal(): void {
@@ -217,7 +342,37 @@ export class MapPanel {
 
   // --- Panel lifecycle ----------------------------------------------------
   async open(force = false): Promise<void> {
-    if (!force && this.snapshot && Date.now() - this.snapshot.storedAt <= SNAPSHOT_TTL) {
+    return this.runOpen(force, false);
+  }
+
+  private scheduleRefresh(plan: MapRefreshPlan): void {
+    this.clearRefreshTimer();
+    this.refreshDirty = plan.action === 'schedule';
+    if (plan.action !== 'schedule') return;
+    const delay = Math.max(0, plan.delayMs);
+    this.refreshTimer = window.setTimeout(() => {
+      this.refreshTimer = undefined;
+      if (!this.isOpen || this.busy || this.view.destroyed) return;
+      void this.runOpen(true, true).finally(() => {
+        this.refreshDirty = false;
+      });
+    }, delay);
+  }
+
+  private clearRefreshTimer(): void {
+    if (this.refreshTimer === undefined) return;
+    window.clearTimeout(this.refreshTimer);
+    this.refreshTimer = undefined;
+  }
+
+  private async runOpen(force: boolean, background: boolean): Promise<void> {
+    this.clearRefreshTimer();
+    if (
+      !force &&
+      !this.refreshDirty &&
+      this.snapshot &&
+      Date.now() - this.snapshot.storedAt <= SNAPSHOT_TTL
+    ) {
       mapDebug('snapshot-hit', { pages: this.snapshot.pages });
       this.view.reportDiagnostic({
         event: 'map',
@@ -229,52 +384,49 @@ export class MapPanel {
         references: this.snapshot.references,
       });
       this.reveal();
-      this.result.show(
-        this.snapshot.svg,
-        this.snapshot.pages,
-        this.snapshot.references,
-        this.snapshot.timings,
-        true,
-        this.snapshot.summary,
-        this.snapshot.chronicle,
-      );
+      this.result.showSnapshot(this.snapshot);
       return;
     }
     if (this.busy) {
       mapDebug('background-wait', { hasSnapshot: Boolean(this.snapshot) });
       this.reveal();
       if (this.snapshot) {
-        this.result.show(
-          this.snapshot.svg,
-          this.snapshot.pages,
-          this.snapshot.references,
-          this.snapshot.timings,
-          true,
-          this.snapshot.summary,
-          this.snapshot.chronicle,
-        );
+        this.result.showSnapshot(this.snapshot);
       } else {
         this.mapViewport.setLoading(true);
         this.say('正在后台准备地图……');
       }
       return;
     }
+    if (background) {
+      mapDebug('refresh-started', { hasSnapshot: Boolean(this.snapshot) });
+    }
     this.filterRunner.abort();
-    this.currentAtlas = undefined;
-    this.filterControls.hide();
-    this.lastCommand = undefined;
+    if (!background) {
+      this.atlasView.setWorld(undefined);
+      this.evolution.setCurrent(undefined);
+      this.currentAtlas = undefined;
+      this.filterControls.hide();
+      this.lastCommand = undefined;
+    }
     const run = ++this.run;
     const controller = new AbortController();
     this.controller = controller;
     const active = () => run === this.run && !this.view.destroyed && !controller.signal.aborted;
     this.busy = true;
     this.trigger.disabled = true;
-    this.reveal();
-    this.mapViewport.setLoading(true);
-    this.lastSvg = undefined;
-    this.say('正在检查地图缓存……');
+    if (background) {
+      this.say('正在更新地图……');
+    } else {
+      this.reveal();
+      this.mapViewport.setLoading(true);
+      this.lastSvg = undefined;
+      this.say('正在检查地图缓存……');
+    }
     try {
-      await this.openFlow.open(force, active, controller.signal);
+      await this.openFlow.open(force, active, controller.signal, {
+        preserveOnFailure: background,
+      });
     } finally {
       if (run === this.run) {
         this.busy = false;
@@ -283,17 +435,16 @@ export class MapPanel {
     }
   }
 
-  private async generateCommand(
-    command: GenerateWorldMapCommand,
-    onProgress: (message: string) => void,
-  ): Promise<{ svg: string; timings: Timings; chronicleFacts: ChronicleFacts }> {
-    let generated = await this.worker.generate(command, { onProgress });
-    if (!generated) generated = await this.generator.generateAsync(command, { onProgress });
-    return generated;
+  // --- Close and teardown -------------------------------------------------
+  closeActions(restoreFocus = false): boolean {
+    return this.actions.close(restoreFocus);
   }
 
-  // --- Close and teardown -------------------------------------------------
   close(restoreFocus = false): boolean {
+    this.closeActions();
+    this.atlasView.close();
+    this.evolution.close();
+    this.clearRefreshTimer();
     if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
     this.mapViewport.cancelPendingClick();
     this.trigger.disabled = false;
@@ -303,7 +454,7 @@ export class MapPanel {
     if (this.panel.hidden) return false;
     this.panel.hidden = true;
     this.trigger.setAttribute('aria-expanded', 'false');
-    this.mapViewport.clear();
+    this.clearDrawing();
     this.result.clearChronicle();
     this.onToggle(false);
     if (restoreFocus) this.trigger.focus();
@@ -311,6 +462,9 @@ export class MapPanel {
   }
 
   destroy(): void {
+    this.atlasView.close();
+    this.evolution.close();
+    this.clearRefreshTimer();
     const global = globalThis as { __gamifyMapDev?: MapDevApi };
     if (global.__gamifyMapDev === this.devApi) delete global.__gamifyMapDev;
     this.devApi = undefined;
@@ -319,13 +473,19 @@ export class MapPanel {
     this.controller = undefined;
     this.busy = false;
     this.worker.terminate();
+    this.regionNavigation.clear();
+    this.readingRoute.clear();
+    this.regionalLoader.terminate();
     this.cache.clear();
     this.filterRunner.abort();
     this.currentAtlas = undefined;
     this.filterControls.hide();
     this.lastCommand = undefined;
     this.snapshot = undefined;
+    this.storySemantics = undefined;
     this.panel.hidden = true;
+    this.readingMap?.clear();
+    this.storyMap?.clear();
     this.result.clearChronicle();
     this.mapViewport.destroy();
     this.trigger.disabled = false;

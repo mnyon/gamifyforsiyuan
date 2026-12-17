@@ -25,9 +25,14 @@ src/
     application/      # Entity、端口、生成用例与笔记到命令的映射
     adapters/         # 思源采集、算法适配器、SVG 渲染
     createWorldMapGenerator.ts  # 浏览器装配根
+  features/story/
+    domain/           # 故事进展、阅读窗口、ReadingItem、时段与冷却
+    application/      # 故事投影、ReadingDirector、端口
+    adapters/         # 本机故事记录与阅读状态
+    presentation/     # StoryRoom、阅读文案和素材
   adapters/
     habitica/         # HTTP 客户端、缓存、限流、所用响应字段校验
-    siyuan/           # JSON 文件传输、TODO/更新时间查询、外部时间统计读取
+    siyuan/           # JSON 文件传输、TODO/更新时间查询、阅读信号读取
     TransportObserver.ts # 思源与 Habitica 的脱敏传输观测类型
   presentation/       # GamifyView 壳层、CaretLight 编辑光、RewardEffects 奖励反馈、SceneFeedback 场景反馈、flow 活动丝绸带、avatar 图层构建、DOM 访问与图标；基础/活动/反馈/冒险/布局 CSS 由 css.ts 装配
   plugin/
@@ -36,6 +41,7 @@ src/
     adventureFlow.ts  # 角色、商店、技能、背包和宝箱流程
     connectionFlow.ts # 共享/本机凭据与 Habitica 会话
     guildFlow.ts      # 冒险家协会观察与命令
+    readingFlow.ts    # 页面打开/编辑事件写入本机阅读窗口
     progressFlow.ts   # Todo 扫描、编辑记录、持久化与本地点击校正
     rewardFlow.ts     # 奖励结算、核对、队列计时与重连退避
     viewFlow.ts       # 主视图渲染、打开和手动刷新
@@ -68,17 +74,41 @@ tests/architecture.test.ts 检查实际构建依赖图与源码导入，包括�
 
 progress.json 保持 version 1、原有字段与奖励规则。奖励收据允许历史记录省略 activity、kind 和可选收据字段；未知扩展字段原样保留。读写边界拒绝损坏或未知版本，只有思源明确返回文件不存在（202）才初始化，不自动清空旧进度。
 
+协会通过 `TaskSource` 读取待办与笔记数据。组合根提供当前可用的奖励账号，协会按抽取时的轮次归属领取委托。本地待办、续写、精简和账号委托共用目标推进与持久化，只有账号委托的完成记录会登记到 Habitica 奖励队列。协会印记按已完成类型写入同一份进度快照，展示读取已保存的状态。
+
+咖啡屋和地图角色由 `ReadingDirector` 从本机阅读窗口、页面结构信号和时段/冷却规则
+解析为冻结的 cafe presence 与 map presence。展示层只消费这些冻结结果；页面打开和
+编辑由 `readingFlow.ts` 记录，正文和情感词不进入进度文件。协会印记仍由故事配置
+投影为咖啡馆话题。
+
+旧故事约定只保留给剧情编辑器试玩。`story:*` 任务运行已退役，启动时由
+`retireStoryTaskRuns()` 从 `progress.json` 清理；故事存档升级为 v5，继续读取
+v1–v4 并保留已完成对话和旧页面记录。
+
+连接层持有可选的 Habitica 会话，并处理认证失败、临时断线与恢复。协会使用已有账号委托的归属继续本地记录，远端结算要求当前会话可用。手动刷新优先落地思源进度，再刷新可用的账号能力。
+
 发奖前先保存 sending 状态与计数收据；保存失败不得加分。结果不确定时保留暂停；成功后的保存或视觉反馈失败不能把奖励改回 queued。核对使用累计历史证据；缺少证据不表示未到账，重试保留人工确认和等待时间。
 
 奖励与连接的核对历史写入 `data/storage/petal/gamify-for-siyuan/reward-audit.json`（最近 200 条，不含 User ID、Token 或笔记正文）。后台补齐队列按 1/2/5/10 分钟退避重连；凭据被拒绝后停止自动重连，等待用户重新连接。
 
 金币外观写入 `data/storage/petal/gamify-for-siyuan/appearance.json`，并保存带时间戳的本机缓存；启动时选择较新的副本，写入失败时保留较新的本机选择。
 
+阅读窗口、咖啡馆在场状态和地图冷却保存在当前设备的本机存储中，不写入
+`progress.json`，也不随工作空间同步。其中只保存页面 ID、时间、选择结果和冷却状态。损坏的本机阅读缓存会从空状态恢复，后续阅读操作重新写入；未识别的版本和存储访问错误保留原数据并报告失败。
+
 旅人地图册的世界种子写入 `data/storage/petal/gamify-for-siyuan/world-seed.json`。种子首次生成时创建，之后笔记和引用变化只更新地图语义与世界志，不重新随机地形；删除该文件会主动建立新的世界骨架。
 
 语义优先布局的锚点和人工大陆分组分别写入 `world-layout.json` 与 `world-topology.json`。布局锚点按稳定 ID 复用，用于让编辑笔记后的地图保持局部演变；这些文件不包含笔记正文。
 
-ProgressWriter 在调用时复制状态，按顺序保存。保存失败或其他设备进度变更会停止排队写入；已发出的请求无法撤回。这不是跨设备事务或并发合并机制。
+ProgressWriter 在调用时复制状态，按顺序保存。每次写入先保存
+`data/storage/petal/gamify-for-siyuan/progress.backup.json`，再替换 `progress.json`。主文件与备份不一致、
+任一文件损坏或主文件缺失时，启动暂停并展示显式恢复面板，让用户选择仍可用的主文件或备份。
+恢复前先把两份原始文本归档到 `progress.recovery-<timestamp>-<token>.json` 并读回校验，再重建两份文件；
+归档失败时原文件不会被覆盖；重建失败后仍可从归档查看原始副本。两份都不可用时不构造新进度。
+从备份恢复会把已进入 `sending` 的奖励改为 `uncertain`，并保持 `queued` 不变；不会自动重试 Habitica，
+恢复成功后继续正常初始化和连接流程。保存备份后会重新核对主文件和新备份，再写入主文件；完成时核对两份文件是否都符合预期。只有确认主文件仍是原版、备份仍是本次尝试的版本时，才尝试回滚备份。发现冲突或保存失败会暂停后续写入。思源文件接口的校验与写入是独立请求，跨设备同步仍有并发窗口。
+思源的 `onDataChanged` 是插件私有存储的变更通知，也会覆盖同步、非进度文件和本机写入；插件会重新读取
+主文件与备份并对比启动或上次本地写入时观察到的校验值，只有进度内容确实变化或需要恢复时才暂停。
 
 活动丝绸使用独立的 `data/storage/petal/gamify-for-siyuan/activity/<设备标识>.json` 分片。每台设备只写自己的日汇总，读取时按设备去重、按天合并；分片包含编辑量、维护量、Todo 完成数和涉及块数。目录不可读或分片损坏时退回本机活动数据，不影响奖励进度。
 
@@ -98,6 +128,10 @@ npm run build              # dist/package.zip
 npm run build:test         # dist/package-test.zip
 npm run verify:activity    # 桌面/手机输入、IME、光标、金币与清理
 npm run verify:adventure   # 桌面/手机技能、背包、商店、宝箱
+npm run verify:map         # 地图、咖啡馆 ReadingItem 与窄屏
+npm run verify:story       # 剧情编辑器路由、试玩、保存冲突
+npm run verify:semantic    # 语义布局预览
+npm run verify:chronicle   # 世界志配置与渲染
 ```
 
 check 分别使用 tsconfig.json、tsconfig.tools.json、tsconfig.tests.json，全部继承 strict。测试中的损坏 JSON 通过 unknown 或显式 invalidFixture 输入，不用 any、ts-ignore 或 ts-nocheck 隐藏错误；局部宿主替身只实现该场景实际使用的接口。

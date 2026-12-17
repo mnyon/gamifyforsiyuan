@@ -5,10 +5,26 @@ export interface FileResponse {
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
+  text?(): Promise<string>;
 }
 export type FileFetcher = (path: string, options: RequestInit) => Promise<FileResponse>;
+export interface JsonDocument {
+  value: unknown;
+  text: string;
+}
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function propertyText(value: unknown, key: 'name' | 'message'): string {
+  if (typeof value !== 'object' || value === null) return '';
+  const text = Reflect.get(value, key);
+  return typeof text === 'string' ? text : '';
+}
+export class JsonDocumentSyntaxError extends SyntaxError {
+  constructor(readonly sourceText?: string) {
+    super('文件 JSON 格式不正确，已停止读取以保护已有记录');
+    this.name = 'JsonDocumentSyntaxError';
+  }
 }
 export class JsonFileStore {
   readonly path: string;
@@ -23,7 +39,7 @@ export class JsonFileStore {
     if (folder && !/^[a-z0-9-]+$/i.test(folder)) throw new Error('插件存储目录不正确');
     this.path = '/data/storage/petal/' + name + '/' + (folder ? folder + '/' : '') + filename;
   }
-  async read(): Promise<unknown | null> {
+  async readDocument(): Promise<JsonDocument | null> {
     const finish = beginTransport({
       transport: 'siyuan',
       operation: 'file.read',
@@ -47,17 +63,30 @@ export class JsonFileStore {
       }
       if (!response.ok)
         throw new Error('进度读取失败（HTTP ' + response.status + '），未初始化新进度');
-      const value: unknown = await response.json();
+      let value: unknown;
+      let text: string | undefined;
+      try {
+        if (response.text) {
+          text = await response.text();
+          value = JSON.parse(text);
+        } else {
+          value = await response.json();
+          text = JSON.stringify(value);
+        }
+      } catch (error) {
+        const name = propertyText(error, 'name');
+        if (error instanceof SyntaxError || name === 'SyntaxError')
+          throw new JsonDocumentSyntaxError(text);
+        throw error;
+      }
       if (record(value) && typeof value.code === 'number') {
         code = value.code;
         throw new Error(
           typeof value.msg === 'string' ? value.msg : '进度读取失败（' + value.code + '）',
         );
       }
-      // JSON null is a corrupt document, not a missing file.
-      if (value === null) throw new Error('文件内容不正确，已停止读取以保护已有记录');
       finish('ok', { status });
-      return value;
+      return { value, text: text ?? JSON.stringify(value) };
     } catch (error) {
       finish(failedTransportOutcome(error, status, code), {
         ...(status !== undefined && { status }),
@@ -65,6 +94,11 @@ export class JsonFileStore {
       });
       throw error;
     }
+  }
+  async read(): Promise<unknown | null> {
+    const document = await this.readDocument();
+    if (document?.value === null) throw new Error('文件内容不正确，已停止读取以保护已有记录');
+    return document?.value ?? null;
   }
   async write(value: unknown): Promise<void> {
     const finish = beginTransport({

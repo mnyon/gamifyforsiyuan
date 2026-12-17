@@ -27,6 +27,7 @@ export type DiagnosticOperation =
   | 'todo.scan'
   | 'editor.prefetch'
   | 'progress.persist'
+  | 'progress.verify'
   | 'guild.sample'
   | 'reward.resolve'
   | 'reward.flush'
@@ -56,6 +57,10 @@ export type CaretSuppressionReason =
   | 'clipped'
   | 'reduced-motion'
   | 'hidden';
+
+export type EditSkipReason = 'disposed' | 'storage-failed' | 'inactive';
+
+export type ProgressBlockReason = 'persist-failed' | 'external-change';
 
 export interface DiagnosticRuntime {
   frontend: string;
@@ -100,6 +105,9 @@ type DiagnosticEventBase =
       code: string;
     }
   | { event: 'editor.ready' }
+  | { event: 'edit.tracked' }
+  | { event: 'edit.skipped'; reason: EditSkipReason }
+  | { event: 'progress.blocked'; reason: ProgressBlockReason }
   | { event: 'caret.suppressed'; reason: CaretSuppressionReason }
   | {
       event: 'reward.effect';

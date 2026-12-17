@@ -28,19 +28,22 @@ const MAX_RESOURCES_PER_PAGE = 3;
 
 const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-function displayTitle(page: NotePage): string {
-  const title = page.title.trim().replace(/\s+/g, ' ');
-  if (title) {
-    const characters = Array.from(title);
-    return characters.length > MAX_TITLE_LENGTH
-      ? characters
-          .slice(0, MAX_TITLE_LENGTH - 3)
-          .join('')
-          .trimEnd() + '...'
-      : title;
+function settlementTitles(page: NotePage): Pick<SemanticSettlement, 'title' | 'fullTitle'> {
+  const fullTitle = page.title.trim().replace(/\s+/g, ' ');
+  if (!fullTitle) {
+    const leaf = page.path?.split('/').filter(Boolean).at(-1)?.trim();
+    return { title: leaf || 'Page ' + page.id.slice(-7) };
   }
-  const leaf = page.path?.split('/').filter(Boolean).at(-1)?.trim();
-  return leaf || 'Page ' + page.id.slice(-7);
+  const characters = Array.from(fullTitle);
+  if (characters.length <= MAX_TITLE_LENGTH) return { title: fullTitle };
+  return {
+    title:
+      characters
+        .slice(0, MAX_TITLE_LENGTH - 3)
+        .join('')
+        .trimEnd() + '...',
+    fullTitle,
+  };
 }
 
 function timestamp(value: string | undefined): number | undefined {
@@ -248,7 +251,7 @@ export function projectNoteAtlas(
     const pageFacts = facts.get(page.id)!;
     return {
       pageId: page.id,
-      title: displayTitle(page),
+      ...settlementTitles(page),
       regionId: page.notebookId,
       tier,
       weight: (scores.get(page.id) ?? 0) / maxScore,

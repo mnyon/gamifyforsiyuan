@@ -1,3 +1,4 @@
+import { createUuid } from './uuid.js';
 import type { ProgressState, TaskRow } from './types.js';
 
 export function calendarDay(now: number | Date = Date.now()) {
@@ -33,7 +34,7 @@ export class TodoProgress {
   confirmationMs: number;
   constructor(
     state: ProgressState = newProgress(),
-    uid: () => string = () => crypto.randomUUID(),
+    uid: () => string = createUuid,
     confirmationMs = 60000,
   ) {
     if (state.version !== 1) throw new Error('进度版本不兼容，请先升级插件');

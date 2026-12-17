@@ -7,6 +7,7 @@ import {
   type GuildSnapshot,
 } from '../../task/presentation/GuildPanel.js';
 import type { GuildCommand } from '../../task/application/guildRound.js';
+import { calendarDay } from '../../progress/domain/TodoProgress.js';
 import type {
   CompanionUser,
   CompanionContent,
@@ -56,6 +57,9 @@ export class AdventureView {
   private readonly guildButton: HTMLButtonElement;
   private readonly onGuildCommand?: AdventureOptions['onGuildCommand'];
   private guildSignature = '';
+  private readonly guildCelebrated = new Set<string>();
+  private readonly guildDismissed = new Set<string>();
+  private guildCompletionTimer?: number;
   private guild?: GuildSnapshot;
   element: HTMLDivElement;
   overlay: HTMLDivElement;
@@ -124,7 +128,7 @@ export class AdventureView {
     }
     this.element = document.createElement('div');
     this.element.className = 'adventure';
-    this.element.innerHTML = `<section class="skill-section"><div class="section-label"><span>职业技能</span></div><div class="skills"></div><p class="skill-guidance">需指定任务或成员的技能，暂时不支持释放。</p></section><section class="adventure-shop" hidden><button class="back">← 返回角色</button><div class="shop-top"><div><span class="eyebrow">THE TRAVELER'S GOODS</span><h2>旅人商店</h2></div><span class="shop-gold"><span class="currency-label">金币</span><span class="currency-value"></span></span></div><div class="market-panorama"><img data-src="${this.base}market_banner_npc-crop.png" alt="商人 Alex"><span class="merchant-name">◆ Alex ◆</span></div><div class="equipment-shelf"><div class="products"></div></div><p class="shop-state" role="status"></p></section><section class="adventure-bag" hidden><button class="back">← 返回角色</button><div class="bag-heading bag-heading-merged"><div class="bag-title-art">${PACK_ART}</div><div class="bag-title-copy"><span class="label">YOUR ADVENTURE KIT</span><h2>冒险背包</h2></div><span class="bag-total"></span><span class="bag-heading-star" aria-hidden="true">✧</span></div><div class="bag-tabs" role="group" aria-label="背包分类"></div><div class="bag-grid"></div><div class="bag-detail" aria-live="polite"></div></section><p class="adventure-status" role="status"></p>`;
+    this.element.innerHTML = `<section class="skill-section"><div class="section-label"><span>职业技能</span></div><div class="skills"></div><p class="skill-guidance" hidden>任务和成员定向技能暂不可施放。</p></section><section class="adventure-shop" hidden><button class="back">← 返回角色</button><div class="shop-top"><div><span class="eyebrow">THE TRAVELER'S GOODS</span><h2>旅人商店</h2></div><span class="shop-gold"><span class="currency-label">金币</span><span class="currency-value"></span></span></div><div class="market-panorama"><img data-src="${this.base}market_banner_npc-crop.png" alt="商人 Alex"><span class="merchant-name">◆ Alex ◆</span></div><div class="equipment-shelf"><div class="products"></div></div><p class="shop-state" role="status"></p></section><section class="adventure-bag" hidden><button class="back">← 返回角色</button><div class="bag-heading bag-heading-merged"><div class="bag-title-art">${PACK_ART}</div><div class="bag-title-copy"><span class="label">YOUR ADVENTURE KIT</span><h2>冒险背包</h2></div><span class="bag-total"></span><span class="bag-heading-star" aria-hidden="true">✧</span></div><div class="bag-tabs" role="group" aria-label="背包分类"></div><div class="bag-grid"></div><div class="bag-detail" aria-live="polite"></div></section><p class="adventure-status" role="status"></p>`;
     this.element.insertAdjacentHTML('beforeend', GUILD_PANEL);
     required(this.root, '.vitals').after(this.element);
     this.element
@@ -273,24 +277,59 @@ export class AdventureView {
     required(this.root, '.adventure-bag').hidden = this.page !== 'bag';
     required(this.root, '.adventure-guild').hidden = this.page !== 'guild';
     required(this.root, '.adventure-status').hidden = this.page === 'guild';
-    this.guildButton.hidden =
-      this.bagButton.hidden =
-      this.shopButton.hidden =
-        !this.user || this.testMode;
+    this.element.hidden = this.testMode || (!this.user && this.page !== 'guild');
+    this.guildButton.hidden = this.testMode || (!this.user && !this.guild);
+    this.bagButton.hidden = this.shopButton.hidden = !this.user || this.testMode;
   }
   private updateGuild() {
     if (this.page !== 'guild' || !this.guild || !this.onGuildCommand) return;
-    const signature = JSON.stringify(this.guild);
-    if (this.guildSignature === signature) return;
-    this.guildSignature = signature;
+    const { day, run } = this.guild;
+    const completionKey = run?.completion ? `${run.id}:${run.completion.completedAt}` : undefined;
+    const completedDay = run?.completion ? calendarDay(run.completion.completedAt) : undefined;
+    const staleCompletion = !!completionKey && !!completedDay && completedDay < day;
+    const completedRunDismissed =
+      !!completionKey && (staleCompletion || this.guildDismissed.has(completionKey));
+    const signature = JSON.stringify([this.guild, completedRunDismissed]);
+    if (this.guildSignature !== signature) {
+      this.guildSignature = signature;
+      const panel = required(this.element, '.adventure-guild');
+      renderGuild(
+        panel,
+        this.guild,
+        (command) => {
+          const status = required(panel, '.guild-status');
+          status.textContent = '';
+          void this.onGuildCommand?.(command).catch((error) => {
+            status.textContent = errorMessage(error);
+          });
+        },
+        (id) => {
+          if (!this.view.openNote(id)) return false;
+          this.view.close();
+          return true;
+        },
+        { completedRunDismissed },
+      );
+    }
+    if (
+      completionKey &&
+      !staleCompletion &&
+      !this.guildCelebrated.has(completionKey) &&
+      !this.view.card.hidden
+    ) {
+      this.guildCelebrated.add(completionKey);
+      this.celebrateGuildCompletion(completionKey);
+    }
+  }
+  private celebrateGuildCompletion(completionKey: string) {
     const panel = required(this.element, '.adventure-guild');
-    renderGuild(panel, this.guild, (command) => {
-      const status = required(panel, '.guild-status');
-      status.textContent = '';
-      void this.onGuildCommand?.(command).catch((error) => {
-        status.textContent = errorMessage(error);
-      });
-    });
+    this.view.guildComplete(panel);
+    clearTimeout(this.guildCompletionTimer);
+    this.guildCompletionTimer = window.setTimeout(() => {
+      this.guildCompletionTimer = undefined;
+      this.guildDismissed.add(completionKey);
+      this.updateGuild();
+    }, 3200);
   }
   update({
     user,
@@ -308,7 +347,7 @@ export class AdventureView {
     this.blocked = blocked;
     this.testMode = testMode;
     this.guild = guild;
-    if (!user || testMode) this.page = 'home';
+    if (testMode || (!user && (this.page !== 'guild' || !guild))) this.page = 'home';
     this.updateVisibility();
     this.updateGuild();
     if (user && !testMode) {
@@ -323,11 +362,7 @@ export class AdventureView {
         delete img.dataset.src;
       }
     }
-    if (!user) {
-      this.element.hidden = true;
-      return;
-    }
-    this.element.hidden = testMode;
+    if (!user) return;
     const limits = resourceLimits(user, content);
     for (const [kind, current, max] of [
       ['xp', user.stats?.exp || 0, limits.xp],
@@ -434,6 +469,7 @@ export class AdventureView {
     this.chestOverlay.reveal();
   }
   destroy() {
+    clearTimeout(this.guildCompletionTimer);
     this.chestOverlay.destroy();
     document.removeEventListener('keydown', this.keydown, true);
   }

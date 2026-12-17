@@ -1,14 +1,13 @@
+import { guildCard, validateGuildRound } from '../../task/application/guildRound.js';
+import { guildHistoryLimit, guildTypes, type GuildType } from '../../task/domain/GuildProgress.js';
 import {
-  guildHistoryLimit,
-  guildTypes,
-  validateGuildRound,
-  type GuildType,
-} from '../../task/application/guildRound.js';
-import {
+  guildTaskKey,
   validateStoredTaskRun,
+  validateStoredTaskRuns,
   validateTaskRewardLedger,
   type TaskRewardProgress,
 } from '../../task/adapters/TaskRewardQueue.js';
+import type { TaskRun } from '../../task/domain/objectives.js';
 
 type ObjectValue = Record<string, unknown>;
 function object(value: unknown): value is ObjectValue {
@@ -53,19 +52,48 @@ export function parseProgress(value: unknown): TaskRewardProgress {
     requireValue(text(value.account), 'taskRewards.account');
     validateTaskRewardLedger(value.taskRewards);
   }
-  if (value.taskRun !== undefined)
+  let guildRun: TaskRun | undefined;
+  if (value.taskRuns !== undefined) {
+    const retained = object(value.taskRuns)
+      ? Object.fromEntries(
+          Object.entries(value.taskRuns).filter(([key]) => !key.startsWith('story:')),
+        )
+      : value.taskRuns;
+    validateStoredTaskRuns(retained, value.account, value.taskRewards);
+    guildRun = retained[guildTaskKey] as TaskRun | undefined;
+  }
+  if (value.taskRun !== undefined) {
     validateStoredTaskRun(value.taskRun, value.account, value.taskRewards);
+    requireValue(!guildRun, 'taskRun.taskRuns');
+    guildRun = value.taskRun;
+  }
   if (value.guildRound !== undefined) {
-    requireValue(text(value.account), 'guildRound.account');
     validateGuildRound(value.guildRound);
+    requireValue(value.guildRound.local || text(value.account), 'guildRound.account');
     requireValue(date(value.guildRound.day), 'guildRound.day');
-    if (value.taskRun)
+    if (guildRun) {
       requireValue(
-        value.guildRound.offerIds.includes(value.taskRun.definitionId) &&
-          !value.guildRound.skipped.includes(value.taskRun.definitionId),
+        value.guildRound.offerIds.includes(guildRun.definitionId) &&
+          !value.guildRound.skipped.includes(guildRun.definitionId) &&
+          (guildRun.accountId === null) === (value.guildRound.local === true),
         'guildRound.taskRun',
       );
+      if (value.guildRound.local) {
+        const { definitionId, objective } = guildRun;
+        const card = guildCard(value.guildRound, definitionId);
+        if (card?.page || objective.kind === 'page-text-delta')
+          requireValue(
+            card?.page &&
+              objective.kind === 'page-text-delta' &&
+              objective.direction === (card.type === 'write' ? 'increase' : 'decrease') &&
+              objective.pageId === card.page.id &&
+              objective.count === card.count,
+            'guildRound.taskRun',
+          );
+      }
+    }
   }
+  if (guildRun?.accountId === null) requireValue(value.guildRound?.local, 'taskRun.guildRound');
   if (value.guildPreferences !== undefined)
     requireValue(
       text(value.account) &&
@@ -77,14 +105,25 @@ export function parseProgress(value: unknown): TaskRewardProgress {
     );
   if (value.guildHistory !== undefined)
     requireValue(
-      text(value.account) &&
-        Array.isArray(value.guildHistory) &&
+      Array.isArray(value.guildHistory) &&
         value.guildHistory.length <= guildHistoryLimit &&
         value.guildHistory.every(
           (entry: unknown) =>
-            object(entry) && text(entry.id) && guildTypes.includes(entry.type as GuildType),
+            object(entry) &&
+            text(entry.id) &&
+            guildTypes.includes(entry.type as GuildType) &&
+            (entry.completedAt === undefined ||
+              (integer(entry.completedAt) &&
+                Number.isFinite(new Date(entry.completedAt).getTime()))),
         ),
       'guildHistory',
+    );
+  if (value.guildCompletedTypes !== undefined)
+    requireValue(
+      Array.isArray(value.guildCompletedTypes) &&
+        new Set(value.guildCompletedTypes).size === value.guildCompletedTypes.length &&
+        value.guildCompletedTypes.every((type: unknown) => guildTypes.includes(type as GuildType)),
+      'guildCompletedTypes',
     );
   const used = new Map(entries(value.used, 'used'));
   for (const [day, rows] of used) {

@@ -9,6 +9,7 @@ import {
   type SemanticTerrainConstraints,
 } from '../../features/world/index.js';
 import { mapDebug } from '../MapDebug.js';
+import { mapErrorKind } from '../MapError.js';
 
 export type SemanticMapMode = 'seed' | 'semantic';
 
@@ -60,7 +61,6 @@ export class SemanticMapFlow {
       const cacheSignature = 'semantic:' + result.layout.graphDigest;
       const signature = result.persisted ? cacheSignature : await this.signature();
       mapDebug('semantic-layout', {
-        digest: result.layout.graphDigest,
         persisted: result.persisted,
         continents: graph.continents.length,
       });
@@ -72,7 +72,7 @@ export class SemanticMapFlow {
       };
     } catch (error) {
       mapDebug('semantic-layout-failed', {
-        error: error instanceof Error ? error.name : 'unknown',
+        errorKind: mapErrorKind(error),
       });
       return undefined;
     }

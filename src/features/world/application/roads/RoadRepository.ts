@@ -13,6 +13,7 @@ export interface RoadInput {
   cities: readonly City[];
   towns: readonly Town[];
   routes: readonly SemanticRoute[];
+  landOnly?: boolean;
 }
 
 /** Outbound port for turning semantic page links into terrain-aware roads. */

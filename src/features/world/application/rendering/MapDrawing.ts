@@ -2,7 +2,7 @@ import type { WorldPoint } from '../../domain/SpatialPrimitives.js';
 import type { SlopePatch } from '../features/LandmarkSet.js';
 import type { MapLabel } from '../labels/MapLabel.js';
 import type { SiteKind } from '../sites/MapSite.js';
-import type { TerrainTextureKind } from '../texture/TerrainTexture.js';
+import type { TerrainTextureGeometry } from '../texture/TerrainTexture.js';
 
 export interface MapDrawingOptions {
   title?: string;
@@ -34,12 +34,20 @@ export interface MapFeature {
   dominantTag?: string;
 }
 
+export interface MapOcean {
+  /** Closed outlines of the ocean, including holes for islands. */
+  outlines: WorldPoint[][];
+  /** Only edges shared with land, with no line along the map boundary. */
+  shores: WorldPoint[][];
+}
+
 export interface MapDrawing {
   title: string;
   width: number;
   height: number;
   drawScale: number;
   contour: WorldPoint[][];
+  ocean?: MapOcean;
   river: WorldPoint[][];
   slope: SlopePatch[];
   city: {
@@ -57,12 +65,26 @@ export interface MapDrawing {
     name: string;
     pageId?: string;
     detail: string;
+    regional?: boolean;
   }[];
-  road: { points: WorldPoint[]; weight: number; direct: boolean; hierarchy: boolean }[];
+  road: {
+    points: WorldPoint[];
+    weight: number;
+    direct: boolean;
+    hierarchy: boolean;
+    regional?: boolean;
+  }[];
   region: WorldPoint[][];
   territory: WorldPoint[][];
-  site: { x: number; y: number; kind: SiteKind; tag: string; pageId?: string }[];
-  texture: { x: number; y: number; kind: TerrainTextureKind; strength: number }[];
+  site: {
+    x: number;
+    y: number;
+    kind: SiteKind;
+    tag: string;
+    pageId?: string;
+    regional?: boolean;
+  }[];
+  texture: (TerrainTextureGeometry & { x: number; y: number; strength: number })[];
   feature: MapFeature[];
   label: MapLabel[];
 }

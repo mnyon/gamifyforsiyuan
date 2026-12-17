@@ -35,9 +35,9 @@ export class SkillPanel {
       disabled = reason || this.host.blocked || (this.host.busy ? '正在处理，请稍候' : ''),
       hint =
         spell.target === 'task'
-          ? '需指定任务'
+          ? '任务定向'
           : !['self', 'party'].includes(spell.target || '')
-            ? '需选择目标'
+            ? '成员定向'
             : reason || '暂不可用';
     return { disabled, hint };
   }
@@ -67,6 +67,8 @@ export class SkillPanel {
     const list = required(host.root, '.skills');
     list.replaceChildren();
     const spells = this.spells();
+    const guidance = required(host.root, '.skill-guidance');
+    guidance.hidden = spells.every((spell) => ['self', 'party'].includes(spell.target || ''));
     if (!spells.length) {
       list.append(
         host.node(

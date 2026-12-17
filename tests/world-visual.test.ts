@@ -10,6 +10,7 @@ import {
 } from '../src/features/world/adapters/rendering/MapSymbols.js';
 import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.js';
 import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.js';
+import { pointInPolygon } from '../src/features/world/domain/SpatialPrimitives.js';
 
 const id = (n: number) => '20260101000000-' + n.toString(36).padStart(7, '0');
 
@@ -59,6 +60,36 @@ const atlas = (): NoteAtlas => ({
   referenceCount: 2,
 });
 
+test('long map names leave room for nearby labels and keep the complete note title on the marker', () => {
+  const notes = atlas();
+  const common = '长风海岸航路测绘与历年驻守观测档案汇编补录';
+  notes.pages[0].title = common.repeat(3) + '北港';
+  notes.pages[1].title = common.repeat(3) + '南关';
+  notes.notebooks[0].name = '边境交通水系和旧版地图考据总目录'.repeat(6);
+  const generator = createWorldMapGenerator();
+  for (const width of [640, 1280]) {
+    const height = (width * 5) / 8;
+    const { draw, svg, chronicleFacts } = generator.generate({
+      ...toWorldMapCommand(notes, { width, height }),
+      resolution: 0.2,
+    });
+    for (const page of notes.pages.slice(0, 2)) {
+      const label = draw.label.find(({ text }) => text === page.title);
+      assert.ok(label?.lines);
+      assert.equal(label.lines.length, 2);
+      assert.match(label.lines[1], new RegExp(`^….*${page.title.slice(-2)}$`));
+      assert.ok(label.extents.maxx - label.extents.minx <= 0.23 + 1e-6);
+      assert.ok(draw.city.some((city) => city.pageId === page.id && city.name === page.title));
+      assert.ok(svg.includes(`data-title="${page.title}"`));
+      assert.ok(chronicleFacts.settlements.some((settlement) => settlement.pageId === page.id));
+    }
+    for (const { extents } of draw.label) {
+      assert.ok(extents.minx > 0 && extents.maxx < 1);
+      assert.ok(extents.miny > 0 && extents.maxy < 1);
+    }
+  }
+});
+
 test('visual chrome is deterministic, monochrome and complete', () => {
   const command = {
     ...toWorldMapCommand(atlas(), { width: 480, height: 300 }),
@@ -69,7 +100,10 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   const second = generator.generate(command);
 
   assert.equal(first.svg, second.svg);
-  assert.ok(first.draw.texture.length > 0);
+  assert.ok(first.draw.texture.some((mark) => mark.kind === 'mountain'));
+  assert.ok(first.draw.texture.some((mark) => mark.kind === 'forest'));
+  assert.doesNotMatch(first.svg, /class="map-shore-waves"/);
+  assert.match(first.svg, /class="map-ocean"/);
   assert.match(first.svg, /id="paper-grain"/);
   assert.match(first.svg, /id="map-vignette"/);
   assert.match(first.svg, /笔记世界/);
@@ -100,7 +134,7 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.deepEqual([...colors].sort(), ['#2b241c', '#f4ecd8']);
   assert.equal(
     createHash('sha256').update(first.svg).digest('hex'),
-    'e2b17f527d9cf03b0fd5b48b7847619b9bab9a5bb04cd1c037d3f5ffbb51d14c',
+    '032224190cef22c73c31879d42c1006cf6d9a063770ca13badffe3df4a4b1cbe',
   );
 
   const featured = renderMapSvg({
@@ -132,7 +166,16 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   });
   assert.match(featured, /class="map-ridge"/);
   assert.match(featured, /class="map-peaks"/);
-  assert.match(featured, /<use href="#map-symbol-peak"/);
+  const peaks = [
+    ...featured.matchAll(/<use href="#map-symbol-(peak|peak-crag|foothill)"[^>]+height="([^"]+)"/g),
+  ];
+  assert.equal(peaks.filter((peak) => peak[1] === 'foothill').length, 2);
+  assert.ok(peaks.some((peak) => peak[1] === 'peak-crag'));
+  assert.ok(
+    Math.max(...peaks.map((peak) => Number(peak[2]))) >
+      2 * Number(peaks.find((peak) => peak[1] === 'foothill')?.[2]),
+  );
+  assert.doesNotMatch(featured, /class="map-ridge-line"/);
   assert.match(featured, /class="map-river-tributary"/);
   assert.equal([...featured.matchAll(/class="map-river-bank"/g)].length, 2);
   assert.match(featured, /class="map-river-ripples"/);
@@ -140,13 +183,35 @@ test('visual chrome is deterministic, monochrome and complete', () => {
 
   const forested = renderMapSvg({
     ...first.draw,
+    city: [],
+    town: [],
+    site: [],
+    label: [],
+    contour: [],
+    river: [],
+    road: [
+      {
+        points: [
+          { x: 0.1, y: 0.525 },
+          { x: 0.9, y: 0.525 },
+        ],
+        weight: 1,
+        direct: true,
+        hierarchy: false,
+      },
+    ],
     texture: [
-      { x: 0.2, y: 0.3, kind: 'forest', strength: 0.8 },
-      { x: 0.26, y: 0.34, kind: 'forest', strength: 0.5 },
+      { x: 0.2, y: 0.54, kind: 'forest', strength: 0.8 },
+      { x: 0.3, y: 0.7, kind: 'forest', strength: 0.5 },
+      { x: 0.35001, y: 0.7, kind: 'forest', strength: 0.5 },
+      { x: 0.65, y: 0.7, kind: 'farm', strength: 0.5, angle: 12 },
+      { x: 0.78, y: 0.525, kind: 'farm', strength: 0.5, angle: 12 },
     ],
   });
   assert.match(forested, /class="map-forest-texture"/);
-  assert.match(forested, /<use href="#map-symbol-tree"/);
+  assert.equal([...forested.matchAll(/<use href="#map-symbol-tree(?:-canopy)?"/g)].length, 2);
+  assert.match(forested, /<use href="#map-symbol-tree-canopy"/);
+  assert.equal([...forested.matchAll(/class="map-field"/g)].length, 1);
 
   assert.ok(parseMapSymbolPack([{ id: 'safe', viewBox: '0 0 8 8', body: '<path d="M0 0L8 8"/>' }]));
   assert.equal(
@@ -198,6 +263,66 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.match(themed, /fill="#ffffff"/);
   assert.match(themed, /stroke="#000000"/);
   assert.doesNotMatch(themed, /图例/);
+});
+
+test('mixed-region field and shore marks follow eligible land and water faces', () => {
+  const notes = atlas();
+  notes.pages[0].tags = ['port', 'farm', 'water'];
+  notes.pages[2].tags = ['market', 'forest'];
+  const command = toWorldMapCommand(notes, { width: 640, height: 400, seed: 0x5e4a17c });
+  assert.equal(
+    command.semantics?.regions.find((region) => region.id === id(1))?.texture?.kind,
+    'forest',
+  );
+  const { map, svg } = createWorldMapGenerator().generate(command);
+  const fields = map.terrainTextures.filter((mark) => mark.kind === 'farm');
+  const shores = map.terrainTextures.filter((mark) => mark.kind === 'water');
+  assert.ok(fields.length > 0);
+  assert.ok(shores.length > 0);
+  assert.match(svg, /class="map-farm-texture"/);
+  assert.match(svg, /class="map-shore-waves"/);
+
+  const graph = map.requireGraph();
+  const { regionIds, regionOwner } = map.requireTerritory();
+  const { land, slope } = map.requireHydrology();
+  const height = map.requireHeight();
+  const heightLimit = Math.max(0.12, height.max() * 0.53);
+  const waterPolygons = graph.faces
+    .filter((face) => !land[face.id])
+    .map((face) => face.vertices.map((vertex) => graph.vertices[vertex].position));
+  assert.ok(shores.some((shore) => shore.strokes.length === 2));
+  for (const field of fields) {
+    const face = graph.faces.find(
+      ({ centroid }) => centroid.x === field.position.x && centroid.y === field.position.y,
+    );
+    assert.ok(face);
+    assert.equal(land[face.id], 1);
+    assert.equal(regionIds[regionOwner[face.id]], id(1));
+    assert.ok(slope.angle[face.id] <= 0.16);
+    assert.ok(height.get(face.id) <= heightLimit);
+  }
+  for (const shore of shores) {
+    const edge = graph.edges.find(({ v1, v2 }) => {
+      const a = graph.vertices[v1].position;
+      const b = graph.vertices[v2].position;
+      return (
+        a.x + (b.x - a.x) * 0.5 === shore.position.x && a.y + (b.y - a.y) * 0.5 === shore.position.y
+      );
+    });
+    assert.ok(edge && edge.f2 >= 0);
+    assert.notEqual(land[edge.f1], land[edge.f2]);
+    const [landFace, waterFace] = land[edge.f1] ? [edge.f1, edge.f2] : [edge.f2, edge.f1];
+    assert.equal(regionIds[regionOwner[landFace]], id(1));
+    const waterPolygon = graph.faces[waterFace].vertices.map(
+      (vertex) => graph.vertices[vertex].position,
+    );
+    assert.ok(shore.strokes.at(-1)?.every((point) => pointInPolygon(point, waterPolygon)));
+    assert.ok(
+      shore.strokes
+        .flat()
+        .every((point) => waterPolygons.some((polygon) => pointInPolygon(point, polygon))),
+    );
+  }
 });
 
 test('visual chrome scales for larger exports', () => {

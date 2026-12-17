@@ -17,6 +17,8 @@ export type {
   DiagnosticReportContext,
   DiagnosticRole,
   DiagnosticRuntime,
+  EditSkipReason,
+  ProgressBlockReason,
   DiagnosticSession,
   ScanStage,
   WriterStage,

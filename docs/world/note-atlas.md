@@ -25,12 +25,20 @@ export interface NoteAtlas {
 | 步骤 | API / 查询 | 产出 |
 | --- | --- | --- |
 | 列出笔记本 | `/api/notebook/lsNotebooks` | 过滤掉 closed 笔记本，得到 `notebooks` |
-| 分页读取文档 | `/api/query/sql`，`blocks WHERE type='d'` | `NotePage` 基础字段，按 `id` 游标分页 |
-| 批量补齐统计 | `/api/query/sql`，`blocks / spans / assets` | `characters`、`bodyBlocks`、`blockCounts`、`tags`、`assets` |
+| 分页读取文档 | `/api/query/sql`，`blocks WHERE type='d'` | `NotePage` 基础字段，按 `id` 游标分块；在内存中按打开的笔记本过滤 |
+| 分块补齐统计 | `/api/query/sql`，`blocks / spans / assets` | `characters`、`bodyBlocks`、`blockCounts`、`tags`、`assets`，按 `root_id` 游标分块 |
 | 读取跨页引用 | `/api/query/sql`，`refs JOIN blocks` | `NoteLink[]`，两端都在采集范围内 |
 | 过滤 | 内存集合 | 丢弃端点不在 `capturedPages` 中的引用 |
 
-分页批次为 256。所有响应都做运行时校验：ID 必须匹配思源 ID 格式，计数值必须是非负安全整数，游标必须严格前进，否则直接报错，不静默吞掉异常。
+页面元数据每块 5,000 篇，页面统计每块 20,000 个 root。页面/统计查询不再使用
+`box IN (…)` 过滤：在大型工作空间里该条件不会走有效索引，会让每个小批次重复扫描
+整张 blocks 表。打开笔记本的范围改为查询后在内存中过滤。
+
+SiYuan 的 SQL API 在没有显式 `LIMIT` 时最多返回 64 行。入链、引用分布和聚落边
+查询都显式设置 `LIMIT`，并用稳定游标继续读取；否则大工作空间会静默丢失大部分
+汇总。所有响应都做运行时校验：ID 必须匹配思源 ID 格式，计数值必须是非负安全
+整数，游标必须严格前进，否则直接报错，不静默吞掉异常。实现拆分为
+`NoteAtlasPageStats.ts`（页面元数据与统计）和 `NoteAtlasSql.ts`（共享校验/SQL 原语）。
 
 主面板使用 **summary 模式**，不拉取全部引用边：
 

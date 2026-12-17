@@ -26,6 +26,12 @@ test('build removes stale release output while preserving development sources', 
       fs.readFileSync(directory + '/docs/Document.md', 'utf8'),
       fs.readFileSync('docs/Document.md', 'utf8'),
     );
+    for (const [installed, source] of [
+      ['docs/world/LICENSE.md', 'docs/world/LICENSE.md'],
+      ['licenses/delaunator.txt', 'node_modules/delaunator/LICENSE'],
+      ['licenses/robust-predicates.txt', 'node_modules/robust-predicates/LICENSE'],
+    ])
+      assert.deepEqual(fs.readFileSync(directory + '/' + installed), fs.readFileSync(source));
   }
   assert.ok(fs.existsSync('tests/fixtures/plugin-simulation/TestPlugin.ts'));
 });

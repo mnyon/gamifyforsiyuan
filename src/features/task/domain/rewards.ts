@@ -11,13 +11,15 @@ export type RewardSpec =
     };
 
 export interface TaskCompletion {
-  accountId: string;
+  accountId: string | null;
   taskRunId: string;
   completedAt: number;
-  rewards: readonly [RewardSpec, ...RewardSpec[]];
+  rewards: readonly RewardSpec[];
 }
 
-export function validateRewardSpecs(rewards: TaskCompletion['rewards']): void {
+export type RewardSpecs = readonly [RewardSpec, ...RewardSpec[]];
+
+export function validateRewardSpecs(rewards: readonly RewardSpec[]): void {
   if (!rewards.length || rewards.filter((reward) => reward.kind === 'habitica-score').length > 1)
     throw new Error('任务奖励配置不正确');
   for (const reward of rewards) {

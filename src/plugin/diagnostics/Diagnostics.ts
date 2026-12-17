@@ -109,6 +109,12 @@ export class Diagnostics {
         return `todo.scanFailed:${event.stage}:${event.kind}`;
       case 'transport':
         return `transport:${event.transport}:${event.operation}:${event.endpoint}:${event.outcome}:${event.status ?? ''}:${event.code ?? ''}`;
+      case 'edit.skipped':
+        return `edit.skipped:${event.reason}`;
+      case 'edit.tracked':
+        return 'edit.tracked';
+      case 'progress.blocked':
+        return `progress.blocked:${event.reason}`;
       case 'caret.suppressed':
         return `caret.suppressed:${event.reason}`;
       case 'reward.effect':

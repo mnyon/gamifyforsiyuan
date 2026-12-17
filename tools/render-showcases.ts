@@ -11,7 +11,12 @@ const require = createRequire(
 const { chromium } = require('playwright-core') as typeof import('playwright-core');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bundle = fs.readFileSync(path.join(root, 'dist/dev/preview.js'), 'utf8');
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await chromium.launch({
+  channel: process.env.GAMIFY_BROWSER_CHANNEL || 'chrome',
+  headless: true,
+});
+const directory = path.join(root, 'dist/dev/showcases');
+fs.mkdirSync(directory, { recursive: true });
 try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
@@ -153,10 +158,9 @@ try {
       });
     }
     const index = { companion: '01', complete: '02', reward: '03', writing: '04' }[kind];
-    await page.screenshot({ path: path.join(root, `images/${index}-${kind}.png`) });
+    await page.screenshot({ path: path.join(directory, `${index}-${kind}.png`) });
     console.log(`Rendered ${kind}`);
   }
-  fs.copyFileSync(path.join(root, 'images/03-reward.png'), path.join(root, 'preview.png'));
 } finally {
   await browser.close();
 }

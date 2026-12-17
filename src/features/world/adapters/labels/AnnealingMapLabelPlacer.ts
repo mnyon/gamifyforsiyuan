@@ -1,11 +1,9 @@
-import type { Extent2d } from '../../domain/Extent2d.js';
 import type { WorldPoint, WorldRect } from '../../domain/SpatialPrimitives.js';
 import { rectsOverlap } from '../../domain/SpatialPrimitives.js';
 import { PointGrid } from '../../domain/SpatialHash.js';
-import type { WorldGraph } from '../../domain/WorldGraph.js';
 import {
   cullOverlappingLabels,
-  MAP_AREA_LABEL_TRACKING,
+  mapLabelPriority,
   type FontMetrics,
   type MapLabelContext,
   type MapLabel,
@@ -15,18 +13,18 @@ import type {
   MapLabelPlacer,
 } from '../../application/labels/MapLabelRepository.js';
 import type { RandomSource } from '../../application/shared/GenerationPorts.js';
+import { layoutMapLabelText } from './MapLabelText.js';
 
 interface Candidate {
-  label: number;
   position: WorldPoint;
   anchor?: WorldPoint;
   box: WorldRect;
   base: number;
-  area: number;
 }
 
 interface LabelSpec {
   text: string;
+  pageId?: string;
   font: FontMetrics;
   area: number;
   kind: 'city' | 'town' | 'area';
@@ -72,13 +70,16 @@ function textBox(position: WorldPoint, width: number, height: number): WorldRect
   };
 }
 
-function insideExtents(box: WorldRect, extents: Extent2d): boolean {
-  return (
-    box.minx >= extents.minx &&
-    box.maxx <= extents.maxx &&
-    box.miny >= extents.miny &&
-    box.maxy <= extents.maxy
-  );
+function fitPosition(
+  position: WorldPoint,
+  width: number,
+  height: number,
+  bounds: WorldRect,
+): WorldPoint {
+  return {
+    x: Math.max(bounds.minx + width / 2, Math.min(bounds.maxx - width / 2, position.x)),
+    y: Math.max(bounds.miny + height / 2, Math.min(bounds.maxy - height / 2, position.y)),
+  };
 }
 
 function linePenalty(grid: PointGrid | null, box: WorldRect): number {
@@ -108,7 +109,8 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
   for (const city of cities) {
     cityIndex.set(city.id, specs.length);
     specs.push({
-      text: city.name,
+      text: city.fullTitle ?? city.name,
+      pageId: city.pageId,
       font: font(35 * fontScale(city.weight)),
       area: 0,
       kind: 'city',
@@ -119,7 +121,8 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
   for (const town of towns) {
     townIndex.set(town.id, specs.length);
     specs.push({
-      text: town.name,
+      text: town.fullTitle ?? town.name,
+      pageId: town.pageId,
       font: font(25 * fontScale(town.weight)),
       area: 0,
       kind: 'town',
@@ -140,14 +143,20 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     });
   }
 
-  const markerBoxes: WorldRect[] = [];
+  const markerBoxes: WorldRect[] = (ctx.reservedLabels ?? []).map((box) => ({
+    minx: extents.minx + box.minx * extents.width,
+    miny: extents.miny + box.miny * extents.height,
+    maxx: extents.minx + box.maxx * extents.width,
+    maxy: extents.miny + box.maxy * extents.height,
+  }));
+  const markerScale = Math.max(0.45, pixelScale);
   for (const city of cities) {
-    const r = 10 * scaleX * pixelScale * markerSize(city.weight);
-    markerBoxes.push(textBox(city.position, r * 2, r * 2));
+    const r = 10 * markerScale * markerSize(city.weight) + 1;
+    markerBoxes.push(textBox(city.position, 2 * r * scaleX, 2 * r * scaleY));
   }
   for (const town of towns) {
-    const r = 5 * scaleX * pixelScale * markerSize(town.weight);
-    markerBoxes.push(textBox(town.position, r * 2, r * 2));
+    const r = 5 * markerScale * markerSize(town.weight) + 1;
+    markerBoxes.push(textBox(town.position, 2 * r * scaleX, 2 * r * scaleY));
   }
   const siteRadius = 7 * Math.max(0.72, Math.min(2.5, imgWidth / 640));
   const siteWidth = siteRadius * scaleX * 2;
@@ -163,15 +172,22 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
 
   // Build candidates.
   const candidates: Candidate[][] = specs.map(() => []);
+  const textLayouts = specs.map((spec) =>
+    layoutMapLabelText(spec.text, spec.kind, spec.font, pixelScale, imgWidth),
+  );
 
   for (let index = 0; index < specs.length; index++) {
     const spec = specs[index];
-    const box = spec.font.layout(spec.text);
-    const tracking =
-      spec.kind === 'area' ? Array.from(spec.text).length * MAP_AREA_LABEL_TRACKING : 0;
-    // Reserve room for the parchment halo and differing fallback font bearings.
-    const width = (box.width * pixelScale + tracking + 5) * scaleX;
-    const height = (box.height * pixelScale + 5) * scaleY;
+    const width = textLayouts[index].width * scaleX;
+    const height = textLayouts[index].height * scaleY;
+    const margin = Math.max(8, spec.font.size * pixelScale * 1.4);
+    const bounds = {
+      minx: extents.minx + margin * scaleX,
+      maxx: extents.maxx - margin * scaleX,
+      miny: extents.miny + margin * scaleY,
+      maxy: extents.maxy - margin * scaleY,
+    };
+    if (width > bounds.maxx - bounds.minx || height > bounds.maxy - bounds.miny) continue;
 
     if (spec.area > 0) {
       const territory = spec.area - 1;
@@ -182,8 +198,9 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
       }
 
       for (const face of faces) {
-        const position = face.centroid;
+        const position = fitPosition(face.centroid, width, height, bounds);
         const rect = textBox(position, width, height);
+        if (markerBoxes.some((marker) => rectsOverlap(rect, marker))) continue;
         let same = 0;
         let other = 0;
         let water = 0;
@@ -202,23 +219,17 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
         }
         const total = Math.max(1, same + other + water);
         const orientation = ((same + water * 0.15 - other) / total) * 50;
-        const edge = insideExtents(rect, extents) ? 0 : -100;
-        const markerScore = -35 * markerBoxes.filter((m) => rectsOverlap(rect, m)).length;
         const base =
-          (edge +
-            markerScore +
-            linePenalty(contourGrid, rect) +
+          (linePenalty(contourGrid, rect) +
             linePenalty(riverGrid, rect) +
             linePenalty(borderGrid, rect) +
             orientation +
             spec.weight * 24) /
           6;
         candidates[index].push({
-          label: index,
           position,
           box: rect,
           base,
-          area: orientation,
         });
       }
       continue;
@@ -230,13 +241,13 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     for (const city of cities) {
       if (cityIndex.get(city.id) === index) {
         marker = city.position;
-        markerRadius = 10 * scaleX * pixelScale * markerSize(city.weight);
+        markerRadius = 10 * scaleX * markerScale * markerSize(city.weight);
       }
     }
     for (const town of towns) {
       if (townIndex.get(town.id) === index) {
         marker = town.position;
-        markerRadius = 5 * scaleX * pixelScale * markerSize(town.weight);
+        markerRadius = 5 * scaleX * markerScale * markerSize(town.weight);
       }
     }
     if (!marker) continue;
@@ -249,13 +260,16 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
       const labelClearance = (Math.abs(dx) * width + Math.abs(dy) * height) / 2;
       const gap = markerRadius + scaleX * (2 + (length - 1) * 8);
       const distance = labelClearance + gap;
-      const position: WorldPoint = { x: marker.x + dx * distance, y: marker.y + dy * distance };
+      const proposed = { x: marker.x + dx * distance, y: marker.y + dy * distance };
+      const position = fitPosition(proposed, width, height, bounds);
       const rect = textBox(position, width, height);
-      const edge = insideExtents(rect, extents) ? 0 : -100;
-      const markerScore = -35 * markerBoxes.filter((m) => rectsOverlap(rect, m)).length;
+      if (markerBoxes.some((box) => rectsOverlap(rect, box))) continue;
+      const shift = Math.hypot(
+        (position.x - proposed.x) / scaleX,
+        (position.y - proposed.y) / scaleY,
+      );
       const base =
-        (edge +
-          markerScore +
+        (-shift * 0.25 +
           linePenalty(contourGrid, rect) +
           linePenalty(riverGrid, rect) +
           linePenalty(borderGrid, rect) +
@@ -263,12 +277,10 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
           spec.weight * 24) /
         6;
       candidates[index].push({
-        label: index,
         position,
         anchor: marker,
         box: rect,
         base,
-        area: 0,
       });
     }
   }
@@ -342,23 +354,33 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
     temperature *= cooling;
   }
 
-  // Re-evaluate best assignment conservatively.
-  const chosen = new Int32Array(best);
-  for (let i = 0; i < specs.length; i++) {
-    if (candidates[i].length === 0) continue;
-    if (chosen[i] < 0 || chosen[i] >= candidates[i].length) chosen[i] = 0;
-  }
-
+  // A blocked label gets another candidate before giving up its place on the map.
+  const chosen = specs
+    .map((spec, index) => ({ spec, index, preferred: candidates[index][best[index]] }))
+    .filter(({ preferred }) => preferred !== undefined)
+    .sort(
+      (a, b) =>
+        mapLabelPriority(a.spec.kind) - mapLabelPriority(b.spec.kind) ||
+        b.preferred.base - a.preferred.base,
+    );
+  const occupied: WorldRect[] = [];
   const output: MapLabel[] = [];
-  for (let i = 0; i < specs.length; i++) {
-    if (candidates[i].length === 0) continue;
-    const c = candidates[i][chosen[i]];
+  for (const { spec, index, preferred } of chosen) {
+    const isClear = (candidate: Candidate): boolean =>
+      !occupied.some((box) => rectsOverlap(candidate.box, box));
+    const c = isClear(preferred)
+      ? preferred
+      : candidates[index].sort((a, b) => b.base - a.base).find(isClear);
+    if (!c) continue;
+    occupied.push(c.box);
     const nw = extents.normalized({ x: c.box.minx, y: c.box.miny });
     const ne = extents.normalized({ x: c.box.maxx, y: c.box.maxy });
     output.push({
-      text: specs[i].text,
-      fontface: specs[i].font.name,
-      fontsize: specs[i].font.size * pixelScale,
+      text: spec.text,
+      ...(spec.pageId ? { pageId: spec.pageId } : {}),
+      lines: textLayouts[index].lines,
+      fontface: spec.font.name,
+      fontsize: spec.font.size * pixelScale,
       position: extents.normalized(c.position),
       ...(c.anchor ? { anchor: extents.normalized(c.anchor) } : {}),
       extents: {
@@ -368,11 +390,11 @@ export function placeMapLabels(ctx: MapLabelContext, fonts: FontMetricsRepositor
         maxy: Math.max(nw.y, ne.y),
       },
       score: c.base,
-      kind: specs[i].kind,
+      kind: spec.kind,
     });
   }
 
-  return cullOverlappingLabels(output);
+  return output;
 }
 
 export class AnnealingMapLabelPlacer implements MapLabelPlacer {

@@ -36,7 +36,7 @@ export class TestGamifyView extends GamifyView {
     const testMode = !!snapshot.testMode;
 
     required(this.root, '.test-actions').hidden = !testMode;
-    required(this.root, '.primary').disabled = testMode;
+    required(required(this.root, 'form'), '.primary').disabled = testMode;
 
     super.update(snapshot);
   }

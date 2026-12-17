@@ -11,6 +11,8 @@ import type { WorldSeedStore } from '../features/world/application/world/WorldSe
 import type { SemanticLayoutStore } from '../features/world/application/semantics/layout/SemanticLayoutRepository.js';
 import type { CoinSkinPreferences } from './coin-skins/CoinSkinPreferences.js';
 import type { MapErrorKind } from './MapError.js';
+import type { CafePresence } from '../features/story/domain/ReadingPresence.js';
+import type { ReadingDirector } from '../features/story/application/ReadingDirector.js';
 export interface Point {
   x: number;
   y: number;
@@ -85,7 +87,7 @@ export interface CaretFollower {
 }
 export interface ViewOptions {
   css: string;
-  onConnect: (value: Credentials) => Promise<void>;
+  onConnect: (value: Credentials) => Promise<string | void>;
   onSound: (sound: boolean) => void;
   onExportDiagnostics?: () => void;
   onDiagnostic?: (event: ViewDiagnosticEvent) => void;
@@ -97,6 +99,9 @@ export interface ViewOptions {
   mapCache?: MapCacheStore;
   worldSeed?: WorldSeedStore;
   worldLayout?: SemanticLayoutStore;
+  story?: import('../features/story/application/Story.js').Story;
+  resolveCafe?: () => Promise<CafePresence | undefined>;
+  readingDirector?: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>;
   coinSkinPreferences: CoinSkinPreferences;
 }
 export interface ViewSnapshot {

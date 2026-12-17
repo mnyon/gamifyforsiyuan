@@ -32,6 +32,7 @@ function routePath(
   land: Uint8Array,
   from: number,
   to: number,
+  landOnly = false,
 ): WorldPoint[] | null {
   if (from === to) return [{ ...graph.faces[from].centroid }];
 
@@ -50,7 +51,7 @@ function routePath(
     const face = graph.faces[id];
 
     for (const neighbor of face.neighbors) {
-      if (neighbor < 0) continue;
+      if (neighbor < 0 || (landOnly && !land[neighbor])) continue;
       const other = graph.faces[neighbor];
       const step = distance(face.centroid, other.centroid);
       const delta = height.values[neighbor] - height.values[id];
@@ -123,7 +124,15 @@ export class SemanticRoadPlanner implements RoadPlanner {
       const from = byPage.get(sourceId);
       const to = byPage.get(targetId);
       if (from === undefined || to === undefined) continue;
-      const points = routePath(input.graph, input.height, input.flux, input.land, from, to);
+      const points = routePath(
+        input.graph,
+        input.height,
+        input.flux,
+        input.land,
+        from,
+        to,
+        input.landOnly,
+      );
       if (!points || points.length < 2) continue;
       roads.push({
         id: roads.length,
@@ -131,6 +140,7 @@ export class SemanticRoadPlanner implements RoadPlanner {
         weight: route.weight / maxWeight,
         direct: route.direct,
         hierarchy: !route.reference,
+        pageIds: [sourceId, targetId],
       });
     }
     return roads;
