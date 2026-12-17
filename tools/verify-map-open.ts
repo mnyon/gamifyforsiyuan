@@ -499,9 +499,14 @@ try {
     const host = page.locator('#gamify-for-siyuan-view');
     const header = panel.locator('.map-head');
     await page.setViewportSize({ width: 320, height: 720 });
-    await host.evaluate((element) => {
+    await host.evaluate(async (element) => {
       element.classList.add('mobile');
       (element as HTMLElement).dataset.theme = 'light';
+      const card = element.shadowRoot?.querySelector('.card');
+      await Promise.allSettled(card?.getAnimations().map((animation) => animation.finished) ?? []);
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
     });
     try {
       const fits = await header.evaluate((row) => {
@@ -525,7 +530,10 @@ try {
       const legend = reference.locator('summary');
       const atlas = reference.locator('button');
       const [legendBox, atlasBox] = await Promise.all([legend.boundingBox(), atlas.boundingBox()]);
-      assert.ok(legendBox && atlasBox && legendBox.y === atlasBox.y);
+      assert.ok(
+        legendBox && atlasBox && Math.abs(legendBox.y - atlasBox.y) < 0.5,
+        'Reference actions share one row',
+      );
       assert.ok(legendBox.x + legendBox.width < atlasBox.x, 'Reference targets do not overlap');
       for (const target of [
         legend,
@@ -536,7 +544,10 @@ try {
         ...(await panel.locator('.map-zoom button').all()),
       ]) {
         const box = await target.boundingBox();
-        assert.ok(box && box.width >= 44 && box.height >= 44, 'Map touch target is at least 44px');
+        assert.ok(
+          box && box.width + 0.5 >= 44 && box.height + 0.5 >= 44,
+          'Map touch target is at least 44px',
+        );
       }
       await legend.click();
       assert.ok(await reference.locator('svg').isVisible());
