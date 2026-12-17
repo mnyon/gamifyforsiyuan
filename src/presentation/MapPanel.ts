@@ -1,6 +1,6 @@
 /**
  * Coordinates the note map lifecycle, cached drawings and developer API.
- * MapOpenFlow owns generation; the sibling map modules own user interaction.
+ * MapOpenFlow coordinates collection and refresh, and sibling modules handle interaction.
  * Map algorithms live in src/features/world.
  */
 import { required } from './elements.js';
@@ -35,11 +35,8 @@ import type { MapRefreshPlan } from '../features/world/application/cache/MapRefr
 import type { NoteAtlas } from '../features/world/domain/NoteAtlas.js';
 import type { WorldSeedStore } from '../features/world/application/world/WorldSeed.js';
 import type { SemanticLayoutStore } from '../features/world/application/semantics/layout/SemanticLayoutRepository.js';
-import {
-  createWorldMapGenerator,
-  WorldWorkerClient,
-  type GenerateWorldMapCommand,
-} from '../features/world/index.js';
+import { createWorldMapGenerator, type GenerateWorldMapCommand } from '../features/world/index.js';
+import { WorldMapGeneration } from '../features/world/worker/WorldMapGeneration.js';
 import { mapDebug } from './MapDebug.js';
 import { MapActions } from './map/MapActions.js';
 
@@ -64,7 +61,7 @@ export class MapPanel {
   private readonly filterRunner: MapFilterRunner;
   private readonly snapshotImporter: MapSnapshotImporter;
   private readonly generator = createWorldMapGenerator();
-  private readonly worker = new WorldWorkerClient();
+  private readonly generation = new WorldMapGeneration(this.generator);
   private readonly regionalLoader = new MapRegionalLoader(this.generator);
   private readonly cache: MapCache;
   private readonly worldSeed: MapWorldSeed;
@@ -157,9 +154,7 @@ export class MapPanel {
       setLoading: (value) => this.mapViewport.setLoading(value),
       currentSvg: () => this.lastSvg,
       currentCommand: () => this.lastCommand,
-      generate: async (command, onProgress) =>
-        (await this.worker.generate(command, { onProgress })) ??
-        this.generator.generateAsync(command, { onProgress }),
+      generate: (command, onProgress) => this.generation.generate(command, { onProgress }),
     });
     this.evolution = new MapEvolutionView(this.panel, this.generator, {
       save: (command) => this.exporter.exportSnapshot(command),
@@ -174,8 +169,7 @@ export class MapPanel {
     });
     this.filterRunner = new MapFilterRunner({
       cache: this.cache,
-      worker: this.worker,
-      generator: this.generator,
+      generation: this.generation,
       isDestroyed: () => this.view.destroyed,
       diagnostic: (event) => this.view.reportDiagnostic(event),
       getAtlas: () => this.currentAtlas,
@@ -207,8 +201,7 @@ export class MapPanel {
       },
       hideFilters: () => this.filterControls.hide(),
       setLoading: (value) => this.mapViewport.setLoading(value),
-      worker: this.worker,
-      generator: this.generator,
+      generation: this.generation,
       setCommand: (command) => {
         this.lastCommand = command;
       },
@@ -221,8 +214,7 @@ export class MapPanel {
     });
     this.openFlow = new MapOpenFlow({
       cache: this.cache,
-      worker: this.worker,
-      generator: this.generator,
+      generation: this.generation,
       worldSeed: this.worldSeed,
       semanticMap: this.semanticMap,
       isDestroyed: () => this.view.destroyed,
@@ -472,7 +464,7 @@ export class MapPanel {
     this.controller?.abort();
     this.controller = undefined;
     this.busy = false;
-    this.worker.terminate();
+    this.generation.terminate();
     this.regionNavigation.clear();
     this.readingRoute.clear();
     this.regionalLoader.terminate();

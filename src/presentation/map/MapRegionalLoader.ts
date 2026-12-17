@@ -2,10 +2,10 @@ import { readRegionalMap } from '../../features/world/adapters/siyuan/ReadRegion
 import type { NoteAtlas } from '../../features/world/domain/NoteAtlas.js';
 import {
   createSiYuanPost,
-  WorldWorkerClient,
   type GenerateWorldMapCommand,
   type WorldMapGenerator,
 } from '../../features/world/index.js';
+import { WorldMapGeneration } from '../../features/world/worker/WorldMapGeneration.js';
 
 export function mappedRegions(command?: GenerateWorldMapCommand) {
   const settlements = new Set(command?.semantics?.settlements.map(({ regionId }) => regionId));
@@ -17,9 +17,11 @@ export function mappedRegions(command?: GenerateWorldMapCommand) {
 
 /** Shared regional generation with a Worker owned by the caller's view. */
 export class MapRegionalLoader {
-  private readonly worker = new WorldWorkerClient();
+  private readonly generation: WorldMapGeneration;
 
-  constructor(private readonly generator: WorldMapGenerator) {}
+  constructor(generator: WorldMapGenerator) {
+    this.generation = new WorldMapGeneration(generator);
+  }
 
   async load(
     command: GenerateWorldMapCommand,
@@ -34,18 +36,11 @@ export class MapRegionalLoader {
       atlas,
       { shouldStop: () => signal.aborted },
     );
-    const options = { signal, region };
-    try {
-      const generated = await this.worker.generate(command, options);
-      if (generated) return { ...generated, notes: region.notes };
-    } catch (error) {
-      if (signal.aborted) throw error;
-    }
-    const generated = await this.generator.generateAsync(command, options);
+    const generated = await this.generation.generate(command, { signal, region });
     return { ...generated, notes: region.notes };
   }
 
   terminate(): void {
-    this.worker.terminate();
+    this.generation.terminate();
   }
 }

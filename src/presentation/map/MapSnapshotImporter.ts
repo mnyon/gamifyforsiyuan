@@ -1,8 +1,7 @@
 import type { Timings } from '../../features/world/application/shared/GenerationTelemetry.js';
 import type { GenerateWorldMapCommand } from '../../features/world/index.js';
 import { parseWorldSnapshot } from '../../features/world/index.js';
-import type { WorldMapGenerator } from '../../features/world/index.js';
-import type { WorldWorkerClient } from '../../features/world/worker/WorldWorkerClient.js';
+import type { WorldMapGeneration } from '../../features/world/worker/WorldMapGeneration.js';
 import { mapDebug } from '../MapDebug.js';
 import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
 import { renderMapChronicle } from './chronicle.js';
@@ -15,8 +14,7 @@ export interface MapSnapshotImporterOptions {
   clearAtlas(): void;
   hideFilters(): void;
   setLoading(value: boolean): void;
-  worker: WorldWorkerClient;
-  generator: WorldMapGenerator;
+  generation: Pick<WorldMapGeneration, 'generate'>;
   setCommand(value: GenerateWorldMapCommand): void;
   setSnapshot(value: MapSnapshot): void;
   show(
@@ -62,14 +60,9 @@ export class MapSnapshotImporter {
     options.say('正在载入快照……');
     const progress = (message: string) => options.say(message);
     try {
-      let generated = await options.worker.generate(snapshot.command, {
+      const generated = await options.generation.generate(snapshot.command, {
         onProgress: progress,
       });
-      if (!generated) {
-        generated = await options.generator.generateAsync(snapshot.command, {
-          onProgress: progress,
-        });
-      }
       const { svg, timings } = generated;
       const chronicle = renderMapChronicle(generated.chronicleFacts);
       const pages = snapshot.command.semantics?.settlements.length ?? 0;

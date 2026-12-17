@@ -37,9 +37,8 @@ function abortError(): Error {
 }
 
 /**
- * Generates the map in a Blob Worker when the environment allows it. The
- * caller must keep the synchronous fallback: the source is injected at build
- * time, but Worker or Blob URLs can still be blocked by the host.
+ * Generates the map in a Blob Worker using a source injected at build time.
+ * WorldMapGeneration handles the main-thread fallback if the host blocks the Worker.
  */
 export class WorldWorkerClient {
   private worker?: Worker;

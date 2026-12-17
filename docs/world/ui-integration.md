@@ -73,7 +73,7 @@
 | 打开 | `open()`：5 分钟内直接显示会话快照；否则读取持久化世界种子和轻量指纹、尝试工作空间缓存 |
 | 采集 | 缓存未命中时 `collectNoteAtlas(post, { references: 'summary' })`，只汇总入链和引用总数 |
 | 聚落引用 | `readNoteLinksBetween()` 只为入选聚落读取引用边，通常 ≤30 个页面 |
-| 生成 | 优先 `WorldWorkerClient`（Blob Worker）；Worker、Blob 或 CSP 不可用时回退 `generateAsync()` 主线程管线 |
+| 生成 | 全图、筛选、区域、快照和导出通过 `WorldMapGeneration` 执行命令。Worker 不可用或执行失败时回退到主线程。请求取消后停止生成。 |
 | 展示 | `MapViewport.show()` 写入 SVG；`MapPanel` 同步内存与工作空间缓存 |
 | 世界志 | `ChronicleFacts → renderWorldChronicle()`，收起时一行摘要，展开最多三段 |
 | 状态 | `say()` 写入 `.map-status`，同时作为 `role="status"` 播报 |
@@ -126,7 +126,7 @@
 ## 7. 已知体验问题
 
 - 640×400 下字号按宽度缩放，标签相对偏大；见 [boundary-probe.md](boundary-probe.md)。
-- Worker 不可用时仍会回退主线程同步生成，1–2 秒内界面可能短暂停顿。
+- 回退到主线程生成时，界面可能短暂停顿。
 - 工作空间缓存当前只保存一份地图文档，开发筛选结果与主地图会互相覆盖缓存。
 - 世界种子保存在 `world-seed.json`；删除它会让下一次生成本地重建新的世界骨架。
 - 开发筛选会计算临时语义布局，但不会覆盖主地图的 `world-layout.json`。

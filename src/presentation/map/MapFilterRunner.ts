@@ -7,10 +7,8 @@ import {
   readNoteLinksBetween,
   toWorldMapCommand,
   type GenerateWorldMapCommand,
-  type WorkerGenerateResult,
-  type WorldMapGenerator,
 } from '../../features/world/index.js';
-import type { WorldWorkerClient } from '../../features/world/worker/WorldWorkerClient.js';
+import type { WorldMapGeneration } from '../../features/world/worker/WorldMapGeneration.js';
 import { mapDebug } from '../MapDebug.js';
 import { mapErrorKind, mapErrorMessage, type MapErrorPhase } from '../MapError.js';
 import { filterAtlas } from '../MapFilter.js';
@@ -22,8 +20,7 @@ import type { MapDiagnosticEvent, MapDiagnosticPhase } from '../types.js';
 
 export interface MapFilterRunnerOptions {
   cache: MapCache;
-  worker: WorldWorkerClient;
-  generator: WorldMapGenerator;
+  generation: Pick<WorldMapGeneration, 'generate'>;
   isDestroyed(): boolean;
   getAtlas(): NoteAtlas | undefined;
   getSeed(): number | undefined;
@@ -208,22 +205,10 @@ export class MapFilterRunner {
 
       phase = 'generate';
       const generateStarted = Date.now();
-      let generated: WorkerGenerateResult | undefined;
-      try {
-        generated = await options.worker.generate(command, {
-          signal: controller.signal,
-          onProgress: progress,
-        });
-      } catch (error) {
-        if ((error as Error).name === 'AbortError') throw error;
-      }
-      if (!active()) return;
-      if (!generated) {
-        generated = await options.generator.generateAsync(command, {
-          signal: controller.signal,
-          onProgress: progress,
-        });
-      }
+      const generated = await options.generation.generate(command, {
+        signal: controller.signal,
+        onProgress: progress,
+      });
       if (!active()) return;
 
       const { svg, timings } = generated;

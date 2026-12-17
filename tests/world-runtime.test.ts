@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.js';
 import { createWorldMapGenerator } from '../src/features/world/createWorldMapGenerator.js';
-import { WorldWorkerClient } from '../src/features/world/worker/WorldWorkerClient.js';
+import { WorldMapGeneration } from '../src/features/world/worker/WorldMapGeneration.js';
 import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.js';
 import {
   MapCache,
@@ -86,11 +86,51 @@ test('async generation rejects before work when already aborted', async () => {
   );
 });
 
-test('worker client falls back when workers are unavailable', async () => {
-  const client = new WorldWorkerClient();
+test('map generation produces a drawing when workers are unavailable', async () => {
+  const generation = new WorldMapGeneration(createWorldMapGenerator());
+  const command = {
+    ...toWorldMapCommand(atlas(), { width: 320, height: 200 }),
+    resolution: 0.3,
+  };
+  const result = await generation.generate(command);
+  assert.match(result.svg, /<svg\b/);
+});
+
+test('map generation still produces a drawing when the worker fails', async () => {
+  const generation = new WorldMapGeneration(createWorldMapGenerator(), {
+    generate: async () => {
+      throw new Error('地图 Worker 执行失败');
+    },
+    terminate: () => {},
+  });
+  const command = {
+    ...toWorldMapCommand(atlas(), { width: 320, height: 200 }),
+    resolution: 0.3,
+  };
+  const result = await generation.generate(command);
+  assert.match(result.svg, /<svg\b/);
+});
+
+test('cancelling during a worker failure does not start main-thread generation', async () => {
+  const controller = new AbortController();
+  const generation = new WorldMapGeneration(
+    {
+      generateAsync: async () => {
+        throw new Error('Generation was dispatched to the main thread');
+      },
+    },
+    {
+      generate: async () => {
+        controller.abort();
+        throw new Error('地图 Worker 执行失败');
+      },
+      terminate: () => {},
+    },
+  );
   const command = toWorldMapCommand(atlas(), { width: 320, height: 200 });
-  assert.equal(await client.generate(command), undefined);
-  client.terminate();
+  await assert.rejects(generation.generate(command, { signal: controller.signal }), {
+    name: 'AbortError',
+  });
 });
 
 test('cache key tracks note content and options', () => {

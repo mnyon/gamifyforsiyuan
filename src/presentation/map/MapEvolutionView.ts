@@ -3,7 +3,8 @@
  * The comparison owns its Worker and artwork and leaves the live map intact.
  */
 import type { GenerateWorldMapCommand, WorldMapGenerator } from '../../features/world/index.js';
-import { parseWorldSnapshot, WorldWorkerClient } from '../../features/world/index.js';
+import { parseWorldSnapshot } from '../../features/world/index.js';
+import { WorldMapGeneration } from '../../features/world/worker/WorldMapGeneration.js';
 import {
   compatibleWorldEditions,
   type EvolutionChangeKind,
@@ -20,7 +21,7 @@ const CHANGE_NAMES: Record<EvolutionChangeKind, string> = {
 };
 
 export class MapEvolutionView {
-  private readonly worker = new WorldWorkerClient();
+  private readonly generation: WorldMapGeneration;
   private readonly dialog = document.createElement('dialog');
   private readonly form: HTMLFormElement;
   private readonly older: HTMLInputElement;
@@ -39,12 +40,13 @@ export class MapEvolutionView {
 
   constructor(
     panel: HTMLElement,
-    private readonly generator: WorldMapGenerator,
+    generator: WorldMapGenerator,
     snapshot: {
       save(command: GenerateWorldMapCommand): void;
       refresh(): Promise<boolean>;
     },
   ) {
+    this.generation = new WorldMapGeneration(generator);
     this.dialog.className = 'map-evolution';
     this.dialog.setAttribute('aria-labelledby', 'map-evolution-heading');
     this.dialog.innerHTML = `
@@ -143,7 +145,7 @@ export class MapEvolutionView {
     this.status.textContent = '';
     required(this.form, '[data-save-status]').textContent = '';
     this.resetPreview();
-    this.worker.terminate();
+    this.generation.terminate();
   }
 
   private resetPreview(): void {
@@ -220,9 +222,7 @@ export class MapEvolutionView {
         return;
       }
       const options = { before: before.command, signal, onProgress: say };
-      const generated =
-        (await this.worker.generate(after.command, options)) ??
-        (await this.generator.generateAsync(after.command, options));
+      const generated = await this.generation.generate(after.command, options);
       if (signal.aborted) return;
       if (!generated.evolution) throw new Error('Missing map evolution summary');
       this.svg = generated.svg;

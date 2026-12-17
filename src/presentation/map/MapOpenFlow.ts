@@ -1,5 +1,4 @@
 import type { NoteAtlas } from '../../features/world/domain/NoteAtlas.js';
-import type { ChronicleFacts } from '../../features/world/application/chronicle/ChronicleFacts.js';
 import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
 import type { Timings } from '../../features/world/application/shared/GenerationTelemetry.js';
 import type { CachedMap, MapCache } from '../../features/world/application/cache/MapCache.js';
@@ -21,9 +20,8 @@ import {
   toWorldMapCommand,
   type GenerateWorldMapCommand,
   type NoteAtlasFingerprint,
-  type WorldMapGenerator,
 } from '../../features/world/index.js';
-import type { WorldWorkerClient } from '../../features/world/worker/WorldWorkerClient.js';
+import type { WorldMapGeneration } from '../../features/world/worker/WorldMapGeneration.js';
 import type { MapSnapshot } from './types.js';
 import type { MapDiagnosticEvent, MapDiagnosticPhase } from '../types.js';
 import { renderMapChronicle } from './chronicle.js';
@@ -32,8 +30,7 @@ import type { SemanticMapFlow } from './SemanticMapFlow.js';
 
 export interface MapOpenFlowOptions {
   cache: MapCache;
-  worker: WorldWorkerClient;
-  generator: WorldMapGenerator;
+  generation: Pick<WorldMapGeneration, 'generate'>;
   worldSeed: MapWorldSeed;
   semanticMap: SemanticMapFlow;
   isDestroyed(): boolean;
@@ -384,22 +381,10 @@ export class MapOpenFlow {
         if (active()) options.say(message);
       };
       const generateStarted = Date.now();
-      let generated: { svg: string; timings: Timings; chronicleFacts: ChronicleFacts } | undefined;
-      try {
-        generated = await options.worker.generate(command, {
-          signal,
-          onProgress: generationProgress,
-        });
-      } catch (error) {
-        if ((error as Error).name === 'AbortError') throw error;
-      }
-      if (!active()) return;
-      if (!generated) {
-        generated = await options.generator.generateAsync(command, {
-          signal,
-          onProgress: generationProgress,
-        });
-      }
+      const generated = await options.generation.generate(command, {
+        signal,
+        onProgress: generationProgress,
+      });
       if (!active()) return;
 
       const { svg, timings } = generated;
