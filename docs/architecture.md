@@ -89,7 +89,7 @@ v1–v4 并保留已完成对话和旧页面记录。
 
 发奖前先保存 sending 状态与计数收据；保存失败不得加分。结果不确定时保留暂停；成功后的保存或视觉反馈失败不能把奖励改回 queued。核对使用累计历史证据；缺少证据不表示未到账，重试保留人工确认和等待时间。
 
-奖励与连接的核对历史写入 `data/storage/petal/gamify-for-siyuan/reward-audit.json`（最近 200 条，不含 User ID、Token 或笔记正文）。后台补齐队列按 1/2/5/10 分钟退避重连；凭据被拒绝后停止自动重连，等待用户重新连接。
+奖励与连接的核对历史写入 `data/storage/petal/gamify-for-siyuan/reward-audit.json`（最近 200 条，不含 User ID、Token 或笔记正文）。`RewardQueueSchedule` 分别记录重连、在线核对和结算的等待时间。后台补齐队列按 1/2/5/10 分钟退避重连。凭据被拒绝后停止自动重连，等待用户重新连接。
 
 金币外观写入 `data/storage/petal/gamify-for-siyuan/appearance.json`，并保存带时间戳的本机缓存；启动时选择较新的副本，写入失败时保留较新的本机选择。
 

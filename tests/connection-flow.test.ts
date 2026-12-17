@@ -87,7 +87,14 @@ function playableConnection() {
   };
   const rotated = { ...old, token: '33333333-3333-4333-8333-333333333333' };
   let now = new Date(2026, 11, 11, 12).getTime();
-  const remote = { token: old.token, score: 0, dropFirstScoreResponse: false };
+  const remote = {
+    token: old.token,
+    score: 0,
+    dropFirstScoreResponse: false,
+    invalidFirstScoreResponse: false,
+    hideScoreEvidence: false,
+    unavailable: false,
+  };
   const events: string[] = [];
   let message = '';
   let saved = '';
@@ -103,13 +110,14 @@ function playableConnection() {
       events.push(path);
       if (new Headers(init.headers).get('x-api-key') !== remote.token)
         return Response.json({ success: false }, { status: 401 });
+      if (remote.unavailable) return Response.json({ success: false }, { status: 503 });
       const habit = {
         alias: 'demo',
         priority: 0.1,
         type: 'habit',
         up: true,
         down: false,
-        counterUp: remote.score,
+        counterUp: remote.hideScoreEvidence ? 0 : remote.score,
       };
       const ok = (data: unknown) => Response.json({ success: true, data });
       if (path === '/user')
@@ -120,6 +128,7 @@ function playableConnection() {
         assert.equal(init.method, 'POST');
         remote.score++;
         if (remote.dropFirstScoreResponse && remote.score === 1) throw new TypeError('network');
+        if (remote.invalidFirstScoreResponse && remote.score === 1) return ok(null);
         return ok({ gp: remote.score });
       }
       assert.fail('Unexpected request: ' + path);
@@ -178,7 +187,6 @@ test('expired credentials leave the local refresh usable and only the original a
   assert.equal(p.client, null);
   assert.equal(p.user, null);
   assert.equal(p.guildRewardAccount, null);
-  assert.equal(p.autoRetryBlocked, true);
   assert.match(f.message(), /凭据已失效/);
   assert.equal(p.engine.state.rewards[0].status, 'queued');
 
@@ -191,7 +199,6 @@ test('expired credentials leave the local refresh usable and only the original a
 
   await p.connect(rotated);
   assert.equal(p.status, 'online');
-  assert.equal(p.autoRetryBlocked, false);
   assert.equal(f.saved().account, old.userId);
   assert.equal(f.saved().rewards[0].status, 'sent');
   assert.equal(remote.score, 1);
@@ -201,7 +208,6 @@ test('saved credentials rejected on startup stop background connection attempts'
   const { p, old, remote, rotated, events, enqueue } = playableConnection();
   remote.token = rotated.token;
   await assert.rejects(p.connect(old), /API Token 不正确/);
-  assert.equal(p.autoRetryBlocked, true);
   enqueue();
   await p.drainQueue();
   assert.deepEqual(events, ['/user']);
@@ -224,5 +230,31 @@ test('reconnection reconciles a lost score response without resubmitting it', as
   assert.equal(p.status, 'online');
   assert.equal(f.saved().rewards[0].status, 'sent');
   assert.equal(events.filter((path) => path.endsWith('/score/up')).length, 1);
+  assert.equal(remote.score, 1);
+});
+
+test('waiting to reconcile an uncertain reward does not delay reconnecting after an outage', async () => {
+  const f = playableConnection();
+  const { p, old, remote } = f;
+  await p.connect(old);
+  f.enqueue();
+  remote.invalidFirstScoreResponse = true;
+  remote.hideScoreEvidence = true;
+  await p.flushRewards();
+  await p.drainQueue();
+  assert.ok(p.client);
+  assert.equal(f.saved().rewards[0].status, 'uncertain');
+
+  remote.unavailable = true;
+  f.advance(16_000);
+  await p.refresh();
+  assert.equal(p.status, 'unavailable');
+
+  remote.unavailable = false;
+  remote.hideScoreEvidence = false;
+  f.advance(60_000);
+  await p.drainQueue();
+  assert.equal(p.status, 'online');
+  assert.equal(f.saved().rewards[0].status, 'sent');
   assert.equal(remote.score, 1);
 });

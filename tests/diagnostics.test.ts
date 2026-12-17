@@ -169,10 +169,14 @@ test('current diagnostics snapshot reports state without credentials or note ide
       resolving: false,
       adventureBusy: false,
       guildBusy: false,
-      autoRetryBlocked: false,
-      queueAttempts: 2,
-      queueRetryAt: now + 60000,
-      retryAfter: now + 30000,
+      rewardSchedule: {
+        snapshot: () => ({
+          autoRetryBlocked: false,
+          queueAttempts: 2,
+          nextReconnectInMs: 60000,
+          nextSettlementInMs: 30000,
+        }),
+      },
       writerReady: false,
       writerFailedStage: 'progress',
       writerFailureCode: 'GM-WRITER-PROGRESS-TIMEOUT',

@@ -19,6 +19,7 @@ import type { RewardAuditLog } from '../features/progress/adapters/RewardAuditLo
 import { SiYuanProgressRepository as ProgressStorage } from '../features/progress/adapters/SiYuanProgressRepository.js';
 import type { TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import type { Diagnostics } from './Diagnostics.js';
+import type { RewardQueueSchedule } from './rewardQueueSchedule.js';
 
 function sameAccountCredentials(left: Credentials, right: Credentials): boolean {
   return left.userId === right.userId && left.token === right.token;
@@ -48,10 +49,6 @@ export interface ConnectionHost {
   content: CompanionContent | null;
   shops: AdventureSnapshot['shops'];
   adventureUncertain: ActionStatus;
-  queueAttempts: number;
-  queueRetryAt: number;
-  autoRetryBlocked: boolean;
-  retryAfter: number;
   audit?: RewardAuditLog;
   diagnostics?: Diagnostics;
   credentialsRepository(): LocalCredentialsRepository;
@@ -65,7 +62,10 @@ export interface ConnectionHost {
 
 /** Shared/local credentials and the Habitica session lifecycle. */
 export class ConnectionFlow {
-  constructor(private readonly host: ConnectionHost) {}
+  constructor(
+    private readonly host: ConnectionHost,
+    private readonly schedule: RewardQueueSchedule,
+  ) {}
 
   private clearSession(): void {
     const host = this.host;
@@ -84,14 +84,14 @@ export class ConnectionFlow {
     const host = this.host;
     this.clearSession();
     host.status = issue;
-    host.queueRetryAt = Math.max(host.queueRetryAt, blockedUntil);
-    host.autoRetryBlocked = issue !== 'unavailable';
+    const autoRetryBlocked = issue !== 'unavailable';
+    this.schedule.recordConnectionIssue(blockedUntil, autoRetryBlocked);
     host.diagnostics?.record({
       event: 'connection.state',
       status: issue,
       online: false,
       configured: true,
-      autoRetryBlocked: host.autoRetryBlocked,
+      autoRetryBlocked,
     });
     host.render();
   }
@@ -109,9 +109,7 @@ export class ConnectionFlow {
       if (!sameAccountCredentials(result.credentials, previous)) {
         this.clearSession();
         host.status = 'offline';
-        host.autoRetryBlocked = false;
-        host.queueAttempts = 0;
-        host.queueRetryAt = 0;
+        this.schedule.resetConnection();
       }
       host.updateCredentials(result.credentials);
     }
@@ -152,12 +150,7 @@ export class ConnectionFlow {
       host.user = user;
       await host.resolveRewards();
       await host.flushRewards();
-    } else if (
-      host.credentials.userId &&
-      host.credentials.token &&
-      !host.autoRetryBlocked &&
-      Date.now() >= host.queueRetryAt
-    ) {
+    } else if (host.credentials.userId && host.credentials.token && this.schedule.canReconnect()) {
       await this.connect(host.credentials, true);
     }
   }
@@ -188,8 +181,7 @@ export class ConnectionFlow {
     }
     if (
       usingStoredCredentials &&
-      !host.autoRetryBlocked &&
-      Date.now() < (host.client?.blockedUntil ?? host.queueRetryAt)
+      this.schedule.storedConnectionIsWaiting(host.client?.blockedUntil)
     )
       throw new Error('Habitica 连接暂缓，请稍后重试');
     const previousStatus = host.status;
@@ -229,24 +221,20 @@ export class ConnectionFlow {
       host.client.rememberUser(user);
       host.status = 'online';
       host.message = '';
-      host.queueAttempts = 0;
-      host.queueRetryAt = 0;
-      host.retryAfter = 0;
-      host.autoRetryBlocked = false;
+      this.schedule.connected();
       host.audit?.record({ at: Date.now(), kind: 'connection', action: 'connected' });
       host.diagnostics?.record({
         event: 'connection.state',
         status: host.status,
         online: true,
         configured: true,
-        autoRetryBlocked: host.autoRetryBlocked,
+        autoRetryBlocked: false,
       });
       await host.resolveRewards();
       host.render();
       await host.flushRewards();
     } catch (error) {
-      if (usingStoredCredentials)
-        host.queueRetryAt = Math.max(host.queueRetryAt, client.blockedUntil);
+      if (usingStoredCredentials) this.schedule.deferReconnectUntil(client.blockedUntil);
       if (
         !host.disposed &&
         usingStoredCredentials &&
@@ -260,7 +248,7 @@ export class ConnectionFlow {
         status: host.status,
         online: host.status === 'online',
         configured: !!(host.credentials.userId && host.credentials.token),
-        autoRetryBlocked: host.autoRetryBlocked,
+        autoRetryBlocked: this.schedule.snapshot().autoRetryBlocked,
       });
       host.audit?.record({
         at: Date.now(),

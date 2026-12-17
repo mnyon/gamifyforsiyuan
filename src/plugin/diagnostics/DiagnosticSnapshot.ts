@@ -1,4 +1,5 @@
 import type { DiagnosticCurrent, WriterStage } from './DiagnosticTypes.js';
+import type { RewardQueueSchedule } from '../rewardQueueSchedule.js';
 
 export interface DiagnosticSnapshotSource {
   status: string;
@@ -13,10 +14,7 @@ export interface DiagnosticSnapshotSource {
   resolving: boolean;
   adventureBusy: boolean;
   guildBusy: boolean;
-  autoRetryBlocked: boolean;
-  queueAttempts: number;
-  queueRetryAt: number;
-  retryAfter: number;
+  rewardSchedule: Pick<RewardQueueSchedule, 'snapshot'>;
   writerReady: boolean;
   writerStage?: WriterStage;
   writerFailedStage?: WriterStage;
@@ -72,6 +70,7 @@ export function diagnosticCurrent(
 ): DiagnosticCurrent {
   const document = documentState();
   const configured = !!(source.credentials.userId && source.credentials.token);
+  const schedule = source.rewardSchedule.snapshot(now);
   return {
     plugin: {
       status: source.status,
@@ -109,16 +108,16 @@ export function diagnosticCurrent(
     },
     rewards: {
       ...rewardCounts(source),
-      nextReconnectInMs: Math.max(0, source.queueRetryAt - now),
-      nextSettlementInMs: Math.max(0, source.retryAfter - now),
+      nextReconnectInMs: schedule.nextReconnectInMs,
+      nextSettlementInMs: schedule.nextSettlementInMs,
       clientReady: !!source.client,
     },
     connection: {
       configured,
       syncEnabled: source.credentials.syncCredentials === true,
       online: source.status === 'online',
-      autoRetryBlocked: source.autoRetryBlocked,
-      queueAttempts: source.queueAttempts,
+      autoRetryBlocked: schedule.autoRetryBlocked,
+      queueAttempts: schedule.queueAttempts,
     },
     activity: {
       days: source.activityLedger ? Object.keys(source.activityLedger.days).length : null,

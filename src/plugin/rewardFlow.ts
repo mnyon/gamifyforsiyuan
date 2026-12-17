@@ -12,6 +12,7 @@ import type { GamifyView } from '../presentation/GamifyView.js';
 import { errorMessage } from '../presentation/elements.js';
 import type { DiagnosticOperation, Diagnostics } from './Diagnostics.js';
 import { diagnosticErrorKind } from './errorReporting.js';
+import type { RewardQueueSchedule } from './rewardQueueSchedule.js';
 
 export interface RewardHost {
   disposed: boolean;
@@ -30,12 +31,7 @@ export interface RewardHost {
   user: CompanionUser | null;
   message: string;
   status: string;
-  retryAfter: number;
-  lastReconcileMessage: string;
   credentials: Credentials;
-  queueAttempts: number;
-  queueRetryAt: number;
-  autoRetryBlocked: boolean;
   audit?: RewardAuditLog;
   diagnostics?: Diagnostics;
   persist(): Promise<void>;
@@ -49,8 +45,12 @@ export interface RewardHost {
 /** Durable Habitica reward settlement, reconciliation and reconnect backoff. */
 export class RewardFlow {
   private queueTimer?: ReturnType<typeof setInterval>;
+  private lastReconcileMessage = '';
 
-  constructor(private readonly host: RewardHost) {}
+  constructor(
+    private readonly host: RewardHost,
+    private readonly schedule: RewardQueueSchedule,
+  ) {}
 
   async flushRewards(): Promise<void> {
     const host = this.host;
@@ -75,7 +75,7 @@ export class RewardFlow {
       !host.client ||
       host.disposed ||
       host.storageFailed ||
-      Date.now() < (host.retryAfter || 0)
+      !this.schedule.canSettle()
     )
       return;
     if (host.engine.state.rewards.some((r) => ['sending', 'uncertain'].includes(r.status))) return;
@@ -114,7 +114,7 @@ export class RewardFlow {
           count: queued,
         });
     } catch (error) {
-      host.retryAfter = Date.now() + 60000;
+      this.schedule.deferSettlement();
       if (host.client === client) host.status = 'waiting';
       host.diagnostics?.record({
         event: 'reward.flush',
@@ -156,17 +156,15 @@ export class RewardFlow {
             '请先确认 Habitica 的「在思源完成任务」没有收到这次加分。只有确认未到账才重试；误判可能重复发奖。确定重新领取？',
           ),
         onMessage: (message) => {
-          if (message === host.lastReconcileMessage) return;
-          host.lastReconcileMessage = message;
+          if (message === this.lastReconcileMessage) return;
+          this.lastReconcileMessage = message;
           host.audit?.record({
             at: Date.now(),
             kind: 'reward',
             action: 'reconcile',
           });
         },
-        onRetryQueued: () => {
-          host.retryAfter = 0;
-        },
+        onRetryQueued: () => this.schedule.resumeSettlement(),
       });
     } catch (error) {
       failure = error;
@@ -215,8 +213,7 @@ export class RewardFlow {
     )
       return;
     if (!host.engine.state.rewards.some((reward) => reward.status !== 'sent')) {
-      host.queueAttempts = 0;
-      host.queueRetryAt = 0;
+      this.schedule.clearBackoff();
       return;
     }
     try {
@@ -224,29 +221,25 @@ export class RewardFlow {
         const unresolved = host.engine.state.rewards.some(
           (reward) => reward.status === 'sending' || reward.status === 'uncertain',
         );
-        if (unresolved && Date.now() < host.queueRetryAt) return;
+        if (unresolved && !this.schedule.canReconcile()) return;
         await host.resolveRewards();
         if (!host.client) return;
         if (unresolved) {
-          host.queueRetryAt = Date.now() + 10 * 60000;
+          this.schedule.deferReconciliation();
         }
         await host.flushRewards();
         return;
       }
-      if (host.autoRetryBlocked) return;
       if (!host.credentials.userId || !host.credentials.token) return;
-      if (Date.now() < host.queueRetryAt) return;
+      if (!this.schedule.canReconnect()) return;
       await host.connect(host.credentials);
     } catch (error) {
-      if (host.autoRetryBlocked) return;
-      host.queueAttempts++;
-      const delay = [60, 120, 300, 600][Math.min(host.queueAttempts - 1, 3)] ?? 600;
-      host.queueRetryAt = Math.max(host.queueRetryAt, Date.now() + delay * 1000);
+      const backoff = this.schedule.recordReconnectFailure();
+      if (!backoff) return;
       host.diagnostics?.record({
         event: 'reward.reconnect',
         kind: diagnosticErrorKind(error),
-        attempt: host.queueAttempts,
-        backoffMs: delay * 1000,
+        ...backoff,
       });
       host.audit?.record({
         at: Date.now(),

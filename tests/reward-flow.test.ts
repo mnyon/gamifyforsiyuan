@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import { HabiticaError } from '../src/adapters/habitica/HabiticaError.js';
 import { clientStub, plugin } from './plugin-harness.js';
 
+function rewardClock() {
+  let now = Date.now();
+  return {
+    Date: class extends Date {
+      static override now() {
+        return now;
+      }
+    },
+    advance(ms: number) {
+      now += ms;
+    },
+  };
+}
+
 test('reward is durably marked sending before the score request', async () => {
   const p = plugin();
   const events: string[] = [];
@@ -26,7 +40,8 @@ test('reward is durably marked sending before the score request', async () => {
 });
 
 test('ambiguous score is never automatically retried', async () => {
-  const p = plugin();
+  const clock = rewardClock();
+  const p = plugin(true, { Date: clock.Date });
   let calls = 0;
   p.client = clientStub({
     user: async () => ({ stats: { gp: 1 } }),
@@ -37,7 +52,7 @@ test('ambiguous score is never automatically retried', async () => {
     },
   });
   await p.flushRewards();
-  p.retryAfter = 0;
+  clock.advance(60_000);
   await p.flushRewards();
   assert.equal(calls, 1);
   assert.equal(p.engine.state.rewards[0].status, 'uncertain');
@@ -105,7 +120,8 @@ test('missing reward balance never fabricates a gold amount', async () => {
 });
 
 test('a failed visual effect cannot requeue a successful reward', async () => {
-  const p = plugin();
+  const clock = rewardClock();
+  const p = plugin(true, { Date: clock.Date });
   let calls = 0;
   p.view.rewardFeedback = () => {
     throw new Error('visual effect failed');
@@ -119,7 +135,7 @@ test('a failed visual effect cannot requeue a successful reward', async () => {
     },
   });
   await p.flushRewards();
-  p.retryAfter = 0;
+  clock.advance(60_000);
   await p.flushRewards();
   assert.equal(calls, 1);
   assert.equal(p.engine.state.rewards[0].status, 'sent');
@@ -146,7 +162,8 @@ test('new activity reward kinds use the existing durable Habitica queue', async 
 });
 
 test('the drain timer backs off reconnecting pending rewards after a temporary failure', async () => {
-  const p = plugin(false);
+  const clock = rewardClock();
+  const p = plugin(false, { Date: clock.Date });
   assert.equal(p.testMode, false);
   p.active = true;
   p.credentials = { userId: 'local', token: 'local' };
@@ -154,19 +171,16 @@ test('the drain timer backs off reconnecting pending rewards after a temporary f
   let connects = 0;
   p.connect = async () => {
     connects++;
+    throw new HabiticaError('Habitica 暂时不可用', true);
   };
+  await p.drainQueue();
+  clock.advance(59_999);
   await p.drainQueue();
   assert.equal(connects, 1);
 
-  p.connect = async () => {
-    throw new HabiticaError('Habitica 暂时不可用', true);
-  };
-  p.queueRetryAt = 0;
+  clock.advance(1);
   await p.drainQueue();
-  assert.equal(p.queueAttempts, 1);
-  assert.ok(p.queueRetryAt > Date.now());
-  await p.drainQueue();
-  assert.equal(p.queueAttempts, 1);
+  assert.equal(connects, 2);
 });
 
 test('the drain timer sends through an existing client instead of reconnecting', async () => {
