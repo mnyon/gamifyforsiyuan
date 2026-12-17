@@ -48,6 +48,25 @@ test('cafe presence stays fixed inside one time period and recomputes at the nex
   assert.equal(next.cafe?.selectedAt, afternoon);
 });
 
+test('a cafe visit without a recommendation can pick one on a same-period return', () => {
+  const now = new Date(2026, 11, 13, 10, 0).getTime();
+  const noCandidates = buildReadingCandidates([]);
+  const initial = resolveCafePresence(emptyReadingPresence(), noCandidates, now, () => 0.1);
+  const stillEmpty = resolveCafePresence(initial, noCandidates, now + 1000, () => 0.1);
+  assert.equal(initial.cafe?.characterId, 'cafe-regular');
+  assert.equal(initial.cafe?.item, null);
+  assert.deepEqual(stillEmpty.cafe, initial.cafe);
+
+  const eligible = buildReadingCandidates([signal({ pageId: 'one-sparse-page', blockCount: 2 })]);
+  const recommended = resolveCafePresence(stillEmpty, eligible, now + 2000, () => 0.1);
+  assert.equal(recommended.cafe?.slotKey, initial.cafe?.slotKey);
+  assert.equal(recommended.cafe?.characterId, 'map-visitor');
+  assert.equal(recommended.cafe?.item?.pageId, 'one-sparse-page');
+
+  const returnAgain = resolveCafePresence(recommended, candidates, now + 3000, () => 0.9);
+  assert.deepEqual(returnAgain.cafe, recommended.cafe);
+});
+
 test('three distinct emotional pages force the girl on the next cafe opening only once', () => {
   const now = new Date(2026, 11, 13, 10, 0).getTime();
   const slotKey = periodAt(now).slotKey;

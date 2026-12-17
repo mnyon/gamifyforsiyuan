@@ -245,7 +245,7 @@ test('confirmed external progress change pauses the writer and is recorded', asy
   await p.onDataChanged();
 
   assert.equal(p.storageFailed, true);
-  assert.match(p.message, /其他设备或窗口/);
+  assert.match(p.message, /关闭其他打开此工作空间的思源窗口/);
   await assert.rejects(p.persist(), /已暂停奖励/);
   const blocked = JSON.parse(diagnostics.export()).entries.filter(
     (entry: { event: string }) => entry.event === 'progress.blocked',

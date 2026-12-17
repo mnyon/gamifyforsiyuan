@@ -43,7 +43,7 @@ export async function verifyReadingCafe(
       id: 'reading-item',
       characterId,
       pageId: pageRef.id,
-      reason: characterId === 'map-visitor' ? 'structure-gap' : 'emotional',
+      reason: characterId === 'map-visitor' ? 'visual-density' : 'emotional',
       score: 0.8,
     },
     selectedAt: 1,
@@ -62,13 +62,15 @@ export async function verifyReadingCafe(
   assert.equal(await sheepPortrait.isVisible(), false);
   assert.equal(await recommendation.isVisible(), true);
   await sheepGreeting.press('Enter');
-  await room.getByText('桌上的餐巾我叠好了。', { exact: false }).waitFor();
+  await room.getByText('我读得慢，常被图边的小字和页角的留白绊住。', { exact: false }).waitFor();
   await verifyPortrait(room, '羊女士', 'story-sheep-dialogue.png');
   assert.equal(await room.locator('.story-reading').isVisible(), true);
-  assert.match((await room.locator('.story-reading-copy').textContent()) ?? '', /路标/);
+  assert.match((await room.locator('.story-reading-copy').textContent()) ?? '', /有图片或表格/);
   assert.equal(await room.locator('.story-task-progress').count(), 0);
   assert.equal(await room.locator('.story-agreement').count(), 0);
   await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-reading.png') });
+  await room.getByRole('button', { name: '继续', exact: true }).click();
+  await room.getByText('这一页，你也可以从最想多看一眼的地方读起。').waitFor();
   await room.getByRole('button', { name: '收起对话' }).click();
   assert.equal(await sheepPortrait.isVisible(), false);
   assert.equal(await sheepGreeting.evaluate((button) => button.matches(':focus')), true);
@@ -91,7 +93,8 @@ export async function verifyReadingCafe(
   await setPresence({ ...presence('cafe-regular'), item: null });
   await remount('verify-reading-cafe-empty');
   await page.getByRole('button', { name: '去咖啡屋' }).click();
-  await room.getByText('少女今天没有带书').waitFor();
+  await room.getByText('少女手边还没有推荐页').waitFor();
+  await room.getByText('翻过几页笔记后，可以再来看看。', { exact: false }).waitFor();
   assert.equal(await recommendation.count(), 0);
   await room.getByRole('button', { name: '和少女聊聊' }).click();
   await room.getByText('这边还有个空位。').waitFor();
@@ -112,7 +115,7 @@ export async function verifyReadingCafe(
     const scene = room.locator('.story-room-scene');
     assert.equal(await scene.locator('img').count(), 1);
     await partnerGreeting.click();
-    await room.getByText('炉边暖一点。', { exact: false }).waitFor();
+    await room.getByText('走长路的时候，我只看前面那一段。', { exact: false }).waitFor();
     const portrait = await verifyPortrait(room, '旅伴', 'story-partner-dialogue.png');
     const frame = await scene.boundingBox();
     const art = await portrait.boundingBox();
@@ -120,6 +123,8 @@ export async function verifyReadingCafe(
     assert.ok(art.x >= frame.x && art.x + art.width <= frame.x + frame.width);
     assert.ok(art.y >= frame.y && Math.abs(art.y + art.height - frame.y - frame.height) < 1);
     await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-reading-narrow.png') });
+    await room.getByRole('button', { name: '继续', exact: true }).click();
+    await room.getByText('今天读一段就够了。剩下的路，下次再走。').waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await scene.locator('img').count(), 1);
     assert.equal(await partnerGreeting.evaluate((button) => button.matches(':focus')), true);

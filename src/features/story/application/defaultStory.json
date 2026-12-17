@@ -184,8 +184,8 @@
     {
       "id": "reading-sheep-by-the-table",
       "lines": [
-        { "id": "folded-pages", "text": "桌上的餐巾我叠好了。刚翻到一页，想留给你慢慢看。" },
-        { "id": "points-softly", "text": "要不要去看看？不看也没关系，它会在那儿。" }
+        { "id": "folded-pages", "text": "我读得慢，常被图边的小字和页角的留白绊住。" },
+        { "id": "points-softly", "text": "这一页，你也可以从最想多看一眼的地方读起。" }
       ],
       "choices": []
     },
@@ -251,8 +251,8 @@
     {
       "id": "reading-partner-by-the-stove",
       "lines": [
-        { "id": "warm-seat", "text": "炉边暖一点。我刚翻到一页，觉得你会想看一眼。" },
-        { "id": "wait-for-you", "text": "不用急着走。想读的时候，再打开就好。" }
+        { "id": "warm-seat", "text": "走长路的时候，我只看前面那一段。读这一页，也可以这样。" },
+        { "id": "wait-for-you", "text": "今天读一段就够了。剩下的路，下次再走。" }
       ],
       "choices": []
     },

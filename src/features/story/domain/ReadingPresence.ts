@@ -84,14 +84,21 @@ export function resolveCafePresence(
   random: () => number,
 ): ReadingPresenceState {
   const { slotKey } = periodAt(now);
-  const pending = emotionalInterruptPending(state, slotKey);
   const current = state.cafe?.slotKey === slotKey ? state.cafe : undefined;
-  if (current && (!pending || current.forced)) return state;
-  const cafe = nextCafePresence(candidates, slotKey, now, random, pending);
+  const interrupt = !current?.forced && emotionalInterruptPending(state, slotKey);
+  if (current?.item && !interrupt) return state;
+  const cafe = nextCafePresence(
+    candidates,
+    slotKey,
+    now,
+    random,
+    interrupt || current?.forced === true,
+  );
+  if (current && !interrupt && !cafe.item) return state;
   return {
     ...state,
     cafe,
-    ...(pending && { emotionalConsumedSlotKey: slotKey }),
+    ...(interrupt && { emotionalConsumedSlotKey: slotKey }),
   };
 }
 

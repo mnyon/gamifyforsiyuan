@@ -331,7 +331,8 @@ export class ProgressFlow {
     }
     if (!changed || host.disposed || host.storageFailed) return;
     host.storageFailed = true;
-    host.message = '收到其他设备或窗口更新的进度，自动奖励已暂停；请重新启用插件后再继续。';
+    host.message =
+      '收到其他设备或窗口更新的进度，自动奖励已暂停。请关闭其他打开此工作空间的思源窗口，再重新打开当前工作空间。';
     host.progressWriter?.stop(new Error(host.message));
     host.diagnostics?.record({ event: 'progress.blocked', reason: 'external-change' });
     host.render();

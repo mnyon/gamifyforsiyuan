@@ -263,10 +263,10 @@ export class StoryRoom {
   private showReadingEmpty(guestName?: string): void {
     const label = document.createElement('p');
     label.className = 'story-reading-label';
-    label.textContent = guestName ? `${guestName}今天没有带书` : '今天没有带书';
+    label.textContent = guestName ? `${guestName}手边还没有推荐页` : '手边还没有推荐页';
     const copy = document.createElement('p');
     copy.className = 'story-reading-copy';
-    copy.textContent = '先坐一会儿也好。下次遇到值得读的页，会记得。';
+    copy.textContent = '先坐一会儿也好。翻过几页笔记后，可以再来看看。';
     this.reading.append(label, copy);
     this.reading.hidden = false;
   }

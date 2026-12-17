@@ -24,7 +24,7 @@ export function readingReasonCopy(reason: ReadingItem['reason']): string {
     case 'structure-gap':
       return '这页堆了很多块，却没有足够的路标。';
     case 'visual-density':
-      return '这页有图有表，信息很密。';
+      return '这页有图片或表格，可以先从那里看起。';
     case 'long-note':
       return '这页很长，可以慢慢走一段。';
     case 'emotional':
