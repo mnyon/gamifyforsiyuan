@@ -9,6 +9,7 @@ import { editDialogues } from './dialogues.js';
 import type { FormContext } from './form.js';
 import { Playtest } from './playtest.js';
 import { playtestPresets } from './playtestPresets.js';
+import { rainyCafeGuests } from './rainyCafeGuests.js';
 import { editMap, editScene } from './scene.js';
 
 function required<T extends HTMLElement>(selector: string): T {
@@ -217,6 +218,16 @@ async function main(): Promise<void> {
     }
   };
   required('#reset').onclick = resetPlaytest;
+  const rainyCafeGuest = required<HTMLSelectElement>('#rainy-cafe-guest');
+  for (const { id, name } of rainyCafeGuests) rainyCafeGuest.add(new Option(name, id));
+  required('#rainy-cafe-preview').onclick = () => {
+    try {
+      const guest = rainyCafeGuests.find(({ id }) => id === rainyCafeGuest.value);
+      if (guest) playtest.openRainyCafe(validated(), guest);
+    } catch (error) {
+      message(explain(error), true);
+    }
+  };
   preset.onchange = resetPlaytest;
   window.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {

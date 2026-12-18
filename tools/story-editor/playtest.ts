@@ -13,6 +13,8 @@ import { StoryRoom } from '../../src/features/story/presentation/StoryRoom.js';
 import roomStyles from '../../src/features/story/presentation/story.css';
 import { action, element } from './form.js';
 import { playtestLocations as locations, playtestProgress } from './playtestPresets.js';
+import rainyCafeStyles from './rainyCafe.css';
+import { rainyCafeContent, type RainyCafeGuest } from './rainyCafeGuests.js';
 
 /** Reuses the running story and cafe, with fictional locations and an in-memory store. */
 export class Playtest {
@@ -29,7 +31,9 @@ export class Playtest {
 
   constructor(host: HTMLElement, map: HTMLElement) {
     this.root = host.attachShadow({ mode: 'open' });
-    this.root.append(element('style', roomStyles + '\n.story-lamp { display: none; }'));
+    this.root.append(
+      element('style', roomStyles + '\n.story-lamp { display: none; }\n' + rainyCafeStyles),
+    );
     this.map = map;
   }
 
@@ -49,6 +53,32 @@ export class Playtest {
       onReport: () => this.showMap(content),
     });
     this.room.open();
+  }
+
+  openRainyCafe(content: StoryContent, guest: RainyCafeGuest): void {
+    this.room?.destroy();
+    let progress = EMPTY_STORY_PROGRESS;
+    const story = new Story(
+      {
+        read: () => progress,
+        update: async (change) => {
+          progress = change(progress);
+        },
+      },
+      rainyCafeContent(content, guest),
+    );
+    this.room = new StoryRoom(this.root, story, {
+      roomClass: 'rainy-cafe-preview',
+      talk: (id) => story.talkReading(id),
+      resolveCafe: async () => ({
+        slotKey: 'rainy-cafe-preview',
+        selectedAt: 0,
+        characterId: guest.id,
+        item: null,
+        forced: false,
+      }),
+    });
+    void this.room.open();
   }
 
   showMap(content?: StoryContent): void {

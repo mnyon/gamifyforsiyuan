@@ -36,6 +36,7 @@ interface StoryRoomActions {
   openNote?: (pageId: string) => boolean;
   resolveCafe?: () => Promise<CafePresence | undefined>;
   talk?: (guest: StoryGuest['id']) => StoryConversation | undefined;
+  roomClass?: string;
 }
 
 function captureEditorFocus(): EditorFocus | undefined {
@@ -84,6 +85,7 @@ export class StoryRoom {
       this.editorFocus = undefined;
     };
     this.room.className = 'story-room';
+    if (actions.roomClass) this.room.classList.add(actions.roomClass);
     this.room.setAttribute('aria-label', '咖啡屋');
     this.scene.className = 'story-room-scene';
     this.guestActions.className = 'story-room-guest-actions';

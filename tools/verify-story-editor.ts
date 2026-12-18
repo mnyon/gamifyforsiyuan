@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core';
 import { check, resolveConfig } from 'prettier';
 import { startStoryEditor } from './story-editor-server.js';
 import { readStorySource, storySource } from './story-source.js';
+import { verifyRainyCafe } from './verify-rainy-cafe.js';
 
 const directory = await mkdtemp(path.join(os.tmpdir(), 'gamify-story-verify-'));
 const target = path.join(directory, 'defaultStory.json');
@@ -34,6 +35,8 @@ try {
       await page.goto(editor.url);
       await status.getByText('已载入故事源码。').waitFor();
       await page.locator('#room-art').evaluate((image: HTMLImageElement) => image.decode());
+      await mkdir('dist/dev', { recursive: true });
+      await verifyRainyCafe(page, 'dist/dev');
       const stale = await browser.newPage();
       await stale.goto(editor.url);
       await stale.getByText('已载入故事源码。').waitFor();
@@ -338,14 +341,13 @@ try {
       await page.reload();
       await picker.selectOption('verify-tea');
       assert.equal(await page.getByLabel('第 1 句台词').inputValue(), '你来得正好。');
-      await mkdir('dist/dev', { recursive: true });
       await page.screenshot({ path: 'dist/dev/story-editor-desktop.png' });
       await page.setViewportSize({ width: 390, height: 780 });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: 'dist/dev/story-editor-narrow.png', fullPage: true });
       assert.deepEqual(errors, []);
       console.log(
-        'Story editor passed (routes, staged playtest, draft export, save, conflict, and narrow layout)',
+        'Story editor passed (rainy cafe, routes, staged playtest, draft export, save, conflict, and narrow layout)',
       );
     } finally {
       await browser.close();

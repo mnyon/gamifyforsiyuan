@@ -10,9 +10,15 @@ import {
   parseStoryContent,
   storyAssetName,
 } from '../src/features/story/application/ParseStoryContent.js';
+import { rainyCafeGuests } from './story-editor/rainyCafeGuests.js';
 import { storyAssetDirectory, storyAssets, storySource } from './story-source.js';
 
 const host = '127.0.0.1';
+const previewAssets = new Set([
+  'story-rainy-cafe-room.png',
+  'story-rainy-cafe-rain.png',
+  ...rainyCafeGuests.map(({ portrait }) => portrait),
+]);
 
 function reply(
   res: ServerResponse,
@@ -92,6 +98,10 @@ export async function startStoryEditor(target = storySource, port = 0) {
         const assetPrefix = '/plugins/gamify-for-siyuan/assets/';
         if (url.pathname.startsWith(assetPrefix)) {
           const name = url.pathname.slice(assetPrefix.length);
+          if (previewAssets.has(name)) {
+            const previewAsset = new URL(`./story-editor/assets/${name}`, import.meta.url);
+            return reply(res, 200, 'image/png', readFileSync(previewAsset));
+          }
           if (storyAssetName.test(name) && storyAssets().has(name))
             return reply(res, 200, 'image/png', readFileSync(path.join(storyAssetDirectory, name)));
         }
