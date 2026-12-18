@@ -1,5 +1,8 @@
-// Optional UI verification and release artwork. Requires Playwright + Chrome.
-// No account API is contacted. Only public sprite images may be downloaded.
+/**
+ * Browser checks for adventure panels on desktop and mobile with fictional data.
+ * The optional capture pass runs on desktop and writes the marketplace artwork.
+ * Only public sprite images may leave the fixture; account requests are blocked.
+ */
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -11,6 +14,7 @@ import {
   adventureShops,
 } from '../tests/fixtures/adventure-fixture.js';
 import type { GuildSnapshot } from '../src/features/task/presentation/GuildPanel.js';
+import { captureMarketplace } from './capture-marketplace.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(
   process.env.GAMIFY_RENDER_NODE_MODULES
@@ -19,7 +23,6 @@ const require = createRequire(
 );
 const { chromium } = require('playwright-core') as typeof import('playwright-core');
 const capture = process.argv.includes('--screenshots');
-const showcaseStyle = '.toast { visibility: hidden !important; }';
 const cache = path.resolve(process.env.GAMIFY_ART_CACHE || path.join(root, '.local', 'art-cache'));
 fs.mkdirSync(cache, { recursive: true });
 const code = fs.readFileSync(path.join(root, 'dist/dev/preview.js'), 'utf8');
@@ -35,7 +38,7 @@ try {
         : capture
           ? { width: 1120, height: 950 }
           : { width: 1280, height: 1050 },
-      deviceScaleFactor: 1,
+      deviceScaleFactor: capture && !mobile ? 2 : 1,
       isMobile: mobile,
       hasTouch: mobile,
     });
@@ -109,6 +112,13 @@ try {
               view.update({ state, user, adventure: { content, shops } });
               return;
             }
+            const gear = content.gear.flat[key as keyof typeof content.gear.flat];
+            if (kind === 'buy' && gear) {
+              user.stats.gp -= gear.value;
+              (user.items.gear.owned as Record<string, boolean>)[key] = true;
+              view.update({ state, user, adventure: { content, shops } });
+              return;
+            }
             return {
               armoire: {
                 type: 'gear',
@@ -158,13 +168,6 @@ try {
           selector,
         );
       }
-    };
-    const readyArt = async () => {
-      await page.waitForFunction(() =>
-        [...demo.view.root.querySelectorAll<HTMLImageElement>('img')]
-          .filter((i) => i.getBoundingClientRect().width && i.getBoundingClientRect().height)
-          .every((i) => i.complete && i.naturalWidth > 0),
-      );
     };
     await page.waitForFunction(() =>
       [...demo.view.root.querySelectorAll<HTMLImageElement>('.avatar img')].every(
@@ -282,19 +285,11 @@ try {
       });
       (demo.view.root.activeElement as HTMLElement | null)?.blur();
     });
-    if (capture && !mobile) {
-      await readyArt();
-      const cover = path.join(root, 'images/01-companion.png');
-      await page.screenshot({ path: cover, animations: 'disabled', style: showcaseStyle });
-      fs.copyFileSync(cover, path.join(root, 'preview.png'));
-    }
     const guild = shadow.getByRole('button', { name: '冒险家协会' });
     await guild.click();
     const guildPanel = shadow.getByRole('region', { name: '任务委托' });
     assert.equal(await guildPanel.getByRole('listitem').count(), 3);
     assert.equal(await guildPanel.getByText('任务预览，暂不可领取。').isVisible(), true);
-    if (capture && !mobile)
-      await guildPanel.screenshot({ path: path.join(root, 'images/09-guild.png') });
     assert.equal(await shadow.locator('.identity').isVisible(), false);
     assert.equal(
       await guildPanel.evaluate((panel) => panel.scrollWidth <= panel.clientWidth),
@@ -363,14 +358,6 @@ try {
     assert.equal(await layerCount(), layersBefore);
     assert.equal(await page.evaluate(() => demo.actions()), 3);
     await shadow.getByRole('button', { name: '全部', exact: true }).click();
-    if (capture && !mobile) {
-      await page.getByRole('button', { name: '全部', exact: true }).blur();
-      await readyArt();
-      await shadow.locator('.card').screenshot({
-        path: path.join(root, 'images/06-backpack.png'),
-        style: showcaseStyle,
-      });
-    }
     await shadow.locator('.adventure-bag .back').click();
     await shadow.locator('.shop-entry').click();
     assert.equal(await shadow.locator('.product').count(), 5);
@@ -472,14 +459,6 @@ try {
     await shadow.locator('.product').filter({ hasText: '治疗药水' }).click();
     await shadow.locator('[data-dismiss]').click();
     assert.equal(await shadow.getByText('可以购买', { exact: true }).count(), 0);
-    if (capture && !mobile) {
-      await page.mouse.move(0, 0);
-      await readyArt();
-      await shadow.locator('.card').screenshot({
-        path: path.join(root, 'images/07-market.png'),
-        style: showcaseStyle,
-      });
-    }
     await shadow.locator('.product').filter({ hasText: '魔法宝箱' }).click();
     await shadow.locator('.adventure-sheet .primary').click();
     await page.waitForFunction(() => !!demo.view.adventure.chest);
@@ -724,6 +703,7 @@ try {
     await localGuildPanel.getByRole('button', { name: '返回' }).click();
     assert.equal(await guildEntry.isVisible(), true);
     assert.equal(await localGuildPanel.isVisible(), false);
+    if (capture && !mobile) await captureMarketplace(page, root);
     await page.evaluate(() => demo.view.destroy());
     assert.equal(await page.locator('#gamify-for-siyuan-view').count(), 0);
     assert.equal(apiCalls, 0);

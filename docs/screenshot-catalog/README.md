@@ -1,16 +1,19 @@
 # 功能截图目录
 
-插件市场封面使用仓库根目录的 [preview.png](../../preview.png)。公开截图均使用虚构账户和演示笔记。
+插件市场封面使用仓库根目录的 [preview.png](../../preview.png)，展示正在进行的续写委托。公开截图使用当前插件界面、虚构账户和演示笔记。
 
 | 截图 | 内容 |
 | --- | --- |
-| [主面板](../../images/01-companion.png) | 角色、职业技能和地图入口 |
+| [续写委托](../../images/guild-commission.png) | 思源笔记和侧栏中的 24 / 40 字进度 |
+| [委托完成记录](../../images/guild-completed.png) | 本地写作委托的完成记录和协会印记 |
+| [金币到账](../../images/habitica-reward.png) | 连接后，一笔演示编辑奖励的金币反馈 |
+| [旅人商店](../../images/gear-shop.png) | 本影兜帽和金币标价 |
+| [冒险背包](../../images/gear-backpack.png) | 已装备的本影兜帽及物品详情 |
+| [魔法宝箱](../../images/magic-chest.png) | 宝箱揭晓水晶新月法杖 |
+| [角色与技能](../../images/companion-skills.png) | 角色面板和职业技能 |
 | [笔记地图](../../images/note-map.png) | 地形、聚落、区域切换和阅读路线入口 |
 | [羊皮纸地图册](../../images/parchment-atlas.png) | 大陆总览与世界志 |
 | [咖啡屋](../../images/reading-cafe.png) | 角色邀请你回读一篇笔记 |
-| [冒险家协会](../../images/09-guild.png) | 三选一委托 |
-| [冒险背包](../../images/06-backpack.png) | 分类、装备和物品详情 |
-| [旅人商店](../../images/07-market.png) | 商品、价格与购买限制 |
 
 ## 更新截图
 
@@ -23,6 +26,6 @@ npm run verify:adventure -- --screenshots
 npm run verify:map
 ```
 
-冒险验证会直接更新封面、主面板、协会、背包和商店。地图验证的输出在 `dist/dev/`，将 `story-map-reading-fullscreen.png`、`atlas-overview.png` 和 `story-cafe-reading.png` 分别复制到 `images/note-map.png`、`images/parchment-atlas.png` 和 `images/reading-cafe.png`。对照成图后再提交。
+冒险验证的 `--screenshots` 选项会更新封面，以及上表从续写委托到角色与技能的截图。检查封面在缩略尺寸下是否能看清进度，并确认商店和背包展示同一件已购买的装备。地图验证输出到 `dist/dev/`，可将 `story-map-reading-fullscreen.png`、`atlas-overview.png` 和 `story-cafe-reading.png` 分别复制到 `images/note-map.png`、`images/parchment-atlas.png` 和 `images/reading-cafe.png`。对照成图后再提交。
 
-公开截图变更时同步更新中英文 README 和本目录。[历史截图记录](archive/README.md)保留移除清单。旧版效果演示可运行 `node --import tsx tools/render-showcases.ts` 在 `dist/dev/showcases/` 本地生成。
+公开截图变更时同步更新中英文 README 和本目录，并删除已完成引用迁移的旧展示图。[历史截图记录](archive/README.md)列出先前移除的效果图。旧版效果演示可运行 `node --import tsx tools/render-showcases.ts` 在 `dist/dev/showcases/` 本地生成。

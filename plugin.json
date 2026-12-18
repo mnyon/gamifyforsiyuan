@@ -22,8 +22,8 @@
     "zh-CN": "Gamify for SiYuan"
   },
   "description": {
-    "default": "Explore a note map, visit the café, and take on daily commissions in SiYuan. Habitica is optional.",
-    "zh-CN": "在思源里探索笔记地图、到咖啡屋见旅伴，或领取每日委托。可选连接 Habitica。"
+    "default": "Take on writing and to-do commissions in SiYuan, or revisit notes from the map and café. Optionally connect Habitica to earn rewards and equip your character.",
+    "zh-CN": "在思源领取写作和待办委托，也能沿着地图或去咖啡屋重读笔记。可选连接 Habitica，赚取奖励并给角色换装备。"
   },
   "readme": {
     "default": "README.md",
