@@ -1,6 +1,9 @@
 import {
   storyGuestIds,
   storyGuildCompletions,
+  isStoryAssetLayer,
+  storyLayerAt,
+  type StoryAssetLayer,
   type StoryCharacter,
   type StoryContent,
   type StoryLayer,
@@ -20,6 +23,7 @@ import {
   textField,
   type FormContext,
 } from './form.js';
+import { avatarField, portraitField, portraitLayerField } from './visuals.js';
 
 function placementFields(layer: StoryPlacement, context: FormContext): HTMLElement {
   const placement = element('div', '', 'row');
@@ -37,7 +41,7 @@ function placementFields(layer: StoryPlacement, context: FormContext): HTMLEleme
   return placement;
 }
 
-function layerFields(layer: StoryLayer, context: FormContext): HTMLElement[] {
+function layerFields(layer: StoryAssetLayer, context: FormContext): HTMLElement[] {
   return [
     assetField('图层图片', layer.asset, context, (asset) => {
       layer.asset = asset;
@@ -76,7 +80,10 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
         },
         true,
       ),
-      ...layerFields(guest.art, context),
+      portraitLayerField('角色立绘', guest.art, context, (visual) => {
+        guest.art = storyLayerAt(guest.art, visual);
+      }),
+      placementFields(guest.art, context),
       ...dialogues,
     );
   const visitor = (name: string, { guest, dialogues }: MapVisitorContent) =>
@@ -122,12 +129,12 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
         cafe.firstDialogue = value;
       }),
     ),
-    assetField(
+    avatarField(
       '窗边常客地图头像（可留空，沿用立绘）',
-      cafe.regular.mapAvatar ?? '',
+      cafe.regular.mapAvatar,
       context,
       (value) => {
-        if (value) cafe.regular.mapAvatar = value;
+        if (value !== undefined) cafe.regular.mapAvatar = value;
         else delete cafe.regular.mapAvatar;
       },
       true,
@@ -142,19 +149,21 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
       set('重逢招呼', reunion.dialogue, (value) => {
         reunion.dialogue = value;
       }),
-      assetField('重逢立绘', reunion.sprite, context, (value) => {
-        reunion.sprite = value;
+      portraitField('重逢立绘', reunion.sprite, context, (value) => {
+        if (value) reunion.sprite = value;
       }),
       ...reunion.props.map((prop, index) =>
-        fieldset(
-          `道具 ${index + 1}`,
-          ...layerFields(prop, context),
-          action('移除道具', () => {
-            reunion.props.splice(index, 1);
-            context.changed();
-            context.render();
-          }),
-        ),
+        isStoryAssetLayer(prop)
+          ? fieldset(
+              `道具 ${index + 1}`,
+              ...layerFields(prop, context),
+              action('移除道具', () => {
+                reunion.props.splice(index, 1);
+                context.changed();
+                context.render();
+              }),
+            )
+          : fieldset(`道具 ${index + 1}`, element('p', '此道具使用代码图层，请在源码中调整。')),
       ),
       action('添加重逢道具', () => {
         reunion.props.push({ asset: '', x: 50, y: 50, width: 8 });
@@ -273,8 +282,8 @@ export function editMap(content: StoryContent, context: FormContext): HTMLElemen
   const editVisitor = (name: string, visitor: MapVisitorContent) =>
     fieldset(
       name,
-      assetField('地图头像', visitor.map.avatar, context, (value) => {
-        visitor.map.avatar = value;
+      avatarField('地图头像', visitor.map.avatar, context, (value) => {
+        if (value !== undefined) visitor.map.avatar = value;
       }),
       ...(
         [

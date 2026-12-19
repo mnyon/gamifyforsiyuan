@@ -153,7 +153,48 @@
 .story-guest-art {
   display: block;
   width: 100%;
+  height: auto;
   image-rendering: pixelated;
+}
+.pixel-character {
+  display: block;
+  overflow: visible;
+  image-rendering: pixelated;
+}
+.pixel-character--avatar {
+  width: 100%;
+  height: 100%;
+}
+.pixel-character__breath {
+  animation: pixel-character-breathe 4.4s steps(1, end) infinite;
+}
+.pixel-character__blink {
+  opacity: 0;
+  animation: pixel-character-blink 5.6s steps(1, end) -1.3s infinite;
+}
+@keyframes pixel-character-breathe {
+  0%,
+  49% {
+    transform: translateY(0);
+  }
+  50%,
+  99% {
+    transform: translateY(-1px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes pixel-character-blink {
+  0%,
+  92%,
+  100% {
+    opacity: 0;
+  }
+  93%,
+  96% {
+    opacity: 1;
+  }
 }
 .story-room .story-room-note {
   position: absolute;
@@ -269,6 +310,15 @@
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel-character__breath,
+  .pixel-character__blink {
+    animation: none;
+  }
+  .pixel-character__blink {
+    display: none;
+  }
 }
 .map-reading-avatar-girl .story-avatar-art {
   object-fit: cover;

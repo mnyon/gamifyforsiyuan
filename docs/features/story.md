@@ -61,11 +61,12 @@
 
 - `src/features/story/domain/StoryProgress.ts` 负责选择相遇锚点、验证起点选择、分别记录每轮回报，以及登记已经完成的交谈。
 - `src/features/story/application/Story.ts` 根据最近一次回报和配置顺序确定当前邀约，再投影地图和屋内对话。屋内显示该轮地图配置中的约定原文与选页引用。查看、逐句推进和普通跳转只读取进展。回报绑定打开交谈时的约定编号。
-- `src/features/story/application/defaultStory.json` 是角色、台词、选项、场景图层和地图气泡的内容来源。`StoryContent.ts` 定义配置格式，`ParseStoryContent.ts` 校验内容和引用。`Story.ts` 接收校验后的内容，试玩时可以传入草稿。
+- `src/features/story/application/defaultStory.json` 是角色、台词、选项、场景图层和地图气泡的内容来源。`StoryContent.ts` 定义配置格式，`ParseStoryContent.ts` 校验内容和引用。`Story.ts` 接收校验后的内容，试玩时可以传入草稿。窗边常客的立绘、台词表情、地图头像和阅读头像已改为代码像素角色引用；羊女士、旅伴和场景道具仍使用旧 PNG 字符串，两种写法可以并存。
 - 地图约定不再接入任务引擎；`src/plugin/storyTaskFlow.ts` 已移除。
 - `src/presentation/map/MapStory.ts` 把当前地图的可见聚落及其入链数、子笔记数投影给故事用例，并挂上头像。两位来客可共享聚落，每位有自己的头像和起点。气泡存在于实时地图界面，地图快照和图片导出保留原有的数据边界。
 - `Story.mapRevisits()` 根据已回报的约定、当轮实际选择的起点和可选的 `map.revisit` 台词生成「旧约定」标记。投影与重读都只读取已有故事进展，沿用当前存档结构。
 - `src/features/story/presentation/StoryRoom.ts` 负责场景、对话游标和焦点恢复。正式阅读模式使用独立的 `dialoguePortrait` 图层。编辑器的多角色试玩按场景配置摆放角色，并可随台词切换表情图。
+- `src/features/story/presentation/StoryArt.ts` 的 `storyVisual()` 同时渲染旧 PNG 与代码像素角色，`updateStoryVisual()` 在台词推进时原地替换表情。代码角色的部件矩阵、调色板、编译与 SVG 装配见[代码像素角色](pixel-characters.md)；`PixelCharacters.ts` 负责按角色、姿势和表情查找并校验引用。
 - 插件将已保存的协会完成状态和印记类型传给 `Story`。`cafe.guildNote` 决定便笺的内容和摆位，`cafe.guildTopics` 指定印记对应的角色、话题按钮和回应对话。故事不访问协会仓储，话题只读，故事存档无需迁移。
 - `src/features/story/adapters/LocalStoryStore.ts` 在当前客户端按思源工作空间保存版本化进展。v5 在原有来客记录下按约定编号保存后续起点和回报；读取 v1–v4 时保留既有记录。支持 Web Locks 的客户端串行处理同一工作空间的并发写入。
 
@@ -77,6 +78,6 @@
 
 ## 验证
 
-`npm run check` 覆盖故事选址、存储兼容、素材和交谈引用。`npm run verify:map` 用虚构笔记验证正式咖啡屋的三位角色、全景与对话切换、键盘焦点、窄屏立绘摆放，以及从咖啡屋打开阅读推荐。
+`npm run check` 覆盖故事选址、存储兼容、素材和交谈引用，以及代码像素角色的矩阵校验、表情部件隔离、调色板试看与内容引用双轨兼容。`npm run verify:character` 在浏览器里检查角色设定页和渲染出的 SVG 部件。`npm run verify:map` 用虚构笔记验证正式咖啡屋的三位角色、全景与对话切换、键盘焦点、窄屏立绘摆放，以及从咖啡屋打开阅读推荐；同时检查空库重访、单篇笔记的首轮约定、相遇顺序、两轮约定及回报、筛选和缓存、重逢持久化、窄屏对话以及代码立绘在咖啡屋和地图中的显示。
 
 `npm run verify:story` 用临时配置验证浏览器里的编辑、分支试玩、保存、冲突检查和窄屏布局。默认使用 Chrome，也可设 `GAMIFY_BROWSER_CHANNEL=msedge` 使用 Edge。

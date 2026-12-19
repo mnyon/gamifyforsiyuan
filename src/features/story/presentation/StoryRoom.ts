@@ -3,15 +3,17 @@ import type {
   StoryConversation,
   StoryGuest,
   StoryPlacement,
+  StoryPortraitVisual,
   StoryRoomNote,
   StoryRoomView,
 } from '../application/StoryContent.js';
+import { storyLayerVisual } from '../application/StoryContent.js';
 import type { CafePresence } from '../domain/ReadingPresence.js';
 import type { ReadingItem } from '../domain/ReadingTypes.js';
 import { readingReasonCopy } from './readingCopy.js';
-import { storyAssetUrl, storyImage } from './StoryArt.js';
+import { storyImage, storyVisual, updateStoryVisual } from './StoryArt.js';
 
-function place(element: HTMLElement, layer: StoryPlacement): void {
+function place(element: HTMLElement | SVGElement, layer: StoryPlacement): void {
   element.style.left = layer.x + '%';
   element.style.top = layer.y + '%';
   element.style.width = layer.width + '%';
@@ -63,8 +65,8 @@ export class StoryRoom {
   private dialogueOrigin?: HTMLButtonElement;
   private lastReadingGuest?: StoryGuest['id'];
   private openAttempt = 0;
-  private speaker?: { guest: StoryGuest; sceneSprite?: HTMLImageElement };
-  private dialoguePortrait?: HTMLImageElement;
+  private speaker?: { guest: StoryGuest; sprite?: Element; idleArt: StoryPortraitVisual };
+  private dialoguePortrait?: Element;
   private editorFocus?: EditorFocus;
   private noteToOpen?: { pageId: string; control: HTMLButtonElement; status: HTMLElement };
 
@@ -178,7 +180,7 @@ export class StoryRoom {
     this.reading.replaceChildren();
     this.reading.hidden = true;
     for (const prop of view.props) {
-      const art = storyImage(prop.asset, 'story-prop');
+      const art = storyVisual(storyLayerVisual(prop), 'story-prop');
       place(art, prop);
       this.scene.append(art);
     }
@@ -189,8 +191,8 @@ export class StoryRoom {
         this.guestActions.append(control);
         continue;
       }
-      const sprite = storyImage(guest.art.asset, 'story-guest-art');
-      const control = button('', 'story-guest', () => this.talk(guest, control, sprite));
+      const sprite = storyVisual(storyLayerVisual(guest.art), 'story-guest-art');
+      const control = button('', 'story-guest', () => this.talk(guest, control));
       control.setAttribute('aria-label', guest.label);
       control.title = guest.label;
       place(control, guest.art);
@@ -213,14 +215,14 @@ export class StoryRoom {
     }
   }
 
-  private talk(
-    guest: StoryGuest,
-    control: HTMLButtonElement,
-    sceneSprite?: HTMLImageElement,
-  ): void {
+  private talk(guest: StoryGuest, control: HTMLButtonElement): void {
     this.closeDialogue(false);
     this.dialogueOrigin = control;
-    this.speaker = { guest, sceneSprite };
+    this.speaker = {
+      guest,
+      sprite: control.firstElementChild ?? undefined,
+      idleArt: storyLayerVisual(guest.art),
+    };
     try {
       const dialogue =
         this.readingMode && this.actions.talk
@@ -311,29 +313,31 @@ export class StoryRoom {
     this.guestActions.hidden = false;
     const speaker = this.speaker;
     this.speaker = undefined;
-    if (speaker?.sceneSprite) speaker.sceneSprite.src = storyAssetUrl(speaker.guest.art.asset);
+    if (speaker?.sprite) updateStoryVisual(speaker.sprite, speaker.idleArt);
     const origin = this.dialogueOrigin;
     this.dialogueOrigin = undefined;
     if (restoreFocus) (origin ?? this.closeRoom).focus({ preventScroll: true });
   }
 
-  private showSpeaker(guest: StoryGuest, sceneSprite?: HTMLImageElement, sprite?: string): void {
-    const lineArt = sprite ?? guest.art.asset;
-    if (sceneSprite) {
-      sceneSprite.src = storyAssetUrl(lineArt);
-      return;
-    }
+  private showSpeaker(
+    guest: StoryGuest,
+    sceneSprite?: Element,
+    sprite?: StoryPortraitVisual,
+  ): Element | undefined {
+    const lineArt = sprite ?? storyLayerVisual(guest.art);
+    if (sceneSprite) return updateStoryVisual(sceneSprite, lineArt);
     const asset = guest.dialoguePortrait ?? lineArt;
     if (this.dialoguePortrait) {
-      const url = storyAssetUrl(asset);
-      if (this.dialoguePortrait.getAttribute('src') !== url) this.dialoguePortrait.src = url;
-      return;
+      this.dialoguePortrait = updateStoryVisual(this.dialoguePortrait, asset);
+      return undefined;
     }
-    const portrait = storyImage(asset, 'story-dialogue-portrait');
-    portrait.alt = guest.name ? `${guest.name}立绘` : '角色立绘';
+    const portrait = storyVisual(asset, 'story-dialogue-portrait');
+    if (portrait instanceof HTMLImageElement)
+      portrait.alt = guest.name ? `${guest.name}立绘` : '角色立绘';
     this.dialoguePortrait = portrait;
     this.scene.append(portrait);
     this.guestActions.hidden = true;
+    return undefined;
   }
 
   private showDialogue(dialogue: StoryConversation, index: number, returnTo?: () => void): void {
@@ -343,7 +347,10 @@ export class StoryRoom {
     const beat = dialogue.lines[index];
     line.textContent = beat.text;
     const speaker = this.speaker;
-    if (speaker) this.showSpeaker(speaker.guest, speaker.sceneSprite, beat.sprite);
+    if (speaker) {
+      const updated = this.showSpeaker(speaker.guest, speaker.sprite, beat.sprite);
+      if (updated) speaker.sprite = updated;
+    }
     const actions = document.createElement('div');
     actions.className = 'story-dialogue-actions';
     if (index + 1 < dialogue.lines.length) {

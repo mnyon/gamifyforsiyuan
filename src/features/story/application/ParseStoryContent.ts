@@ -5,13 +5,18 @@ import {
   storyGuildCompletions,
   type MapVisitorContent,
   type StoryCharacter,
+  type StoryCodeAvatar,
+  type StoryCodePortrait,
   type StoryContent,
   type StoryDialogue,
   type StoryFollowUp,
   type StoryLayer,
+  type StoryPortraitVisual,
   type StoryPlacement,
   type StoryRoomNote,
+  type StoryVisual,
 } from './StoryContent.js';
+import { findPixelCharacter } from './PixelCharacters.js';
 
 export const storyAssetName = /^story-[a-z0-9]+(?:-[a-z0-9]+)*\.png$/;
 
@@ -63,6 +68,48 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     return name;
   }
 
+  function codeCharacter(value: unknown, path: string): ReturnType<typeof findPixelCharacter> {
+    const name = id(value, path);
+    const character = findPixelCharacter(name);
+    if (!character) return invalid(path, `找不到代码角色「${name}」`);
+    return character;
+  }
+
+  function codePortrait(value: unknown, path: string): StoryCodePortrait {
+    const entry = record(value, path);
+    for (const key of Object.keys(entry))
+      if (key !== 'character' && key !== 'pose' && key !== 'expression')
+        return invalid(`${path}.${key}`, '代码立绘只接受 character、pose、expression');
+    const character = codeCharacter(entry.character, path + '.character');
+    if (!character) return invalid(path + '.character', '找不到代码角色');
+    const pose = id(entry.pose, path + '.pose');
+    if (!character.poses[pose])
+      return invalid(path + '.pose', `角色「${character.id}」没有姿势「${pose}」`);
+    const expression = id(entry.expression, path + '.expression');
+    if (!character.expressions[expression])
+      return invalid(path + '.expression', `角色「${character.id}」没有表情「${expression}」`);
+    return { character: character.id, pose, expression };
+  }
+
+  function codeAvatar(value: unknown, path: string): StoryCodeAvatar {
+    const entry = record(value, path);
+    for (const key of Object.keys(entry))
+      if (key !== 'character' && key !== 'view')
+        return invalid(`${path}.${key}`, '代码头像只接受 character、view');
+    const character = codeCharacter(entry.character, path + '.character');
+    if (!character) return invalid(path + '.character', '找不到代码角色');
+    if (entry.view !== 'avatar') return invalid(path + '.view', '代码头像应使用 view: "avatar"');
+    return { character: character.id, view: 'avatar' };
+  }
+
+  function portraitVisual(value: unknown, path: string): StoryPortraitVisual {
+    return typeof value === 'string' ? asset(value, path) : codePortrait(value, path);
+  }
+
+  function avatarVisual(value: unknown, path: string): StoryVisual {
+    return typeof value === 'string' ? asset(value, path) : codeAvatar(value, path);
+  }
+
   function placement(value: Record<string, unknown>, path: string): StoryPlacement {
     const x = percent(value.x, path + '.x');
     const y = percent(value.y, path + '.y');
@@ -74,7 +121,19 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
 
   function layer(value: unknown, path: string): StoryLayer {
     const art = record(value, path);
-    return { asset: asset(art.asset, path + '.asset'), ...placement(art, path) };
+    const position = placement(art, path);
+    const hasCode = 'character' in art || 'pose' in art || 'expression' in art;
+    if ('asset' in art && hasCode) return invalid(path, '图层不能同时填写图片与代码角色');
+    if ('asset' in art) return { asset: asset(art.asset, path + '.asset'), ...position };
+    if (hasCode)
+      return {
+        ...codePortrait(
+          { character: art.character, pose: art.pose, expression: art.expression },
+          path,
+        ),
+        ...position,
+      };
+    return invalid(path + '.asset', '请选择图层图片或填写代码角色');
   }
 
   function roomNote(value: unknown, path: string): StoryRoomNote {
@@ -92,7 +151,7 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       label: text(guest.label, path + '.label'),
       ...(guest.name !== undefined && { name: text(guest.name, path + '.name') }),
       ...(guest.mapAvatar !== undefined && {
-        mapAvatar: asset(guest.mapAvatar, path + '.mapAvatar'),
+        mapAvatar: avatarVisual(guest.mapAvatar, path + '.mapAvatar'),
       }),
       ...(guest.dialoguePortrait !== undefined && {
         dialoguePortrait: asset(guest.dialoguePortrait, path + '.dialoguePortrait'),
@@ -111,7 +170,9 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       return {
         id: id(line.id, field + '.id'),
         text: text(line.text, field + '.text'),
-        ...(line.sprite !== undefined && { sprite: asset(line.sprite, field + '.sprite') }),
+        ...(line.sprite !== undefined && {
+          sprite: portraitVisual(line.sprite, field + '.sprite'),
+        }),
       };
     });
     if (!lines.length) invalid(path, '至少需要一句台词');
@@ -240,7 +301,7 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     return {
       guest: character(entry.guest, path + '.guest'),
       map: {
-        avatar: asset(map.avatar, path + '.map.avatar'),
+        avatar: avatarVisual(map.avatar, path + '.map.avatar'),
         label: text(map.label, path + '.map.label'),
         nearby: text(map.nearby, path + '.map.nearby'),
         recalled: text(map.recalled, path + '.map.recalled'),
@@ -271,7 +332,7 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       reunion: {
         afterDialogue: reunionTrigger,
         dialogue: reunionDialogue,
-        sprite: asset(reunion.sprite, 'cafe.reunion.sprite'),
+        sprite: portraitVisual(reunion.sprite, 'cafe.reunion.sprite'),
         props: list(reunion.props, 'cafe.reunion.props').map((value, index) =>
           layer(value, `cafe.reunion.props[${index}]`),
         ),

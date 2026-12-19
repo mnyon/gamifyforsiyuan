@@ -58,7 +58,7 @@ export class MapReadingRoute {
 
   setDrawing(semantics?: WorldSemantics, regionId?: string): void {
     this.clear();
-    const svg = this.panel.querySelector<SVGSVGElement>('.map-canvas svg');
+    const svg = this.panel.querySelector<SVGSVGElement>('.map-canvas > svg');
     if (!semantics || !svg) return;
     const regionPages = regionId
       ? new Set(

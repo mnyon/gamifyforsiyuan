@@ -16,7 +16,7 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
   const panel = page.locator('.map-panel');
   const stage = panel.locator('.map-stage');
   await page.locator('.map-toggle').click();
-  await stage.locator('.map-canvas svg').waitFor({ state: 'visible' });
+  await stage.locator('.map-canvas > svg').waitFor({ state: 'visible' });
   const visiblePages = (await stage
     .locator('.map-hit[data-page-id]:not(.map-site)')
     .evaluateAll((nodes) => [
@@ -52,7 +52,7 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
     { value: presences },
   );
   await page.locator('.map-toggle').click();
-  await stage.locator('.map-canvas svg').waitFor({ state: 'visible' });
+  await stage.locator('.map-canvas > svg').waitFor({ state: 'visible' });
   await page.waitForFunction(() => {
     const root = document.querySelector('#gamify-for-siyuan-view')?.shadowRoot;
     return root?.querySelectorAll('.map-reading-avatar').length === 3;

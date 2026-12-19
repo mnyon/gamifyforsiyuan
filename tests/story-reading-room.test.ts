@@ -71,7 +71,10 @@ test('reading character visuals come from authored story content', () => {
   const story = new Story(store(invited), DEFAULT_STORY_CONTENT);
   const visuals = story.readingCharacters();
   assert.equal(visuals['cafe-regular'].name, '少女');
-  assert.equal(visuals['cafe-regular'].avatar, 'story-regular-looking.png');
+  assert.deepEqual(visuals['cafe-regular'].avatar, {
+    character: 'cafe-regular',
+    view: 'avatar',
+  });
   assert.equal(visuals['map-visitor'].name, '羊女士');
   assert.equal(visuals['map-visitor'].avatar, 'story-sheep-avatar.png');
   assert.equal(visuals['trail-partner'].label, '查看旅伴');

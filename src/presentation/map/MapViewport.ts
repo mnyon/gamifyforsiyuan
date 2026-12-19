@@ -214,7 +214,7 @@ export class MapViewport {
   }
 
   private applyTransform(): void {
-    const svg = this.viewport.querySelector<SVGSVGElement>('.map-canvas svg');
+    const svg = this.viewport.querySelector<SVGSVGElement>('.map-canvas > svg');
     if (!svg || !this.mapSize) return;
     const stageWidth = this.stage.clientWidth;
     const stageHeight = this.stage.clientHeight;

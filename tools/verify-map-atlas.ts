@@ -19,7 +19,7 @@ export async function verifyMapAtlas(page: Page, directory: string): Promise<voi
   const preview = () => readAtlasMap(image);
   await panel.getByRole('combobox', { name: '探索区域' }).selectOption({ label: 'Book 1' });
   await stage.locator('.map-regional-town').first().waitFor();
-  const position = () => stage.locator('.map-canvas svg').getAttribute('viewBox');
+  const position = () => stage.locator('.map-canvas > svg').getAttribute('viewBox');
   const originalPosition = await position();
   const writes = await page.evaluate(() => ({ ...Reflect.get(window, '__mapWrites') }));
   await open.click();

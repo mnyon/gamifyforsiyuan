@@ -8,7 +8,7 @@ import type {
   StoryGuildCompletion,
 } from '../../src/features/story/application/StoryContent.js';
 import { EMPTY_STORY_PROGRESS } from '../../src/features/story/domain/StoryProgress.js';
-import { storyImage } from '../../src/features/story/presentation/StoryArt.js';
+import { storyVisual } from '../../src/features/story/presentation/StoryArt.js';
 import { StoryRoom } from '../../src/features/story/presentation/StoryRoom.js';
 import roomStyles from '../../src/features/story/presentation/story.css';
 import { action, element } from './form.js';
@@ -75,7 +75,7 @@ export class Playtest {
       'p',
       encounter.startingPage ? (encounter.completed ?? encounter.recalled) : encounter.introduction,
     );
-    group.append(storyImage(encounter.avatar, ''));
+    group.append(storyVisual(encounter.avatar, ''));
     if (encounter.name) group.append(element('strong', encounter.name));
     const invitation =
       encounter.followUpId && !encounter.startingPage ? element('p', '新约定') : undefined;

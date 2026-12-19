@@ -23,7 +23,10 @@
     "verify:map": "node --import tsx tools/verify-map-open.ts",
     "chronicle:editor": "node --import tsx tools/chronicle-editor-server.ts",
     "story:editor": "node --import tsx tools/story-editor-server.ts",
+    "character:preview": "node --import tsx tools/character-preview-server.ts",
+    "art:convert": "node --import tsx tools/art-convert.ts",
     "verify:story": "node --import tsx tools/verify-story-editor.ts",
+    "verify:character": "node --import tsx tools/verify-character-art.ts",
     "benchmark:world": "node --import tsx tools/benchmark-world.ts",
     "deploy": "node --import tsx tools/deploy.ts"
   },

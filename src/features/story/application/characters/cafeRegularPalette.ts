@@ -1,0 +1,31 @@
+import type { PixelPalette } from '../../domain/PixelCharacter.js';
+
+/** Pink is the main identity colour; green marks the bow, eyes and book. */
+export const cafeRegularPalette: PixelPalette = {
+  outline: '#33222e',
+  hair: '#e782a4',
+  hairLight: '#f7b3c9',
+  hairShade: '#b9557d',
+  skin: '#f8d2b6',
+  skinLight: '#ffe6d2',
+  skinShade: '#dc9d88',
+  blush: '#ef8f9f',
+  cloth: '#c94f7c',
+  clothLight: '#e786a8',
+  clothShade: '#8f3159',
+  secondCloth: '#f7eadb',
+  secondClothLight: '#fff7ec',
+  secondClothShade: '#d4b9a4',
+  accent: '#63b893',
+  accentLight: '#a4e3c2',
+  accentShade: '#347c65',
+  leather: '#8d5a46',
+  leatherLight: '#b98260',
+  leatherShade: '#5a3730',
+  metal: '#e2b65e',
+  metalLight: '#ffe7a3',
+  metalShade: '#9f6f38',
+  eyeWhite: '#fff6ea',
+  eye: '#3b7f68',
+  eyeLight: '#8fe0b4',
+};

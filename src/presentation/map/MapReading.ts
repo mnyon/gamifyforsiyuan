@@ -8,7 +8,7 @@ import {
   defaultReadingCharacters,
   readingReasonCopy,
 } from '../../features/story/presentation/readingCopy.js';
-import { storyImage } from '../../features/story/presentation/StoryArt.js';
+import { storyVisual } from '../../features/story/presentation/StoryArt.js';
 import type { ReadingCharacterVisuals } from '../../features/story/application/StoryContent.js';
 import type { WorldSemantics } from '../../features/world/application/semantics/WorldSemantics.js';
 import type { SemanticSettlement } from '../../features/world/application/semantics/WorldSemantics.js';
@@ -56,7 +56,7 @@ export class MapReading {
     this.clearMarkers();
     this.stage = stage;
     this.semantics = semantics;
-    const svg = stage.querySelector<SVGSVGElement>('.map-canvas svg');
+    const svg = stage.querySelector<SVGSVGElement>('.map-canvas > svg');
     if (!svg || !semantics) return;
     const anchors = new Map<string, SVGCircleElement>();
     for (const hit of svg.querySelectorAll('.map-hit[data-page-id]:not(.map-site)')) {
@@ -98,7 +98,7 @@ export class MapReading {
     if (presence.characterId === 'cafe-regular') trigger.classList.add('map-reading-avatar-girl');
     trigger.title = `${visual.label}：${settlement.title}`;
     trigger.setAttribute('aria-label', trigger.title);
-    trigger.append(storyImage(visual.avatar, 'story-avatar-art'));
+    trigger.append(storyVisual(visual.avatar, 'story-avatar-art'));
     const marker = this.addForeignObject(svg, bounds, trigger, () =>
       this.openReadingCard(trigger, presence, settlement),
     );

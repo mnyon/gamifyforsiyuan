@@ -4,7 +4,7 @@ import type {
   StoryMapRevisit,
   StoryStartingPage,
 } from '../../features/story/application/Story.js';
-import { storyImage } from '../../features/story/presentation/StoryArt.js';
+import { storyVisual } from '../../features/story/presentation/StoryArt.js';
 import type { WorldSemantics } from '../../features/world/application/semantics/WorldSemantics.js';
 
 import {
@@ -41,7 +41,7 @@ export class MapStory {
 
   show(stage: HTMLElement, semantics?: WorldSemantics): void {
     this.clear();
-    const svg = stage.querySelector<SVGSVGElement>('.map-canvas svg');
+    const svg = stage.querySelector<SVGSVGElement>('.map-canvas > svg');
     if (!svg || !semantics) return;
     const anchors = new Map<string, SVGCircleElement>();
     for (const hit of svg.querySelectorAll('.map-hit[data-page-id]:not(.map-site)')) {
@@ -83,7 +83,7 @@ export class MapStory {
       'aria-label',
       newInvitation ? encounter.label + ' · 新约定' : encounter.label,
     );
-    trigger.append(storyImage(encounter.avatar, 'story-avatar-art'));
+    trigger.append(storyVisual(encounter.avatar, 'story-avatar-art'));
     if (encounter.name) {
       trigger.classList.add('story-avatar-named');
       const name = document.createElement('span');

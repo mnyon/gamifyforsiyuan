@@ -130,6 +130,7 @@ npm run verify:activity    # 桌面/手机输入、IME、光标、金币与清�
 npm run verify:adventure   # 桌面/手机技能、背包、商店、宝箱
 npm run verify:map         # 地图、咖啡馆 ReadingItem 与窄屏
 npm run verify:story       # 剧情编辑器路由、试玩、保存冲突
+npm run verify:character   # 代码像素角色预览：SVG 部件、表情、调色板与动效开关
 npm run verify:semantic    # 语义布局预览
 npm run verify:chronicle   # 世界志配置与渲染
 ```

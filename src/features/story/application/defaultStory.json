@@ -6,14 +6,21 @@
     "regular": {
       "label": "和窗边的常客交谈",
       "name": "少女",
-      "mapAvatar": "story-regular-looking.png",
+      "mapAvatar": { "character": "cafe-regular", "view": "avatar" },
       "dialoguePortrait": "story-regular-dialogue.png",
-      "art": { "asset": "story-regular-quiet.png", "x": 43, "y": 24, "width": 25 }
+      "art": {
+        "character": "cafe-regular",
+        "pose": "seated",
+        "expression": "quiet",
+        "x": 43,
+        "y": 24,
+        "width": 25
+      }
     },
     "reunion": {
       "afterDialogue": "cafe-rain",
       "dialogue": "cafe-reunion",
-      "sprite": "story-regular-smiling.png",
+      "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "smiling" },
       "props": [{ "asset": "story-second-cup.png", "x": 74, "y": 55, "width": 6 }]
     },
     "guildNote": {
@@ -111,7 +118,7 @@
         {
           "id": "spare-seat",
           "text": "这边还有个空位。",
-          "sprite": "story-regular-looking-room.png"
+          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "looking-room" }
         }
       ],
       "choices": [
@@ -124,12 +131,12 @@
         {
           "id": "likes-rain",
           "text": "我喜欢下雨的时候坐这儿。窗上的水会把路灯拉得很长。",
-          "sprite": "story-regular-quiet.png"
+          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "quiet" }
         },
         {
           "id": "the-last-streetlight",
           "text": "以前我总等到最后一盏灯灭了才走。今天……有人陪我等一会儿，也挺好的。",
-          "sprite": "story-regular-looking-room.png"
+          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "looking-room" }
         }
       ],
       "choices": [
@@ -147,7 +154,7 @@
         {
           "id": "keeps-the-seat",
           "text": "嗯。下次见面，这个位子也留给你。",
-          "sprite": "story-regular-smiling.png"
+          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "smiling" }
         }
       ],
       "choices": []
@@ -155,11 +162,15 @@
     {
       "id": "cafe-reunion",
       "lines": [
-        { "id": "same-seat", "text": "还是坐这儿吗？", "sprite": "story-regular-smiling.png" },
+        {
+          "id": "same-seat",
+          "text": "还是坐这儿吗？",
+          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "smiling" }
+        },
         {
           "id": "second-cup",
           "text": "我多拿了一个杯子。刚才在想，要是你正好来了呢。",
-          "sprite": "story-regular-looking-room.png"
+          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "looking-room" }
         }
       ],
       "choices": [
@@ -379,12 +390,12 @@
         {
           "id": "line-1",
           "text": "我刚才在想，等你来了该怎么打招呼。想了好几句，结果还是问你坐哪儿。",
-          "sprite": "story-regular-quiet.png"
+          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "quiet" }
         },
         {
           "id": "line-2",
           "text": "你来，我挺高兴的。嗯，这句我本来想等会儿再说。",
-          "sprite": "story-regular-smiling.png"
+          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "smiling" }
         }
       ],
       "choices": []

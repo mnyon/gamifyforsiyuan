@@ -353,7 +353,7 @@ try {
       window as unknown as { __gamifyMapDev: { mapMode(): string } }
     ).__gamifyMapDev.mapMode();
     return {
-      hasSvg: Boolean(root?.querySelector('.map-canvas svg')),
+      hasSvg: Boolean(root?.querySelector('.map-canvas > svg')),
       status: root?.querySelector<HTMLElement>('.map-status')?.textContent ?? '',
       layoutRegions: layout?.regions?.length ?? 0,
       writes,

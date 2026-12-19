@@ -3,7 +3,8 @@ import {
   type StoryChoiceKind,
   type StoryContent,
 } from '../../src/features/story/application/StoryContent.js';
-import { action, assetField, element, selectField, textField, type FormContext } from './form.js';
+import { action, element, selectField, textField, type FormContext } from './form.js';
+import { portraitField } from './visuals.js';
 
 const kindLabels: Record<StoryChoiceKind, string> = {
   'open-dialogue': '进入下一段',
@@ -102,12 +103,12 @@ export function editDialogues(
         },
         true,
       ),
-      assetField(
+      portraitField(
         '表情图',
-        line.sprite ?? '',
+        line.sprite,
         context,
         (sprite) => {
-          if (sprite) line.sprite = sprite;
+          if (sprite !== undefined) line.sprite = sprite;
           else delete line.sprite;
         },
         true,

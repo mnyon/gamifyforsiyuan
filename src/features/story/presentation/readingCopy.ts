@@ -4,7 +4,7 @@ import type { ReadingCharacterVisuals } from '../application/StoryContent.js';
 export const defaultReadingCharacters: ReadingCharacterVisuals = {
   'cafe-regular': {
     name: '少女',
-    avatar: 'story-regular-looking.png',
+    avatar: { character: 'cafe-regular', view: 'avatar' },
     label: '查看少女',
   },
   'map-visitor': {

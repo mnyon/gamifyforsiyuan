@@ -42,6 +42,8 @@ export async function verifyStoryInMap(
   const lamp = page.getByRole('button', { name: '进入咖啡屋' });
   const room = page.getByRole('dialog', { name: '咖啡屋' });
   const regular = room.getByRole('button', { name: '和窗边的常客交谈' });
+  const regularArt = regular.locator('svg.pixel-character[data-character="cafe-regular"]');
+  const regularExpression = () => regularArt.getAttribute('data-expression');
   const sheep = room.getByRole('button', { name: '和羊女士交谈' });
   const partner = room.getByRole('button', { name: '和旅伴交谈' });
   const secondCup = room.locator('.story-prop[src$="story-second-cup.png"]');
@@ -58,7 +60,7 @@ export async function verifyStoryInMap(
   assert.equal(await cafeOpenNote.count(), 0);
   await regular.click();
   await room.getByText('这边还有个空位。').waitFor();
-  assert.match((await regular.locator('img').getAttribute('src')) ?? '', /story-regular-looking/);
+  assert.equal(await regularExpression(), 'looking-room');
   await room.getByRole('button', { name: '再坐一会儿' }).click();
   await room.getByRole('button', { name: '继续' }).click();
   await room.getByRole('button', { name: '收起对话' }).click();
@@ -327,7 +329,7 @@ export async function verifyStoryInMap(
   await remount();
   await lamp.click();
   await secondCup.waitFor({ state: 'visible' });
-  assert.match((await regular.locator('img').getAttribute('src')) ?? '', /story-regular-smiling/);
+  assert.equal(await regularExpression(), 'smiling');
   await regular.click();
   await room.getByText('还是坐这儿吗？').waitFor();
   await room
@@ -341,10 +343,10 @@ export async function verifyStoryInMap(
   await room.getByText('我多拿了一个杯子。刚才在想，要是你正好来了呢。').waitFor();
   await room.getByRole('button', { name: '那我就坐这儿了' }).click();
   await room.getByText('我刚才在想，等你来了该怎么打招呼。', { exact: false }).waitFor();
-  assert.match((await regular.locator('img').getAttribute('src')) ?? '', /story-regular-quiet/);
+  assert.equal(await regularExpression(), 'quiet');
   await room.getByRole('button', { name: '继续' }).click();
   await room.getByText('你来，我挺高兴的。', { exact: false }).waitFor();
-  assert.match((await regular.locator('img').getAttribute('src')) ?? '', /story-regular-smiling/);
+  assert.equal(await regularExpression(), 'smiling');
   const narrowRoom = await room.boundingBox();
   assert.ok(narrowRoom && narrowRoom.x >= 0 && narrowRoom.x + narrowRoom.width <= 390);
   await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-narrow.png') });

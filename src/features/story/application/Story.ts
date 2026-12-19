@@ -26,7 +26,10 @@ import {
   type StoryGuest,
   type StoryRoomFacts,
   type StoryRoomView,
+  type StoryVisual,
   type ReadingCharacterVisuals,
+  storyLayerAt,
+  storyLayerVisual,
 } from './StoryContent.js';
 
 export interface StoryStore {
@@ -43,7 +46,7 @@ export interface StoryMapEncounter extends StoryEncounter {
   startingPage?: StoryStartingPage;
   agreement?: string;
   completed?: string;
-  avatar: string;
+  avatar: StoryVisual;
   label: string;
   name?: string;
   introduction: string;
@@ -237,7 +240,8 @@ export class Story {
     return {
       'cafe-regular': {
         name: regularName,
-        avatar: this.content.cafe.regular.mapAvatar ?? this.content.cafe.regular.art.asset,
+        avatar:
+          this.content.cafe.regular.mapAvatar ?? storyLayerVisual(this.content.cafe.regular.art),
         label: `查看${regularName}`,
       },
       'map-visitor': {
@@ -305,7 +309,7 @@ export class Story {
   private guestFor(id: StoryGuest['id'], reunion: ReturnType<Story['cafeReunion']>): StoryGuest {
     if (id !== 'cafe-regular') return { ...this.mapVisitor(id).guest, id };
     const regular: StoryGuest = { ...this.content.cafe.regular, id };
-    return reunion ? { ...regular, art: { ...regular.art, asset: reunion.sprite } } : regular;
+    return reunion ? { ...regular, art: storyLayerAt(regular.art, reunion.sprite) } : regular;
   }
 
   private guildTopicsFor(guest: StoryGuest['id']): NonNullable<StoryConversation['guildTopics']> {

@@ -177,7 +177,7 @@ try {
     const paragraphs = [
       ...(root?.querySelectorAll<HTMLElement>('.map-chronicle-body p') ?? []),
     ].map((item) => item.textContent ?? '');
-    const svg = root?.querySelector<SVGSVGElement>('.map-canvas svg')?.outerHTML ?? '';
+    const svg = root?.querySelector<SVGSVGElement>('.map-canvas > svg')?.outerHTML ?? '';
     return {
       hidden: details?.hidden ?? true,
       open: details?.open ?? false,

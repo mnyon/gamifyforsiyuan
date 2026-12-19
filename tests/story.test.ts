@@ -4,8 +4,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Story } from '../src/features/story/application/Story.js';
 import { DEFAULT_STORY_CONTENT } from '../src/features/story/application/DefaultStoryContent.js';
 import { parseStoryContent } from '../src/features/story/application/ParseStoryContent.js';
+import { compileCharacterPortrait } from '../src/features/story/application/PixelCharacters.js';
 import { LocalStoryStore } from '../src/features/story/adapters/LocalStoryStore.js';
-import type { StoryGuildCompletion } from '../src/features/story/application/StoryContent.js';
+import {
+  isStoryAssetLayer,
+  storyLayerVisual,
+  type StoryGuildCompletion,
+  type StoryPortraitVisual,
+} from '../src/features/story/application/StoryContent.js';
 
 const locations = [
   { pageId: 'c', regionId: 'north', title: 'Third page', incomingReferences: 4, childCount: 0 },
@@ -18,24 +24,32 @@ test('seated cafe sprites stay portrait-sized instead of regressing into half-bo
   const dialogueSprites = DEFAULT_STORY_CONTENT.dialogues.flatMap(({ lines }) =>
     lines.flatMap(({ sprite }) => (sprite ? [sprite] : [])),
   );
-  const seatedSprites = new Set([
-    DEFAULT_STORY_CONTENT.cafe.regular.art.asset,
+  const seatedSprites: StoryPortraitVisual[] = [
+    storyLayerVisual(DEFAULT_STORY_CONTENT.cafe.regular.art),
     DEFAULT_STORY_CONTENT.cafe.reunion.sprite,
-    DEFAULT_STORY_CONTENT.sheep.guest.art.asset,
-    DEFAULT_STORY_CONTENT.partner.guest.art.asset,
+    storyLayerVisual(DEFAULT_STORY_CONTENT.sheep.guest.art),
+    storyLayerVisual(DEFAULT_STORY_CONTENT.partner.guest.art),
     ...dialogueSprites,
-  ]);
-  assert.ok(seatedSprites.size > 0);
+  ];
+  assert.ok(seatedSprites.length > 0);
 
-  for (const asset of seatedSprites) {
-    const file = new URL(`../assets/${asset}`, import.meta.url);
-    assert.ok(existsSync(file), `${asset} should exist`);
-    const png = readFileSync(file);
-    const width = png.readUInt32BE(16);
-    const height = png.readUInt32BE(20);
+  for (const sprite of seatedSprites) {
+    if (typeof sprite === 'string') {
+      const file = new URL(`../assets/${sprite}`, import.meta.url);
+      assert.ok(existsSync(file), `${sprite} should exist`);
+      const png = readFileSync(file);
+      const width = png.readUInt32BE(16);
+      const height = png.readUInt32BE(20);
+      assert.ok(
+        height > width * 1.1,
+        `${sprite} should use a portrait canvas that leaves room for seated legs`,
+      );
+      continue;
+    }
+    const compiled = compileCharacterPortrait(sprite.character, sprite.pose, sprite.expression);
     assert.ok(
-      height > width * 1.1,
-      `${asset} should use a portrait canvas that leaves room for seated legs`,
+      compiled.height > compiled.width * 1.1,
+      `${sprite.character}/${sprite.pose}/${sprite.expression} should keep a portrait canvas`,
     );
   }
 });
@@ -326,13 +340,24 @@ test('leaving halfway preserves the greeting and completing the conversation cha
   const reopened = new Story(new LocalStoryStore('workspace', storage), DEFAULT_STORY_CONTENT);
   const reunion = reopened.talk('cafe-regular');
   assert.equal(reunion?.id, 'cafe-reunion');
-  assert.equal(reopened.room().props[0]?.asset, 'story-second-cup.png');
-  assert.equal(reopened.room().guests[0]?.art?.asset, 'story-regular-smiling.png');
+  const secondCup = reopened.room().props[0];
+  assert.ok(secondCup && isStoryAssetLayer(secondCup));
+  assert.equal(secondCup.asset, 'story-second-cup.png');
+  const regularArt = reopened.room().guests[0]?.art;
+  assert.ok(regularArt);
+  assert.deepEqual(storyLayerVisual(regularArt), {
+    character: 'cafe-regular',
+    pose: 'seated',
+    expression: 'smiling',
+  });
   const extraCup = await reopened.choose('cafe-regular', reunion.id, 'choice-1');
   assert.equal(extraCup.id, 'cafe-the-extra-cup');
   assert.deepEqual(
     extraCup.lines.map(({ sprite }) => sprite),
-    ['story-regular-quiet.png', 'story-regular-smiling.png'],
+    [
+      { character: 'cafe-regular', pose: 'seated', expression: 'quiet' },
+      { character: 'cafe-regular', pose: 'seated', expression: 'smiling' },
+    ],
   );
   assert.equal(storage.writes, 1);
   assert.equal(

@@ -22,6 +22,7 @@ Gamify for SiYuan 把 Habitica 角色、奖励、任务委托和笔记地图放�
 | 阅读邀约、角色选择与冷却 | [阅读邀约](docs/features/reading-items.md) |
 | 主面板布局、场景与样式装配 | [GamifyView](src/presentation/GamifyView.ts)、[CSS 装配](src/presentation/css.ts) |
 | 金币动画与外观 | [CoinEffect](src/presentation/CoinEffect.ts)、[金币皮肤](src/presentation/coin-skins/) |
+| 角色立绘、表情、配色与画风探索 | [代码像素角色画风 Skill](.codex/skills/pixel-character-art/SKILL.md)、[代码像素角色](docs/features/pixel-characters.md) |
 | 构建、部署、专项验证与诊断 | [开发与发布](docs/development.md)、[npm 脚本](package.json) |
 
 领域术语见[术语表](docs/glossary.md)，其余文档见[文档索引](docs/README.md)。
