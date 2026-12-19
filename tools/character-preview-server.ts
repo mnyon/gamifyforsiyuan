@@ -9,6 +9,7 @@ const host = '127.0.0.1';
 const referenceRoot = path.resolve(
   fileURLToPath(new URL('../.local/art-references', import.meta.url)),
 );
+const assetRoot = path.resolve(fileURLToPath(new URL('../assets', import.meta.url)));
 const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
 function reply(res: ServerResponse, status: number, type: string, body: string | Buffer): void {
@@ -71,6 +72,21 @@ export async function startCharacterPreview(port = 0) {
         !statSync(file).isFile()
       )
         return reply(res, 404, 'text/plain; charset=utf-8', '未找到参考图。');
+      const type =
+        extension === '.png' ? 'image/png' : extension === '.webp' ? 'image/webp' : 'image/jpeg';
+      return reply(res, 200, type, readFileSync(file));
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/assets/')) {
+      const relative = decodeURIComponent(url.pathname.slice('/assets/'.length));
+      const file = path.resolve(assetRoot, relative);
+      const extension = path.extname(file).toLowerCase();
+      if (
+        !file.startsWith(assetRoot + path.sep) ||
+        !imageExtensions.has(extension) ||
+        !existsSync(file) ||
+        !statSync(file).isFile()
+      )
+        return reply(res, 404, 'text/plain; charset=utf-8', '未找到场景素材。');
       const type =
         extension === '.png' ? 'image/png' : extension === '.webp' ? 'image/webp' : 'image/jpeg';
       return reply(res, 200, type, readFileSync(file));

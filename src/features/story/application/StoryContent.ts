@@ -82,7 +82,7 @@ export interface StoryCharacter {
   /** Optional map avatar; cafe art is used when omitted. */
   mapAvatar?: StoryVisual;
   /** Static foreground art for conversations in reading mode. */
-  dialoguePortrait?: string;
+  dialoguePortrait?: StoryPortraitVisual;
   art: StoryLayer;
 }
 

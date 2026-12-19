@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { pixelToneGlyphs } from '../src/features/story/domain/PixelCharacter.js';
+import { writeModule } from './art-module-writer.js';
+import { matrixRows, quantize } from './art-quantize.js';
 
 interface Options {
   input: string;
@@ -18,16 +20,9 @@ interface Options {
   avatarSize: number;
   avatarCrop: [number, number, number];
   tolerance: number;
-}
-
-interface Rgb {
-  r: number;
-  g: number;
-  b: number;
-}
-
-interface WeightedColour extends Rgb {
-  weight: number;
+  expressions: readonly { readonly id: string; readonly input: string }[];
+  faceRect: readonly [number, number, number, number];
+  blink?: string;
 }
 
 function parseOptions(argv: readonly string[]): Options {
@@ -50,6 +45,17 @@ function parseOptions(argv: readonly string[]): Options {
   const crop = (values.get('avatar-crop') ?? '0.55,0.34,0.56').split(',').map(Number);
   if (crop.length !== 3 || crop.some((value) => !Number.isFinite(value)))
     throw new Error('--avatar-crop 需要 cx,cy,size 三个 0–1 数值');
+  const expressions = (values.get('expressions') ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((entry) => {
+      const [id, file] = entry.split('=');
+      if (!id || !file) throw new Error('--expressions 需要 id=path,id=path 形式');
+      return { id, input: path.resolve(file) };
+    });
+  const face = (values.get('face-rect') ?? '0.31,0.24,0.42,0.36').split(',').map(Number);
+  if (face.length !== 4 || face.some((value) => !Number.isFinite(value)))
+    throw new Error('--face-rect 需要 x,y,w,h 四个 0–1 数值');
   return {
     input: path.resolve(required('input')),
     out: path.resolve(required('out')),
@@ -59,11 +65,17 @@ function parseOptions(argv: readonly string[]): Options {
     avatarSize: numberOption('avatar-size', 32),
     avatarCrop: [crop[0]!, crop[1]!, crop[2]!],
     tolerance: numberOption('background-tolerance', 48),
+    expressions,
+    faceRect: [face[0]!, face[1]!, face[2]!, face[3]!],
+    ...(values.get('blink') ? { blink: path.resolve(values.get('blink')!) } : {}),
   };
 }
 
-async function extractPixels(options: Options): Promise<{ portrait: number[]; avatar: number[] }> {
-  const dataUrl = `data:image/png;base64,${fs.readFileSync(options.input).toString('base64')}`;
+async function extractPixels(
+  options: Options,
+  input: string,
+): Promise<{ portrait: number[]; avatar: number[] }> {
+  const dataUrl = `data:image/png;base64,${fs.readFileSync(input).toString('base64')}`;
   const browser = await chromium.launch({
     channel: process.env.GAMIFY_BROWSER_CHANNEL || 'chrome',
     headless: true,
@@ -204,208 +216,66 @@ async function extractPixels(options: Options): Promise<{ portrait: number[]; av
   }
 }
 
-function distance(a: Rgb, b: Rgb): number {
-  const mean = (a.r + b.r) / 2;
-  const dr = a.r - b.r;
-  const dg = a.g - b.g;
-  const db = a.b - b.b;
-  return ((512 + mean) * dr * dr) / 256 + 4 * dg * dg + ((767 - mean) * db * db) / 256;
-}
-
-function quantize(data: readonly number[], paletteSize: number): Rgb[] {
-  const histogram = new Map<number, number>();
-  for (let index = 0; index < data.length; index += 4) {
-    if (data[index + 3]! < 128) continue;
-    const key = (data[index]! << 16) | (data[index + 1]! << 8) | data[index + 2]!;
-    histogram.set(key, (histogram.get(key) ?? 0) + 1);
-  }
-  const points: WeightedColour[] = [...histogram].map(([key, weight]) => ({
-    r: (key >> 16) & 255,
-    g: (key >> 8) & 255,
-    b: key & 255,
-    weight,
-  }));
-  if (!points.length) throw new Error('图片中没有可量化的不透明像素');
-  const count = Math.min(paletteSize, points.length);
-  const centers: Rgb[] = [{ r: points[0]!.r, g: points[0]!.g, b: points[0]!.b }];
-  while (centers.length < count) {
-    let best = points[0]!;
-    let bestScore = -1;
-    for (const point of points) {
-      let nearest = Infinity;
-      for (const center of centers) nearest = Math.min(nearest, distance(point, center));
-      const score = nearest * Math.sqrt(point.weight);
-      if (score > bestScore) {
-        bestScore = score;
-        best = point;
-      }
-    }
-    centers.push({ r: best.r, g: best.g, b: best.b });
-  }
-  let assignments = new Int32Array(points.length);
-  for (let iteration = 0; iteration < 18; iteration++) {
-    const sums = centers.map(() => ({ r: 0, g: 0, b: 0, weight: 0 }));
-    let moved = false;
-    points.forEach((point, index) => {
-      let bestIndex = 0;
-      let bestDistance = Infinity;
-      centers.forEach((center, centerIndex) => {
-        const candidate = distance(point, center);
-        if (candidate < bestDistance) {
-          bestDistance = candidate;
-          bestIndex = centerIndex;
-        }
-      });
-      if (assignments[index] !== bestIndex) moved = true;
-      assignments[index] = bestIndex;
-      const sum = sums[bestIndex]!;
-      sum.r += point.r * point.weight;
-      sum.g += point.g * point.weight;
-      sum.b += point.b * point.weight;
-      sum.weight += point.weight;
-    });
-    sums.forEach((sum, index) => {
-      if (sum.weight)
-        centers[index] = {
-          r: Math.round(sum.r / sum.weight),
-          g: Math.round(sum.g / sum.weight),
-          b: Math.round(sum.b / sum.weight),
-        };
-    });
-    if (!moved && iteration > 0) break;
-  }
-  void assignments;
-  return centers;
-}
-
-function nearestIndex(colour: Rgb, palette: readonly Rgb[]): number {
-  let bestIndex = 0;
-  let bestDistance = Infinity;
-  palette.forEach((candidate, index) => {
-    const value = distance(colour, candidate);
-    if (value < bestDistance) {
-      bestDistance = value;
-      bestIndex = index;
-    }
-  });
-  return bestIndex;
-}
-
-function matrixRows(
-  data: readonly number[],
-  width: number,
-  height: number,
-  palette: readonly Rgb[],
-  glyphs: readonly string[],
-): string[] {
-  const rows: string[] = [];
-  for (let y = 0; y < height; y++) {
-    let row = '';
-    for (let x = 0; x < width; x++) {
-      const index = (y * width + x) * 4;
-      if (data[index + 3]! < 128) {
-        row += '.';
-        continue;
-      }
-      const colour = { r: data[index]!, g: data[index + 1]!, b: data[index + 2]! };
-      row += glyphs[nearestIndex(colour, palette)]!;
-    }
-    rows.push(row);
-  }
-  return rows;
-}
-
-function hex(colour: Rgb): string {
-  return (
-    '#' +
-    [colour.r, colour.g, colour.b].map((value) => value.toString(16).padStart(2, '0')).join('')
-  );
-}
-
-function writeModule(
-  options: Options,
-  palette: readonly Rgb[],
-  portrait: readonly string[],
-  avatar: readonly string[],
-  glyphs: readonly string[],
-): void {
-  const paletteEntries = palette
-    .map(
-      (colour, index) =>
-        `    ${JSON.stringify('tone' + String(index).padStart(2, '0'))}: '${hex(colour)}',`,
-    )
-    .join('\n');
-  const rows = (list: readonly string[]) => list.map((row) => `      '${row}',`).join('\n');
-  const moduleText = `/**
- * Generated from an exploration draft by tools/art-convert.ts.
- * Edit the palette roles and matrix glyphs directly; this draft is not wired
- * into defaultStory until the window regular v2 passes visual acceptance.
- */
-import type { PixelCharacter } from '../../domain/PixelCharacter.js';
-
-export const cafeRegularV2Draft: PixelCharacter = {
-  id: 'cafe-regular-v2-draft',
-  name: '少女 v2 草稿',
-  palette: {
-${paletteEntries}
-  },
-  parts: {
-    portrait: [
-${rows(portrait)}
-    ],
-    avatar: [
-${rows(avatar)}
-    ],
-  },
-  poses: {
-    bust: {
-      width: ${options.width},
-      height: ${options.height},
-      layers: [{ slot: 'portrait', part: 'portrait', x: 0, y: 0, motion: 'static' }],
-    },
-  },
-  expressions: { quiet: { overrides: {} } },
-  avatar: {
-    width: ${options.avatarSize},
-    height: ${options.avatarSize},
-    layers: [{ slot: 'avatar', part: 'avatar', x: 0, y: 0 }],
-  },
-};
-`;
-  fs.mkdirSync(path.dirname(options.out), { recursive: true });
-  fs.writeFileSync(options.out, moduleText, 'utf8');
-  const meta = {
-    input: path.relative(path.resolve('.'), options.input).replaceAll('\\', '/'),
-    width: options.width,
-    height: options.height,
-    colors: palette.length,
-    glyphs: glyphs.slice(0, palette.length).join(''),
-    palette: palette.map(hex),
-    generatedAt: new Date().toISOString(),
-  };
-  const metaPath = path.resolve(
-    '.local',
-    'art-references',
-    'conversions',
-    path.basename(options.out) + '.meta.json',
-  );
-  fs.mkdirSync(path.dirname(metaPath), { recursive: true });
-  fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2) + '\n', 'utf8');
-}
-
 const options = parseOptions(process.argv.slice(2));
 if (options.colors > pixelToneGlyphs.length)
   throw new Error(`最多支持 ${pixelToneGlyphs.length} 种颜色，当前请求 ${options.colors}`);
-const pixels = await extractPixels(options);
-let palette = quantize(pixels.portrait, options.colors);
+const basePixels = await extractPixels(options, options.input);
+let palette = quantize(basePixels.portrait, options.colors);
 palette = [...palette].sort(
   (a, b) =>
     0.2126 * a.r + 0.7152 * a.g + 0.0722 * a.b - (0.2126 * b.r + 0.7152 * b.g + 0.0722 * b.b),
 );
 const glyphs = pixelToneGlyphs.slice(0, palette.length).map(({ glyph }) => glyph);
-const portrait = matrixRows(pixels.portrait, options.width, options.height, palette, glyphs);
-const avatar = matrixRows(pixels.avatar, options.avatarSize, options.avatarSize, palette, glyphs);
-writeModule(options, palette, portrait, avatar, glyphs);
+const faceX = Math.round(options.faceRect[0] * options.width);
+const faceY = Math.round(options.faceRect[1] * options.height);
+const faceWidth = Math.round(options.faceRect[2] * options.width);
+const faceHeight = Math.round(options.faceRect[3] * options.height);
+const baseFull = matrixRows(basePixels.portrait, options.width, options.height, palette, glyphs);
+const portrait = baseFull.map((row, y) =>
+  y >= faceY && y < faceY + faceHeight
+    ? row.slice(0, faceX) + '.'.repeat(faceWidth) + row.slice(faceX + faceWidth)
+    : row,
+);
+const expressionList = options.expressions.length
+  ? options.expressions
+  : [{ id: 'quiet', input: options.input }];
+const faceParts: Record<string, readonly string[]> = {};
+const expressionIds: string[] = [];
+for (const expression of expressionList) {
+  let pixels = basePixels.portrait;
+  if (expression.input !== options.input)
+    pixels = (await extractPixels(options, expression.input)).portrait;
+  const fullRows = matrixRows(pixels, options.width, options.height, palette, glyphs);
+  faceParts[`face-${expression.id}`] = fullRows
+    .slice(faceY, faceY + faceHeight)
+    .map((row) => row.slice(faceX, faceX + faceWidth));
+  expressionIds.push(expression.id);
+}
+if (options.blink) {
+  const blinkPixels = (await extractPixels(options, options.blink)).portrait;
+  const blinkRows = matrixRows(blinkPixels, options.width, options.height, palette, glyphs);
+  faceParts['face-blink'] = blinkRows
+    .slice(faceY, faceY + faceHeight)
+    .map((row) => row.slice(faceX, faceX + faceWidth));
+}
+const avatar = matrixRows(
+  basePixels.avatar,
+  options.avatarSize,
+  options.avatarSize,
+  palette,
+  glyphs,
+);
+writeModule({
+  options,
+  palette,
+  glyphs,
+  faceRect: [faceX, faceY, faceWidth, faceHeight],
+  portrait,
+  faceParts,
+  expressionIds,
+  avatar,
+  hasBlink: Boolean(options.blink),
+});
 console.log(
   JSON.stringify({
     out: path.relative(path.resolve('.'), options.out),
@@ -413,6 +283,9 @@ console.log(
     height: options.height,
     colors: palette.length,
     portraitRows: portrait.length,
+    faceRect: [faceX, faceY, faceWidth, faceHeight],
+    expressions: expressionIds,
+    hasBlink: Boolean(options.blink),
     avatarRows: avatar.length,
   }),
 );

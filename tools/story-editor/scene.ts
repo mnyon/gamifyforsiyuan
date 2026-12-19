@@ -70,12 +70,12 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
         else delete guest.name;
         context.changed();
       }),
-      assetField(
+      portraitField(
         '阅读模式对话半身立绘',
-        guest.dialoguePortrait ?? '',
+        guest.dialoguePortrait,
         context,
         (value) => {
-          if (value) guest.dialoguePortrait = value;
+          if (value !== undefined) guest.dialoguePortrait = value;
           else delete guest.dialoguePortrait;
         },
         true,

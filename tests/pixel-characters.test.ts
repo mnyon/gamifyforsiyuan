@@ -260,13 +260,19 @@ test('authored part sizes match the public portrait and avatar canvas contracts'
   }
 });
 
-test('the v2 hi-bit draft stays a valid 192×208 code matrix with a derived 32×32 avatar', () => {
+test('the v2 hi-bit draft stays a valid layered 192×208 matrix with six expressions and blink', () => {
   assert.doesNotThrow(() => validatePixelCharacter(cafeRegularV2Draft));
   assert.equal(cafeRegularV2Draft.id, 'cafe-regular-v2-draft');
   assert.deepEqual(Object.keys(cafeRegularV2Draft.poses), ['bust']);
-  assert.deepEqual(Object.keys(cafeRegularV2Draft.expressions), ['quiet']);
+  const expressions = ['quiet', 'smiling', 'looking', 'looking-room', 'surprised', 'shy-blush'];
+  assert.deepEqual(Object.keys(cafeRegularV2Draft.expressions), expressions);
   assert.equal(cafeRegularV2Draft.poses.bust?.width, 192);
   assert.equal(cafeRegularV2Draft.poses.bust?.height, 208);
+  assert.deepEqual(
+    cafeRegularV2Draft.poses.bust?.layers.map(({ slot }) => slot),
+    ['portrait', 'face'],
+  );
+  assert.ok(cafeRegularV2Draft.poses.bust?.layers.every(({ motion }) => motion === 'breath'));
   assert.equal(Object.keys(cafeRegularV2Draft.palette).length, 56);
   assert.equal(cafeRegularV2Draft.parts.portrait?.length, 208);
   assert.ok(cafeRegularV2Draft.parts.portrait?.every((row) => row.length === 192));
@@ -275,12 +281,26 @@ test('the v2 hi-bit draft stays a valid 192×208 code matrix with a derived 32×
   const portrait = compilePixelPortrait(cafeRegularV2Draft, 'bust', 'quiet');
   assert.equal(portrait.width, 192);
   assert.equal(portrait.height, 208);
+  assert.deepEqual(
+    portrait.layers.map(({ slot }) => slot),
+    ['portrait', 'face'],
+  );
+  assert.equal(layerOf(portrait, 'face').part, 'face-quiet');
+  assert.equal(layerOf(portrait, 'face').blinkPart, 'face-blink');
   const fills = new Set(portrait.layers.flatMap(({ runs }) => runs.map(({ fill }) => fill)));
   assert.equal(fills.size, 56);
   const paletteValues = new Set(Object.values(cafeRegularV2Draft.palette));
   assert.ok(
     portrait.layers.flatMap(({ runs }) => runs).every(({ fill }) => paletteValues.has(fill)),
   );
+  for (const expression of expressions) {
+    const compiled = compilePixelPortrait(cafeRegularV2Draft, 'bust', expression);
+    assert.equal(layerOf(compiled, 'portrait').part, 'portrait');
+    assert.equal(layerOf(compiled, 'face').part, `face-${expression}`);
+    assert.equal(Boolean(layerOf(compiled, 'face').blink), expression !== 'smiling');
+    assert.equal(cafeRegularV2Draft.parts[`face-${expression}`]?.length, 75);
+    assert.ok(cafeRegularV2Draft.parts[`face-${expression}`]?.every((row) => row.length === 81));
+  }
   const avatar = compilePixelAvatar(cafeRegularV2Draft);
   assert.equal(avatar.width, 32);
   assert.equal(avatar.height, 32);

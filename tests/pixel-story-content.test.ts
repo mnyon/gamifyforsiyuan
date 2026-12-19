@@ -152,6 +152,30 @@ test('legacy PNG references keep parsing alongside code references during migrat
   assert.equal(parsed.cafe.reunion.sprite, 'story-regular-smiling.png');
 });
 
+test('reading dialogue portraits accept code portrait references and reject broken ones', () => {
+  const content = draft();
+  content.cafe.regular.dialoguePortrait = {
+    character: 'cafe-regular',
+    pose: 'seated',
+    expression: 'quiet',
+  };
+  assert.deepEqual(parseStoryContent(content).cafe.regular.dialoguePortrait, {
+    character: 'cafe-regular',
+    pose: 'seated',
+    expression: 'quiet',
+  });
+  const broken = draft();
+  broken.cafe.regular.dialoguePortrait = {
+    character: 'cafe-ghost',
+    pose: 'seated',
+    expression: 'quiet',
+  };
+  assert.throws(
+    () => parseStoryContent(broken),
+    /cafe\.regular\.dialoguePortrait\.character.*找不到代码角色/,
+  );
+});
+
 test('story projections expose code visuals for room, reunion, reading and map bubbles', () => {
   let progress = EMPTY_STORY_PROGRESS;
   const store = {

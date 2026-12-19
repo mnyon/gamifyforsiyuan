@@ -66,20 +66,25 @@ npm run character:preview
 - 呼吸、眨眼可单独开关；下方按宽屏约 190px、窄屏约 92px 的角色显示宽度预览实际观感。
 - 参考对照面板会把 `.local/art-references/` 及 `explorations/` 中发现的本地参考图列在下拉框里，与当前立绘并排显示；主预览支持 2×–6× 缩放。
 - 质检区显示当前画布、层数、实际用色数、像素总数与眨眼层数，每个分层条目也标出自身色数和像素数。
+- 底部「Galgame 咖啡屋模拟」把当前立绘按正式阅读模式 `dialoguePortrait` 的比例与贴底规则叠到咖啡屋背景上，用来预览半身立绘在真实场景中的构图。
 
 修改部件矩阵或调色板后刷新页面即可看到最新结果。预览只用于开发，不进入插件包。
 
 ### 高精度 v2 草稿与位图转换器
 
-窗边常客的高精度 v2 走并行草稿路线：`.local/art-references/explorations/` 保存图像 API 生成的探索稿（由 Git 忽略），选定母版后通过转换器降采样、去除纯色背景、限色并输出可继续编辑的代码矩阵草稿。当前草稿位于 `src/features/story/application/characters/cafeRegularV2Draft.ts`，在预览页角色下拉框选择「少女 v2 草稿」即可与参考稿并排查看；它尚未接入 `defaultStory.json`，生产仍显示 v1。
+窗边常客的高精度 v2 走并行草稿路线：`.local/art-references/explorations/` 保存图像 API 生成的探索稿（由 Git 忽略），选定母版后通过转换器降采样、去除纯色背景、限色并输出可继续编辑的代码矩阵草稿。当前草稿位于 `src/features/story/application/characters/cafeRegularV2Draft.ts`，已包含 `quiet`、`smiling`、`looking`、`looking-room`、`surprised`、`shy-blush` 六个表情、闭眼眨眼层与呼吸层；在预览页角色下拉框选择「少女 v2 草稿」即可与参考稿并排查看；它尚未接入 `defaultStory.json`，生产仍显示 v1。
 
 ```sh
 npm run art:convert -- --input .local/art-references/explorations/candidate-06-cat-ribbon.png \
   --out src/features/story/application/characters/cafeRegularV2Draft.ts \
-  --width 192 --height 208 --colors 56 --avatar-size 32 --avatar-crop 0.51,0.39,0.72
+  --width 192 --height 208 --colors 56 --avatar-size 32 --avatar-crop 0.51,0.39,0.72 \
+  --face-rect 0.31,0.24,0.42,0.36 \
+  --expressions "quiet=<母版.png>,smiling=<微笑.png>,..." --blink <闭眼.png>
 ```
 
-转换器使用本机 Chrome 解码位图并做背景移除与高质量降采样，再在 Node 中做确定性的加权调色板量化；输出只保留透明像素与 56 个代码内色阶。画风、角色设定与验收清单见 `.codex/skills/pixel-character-art/SKILL.md`。
+转换器使用本机 Chrome 解码位图并做背景移除与高质量降采样，再在 Node 中做确定性的加权调色板量化；输出只保留透明像素与 56 个代码内色阶。基础 `portrait` 层在五官区域留空，各表情只保存该矩形内的 `face-<表情>` 覆盖部件，因此换表情、眨眼和呼吸不需要复制整张立绘。画风、角色设定与验收清单见 `.codex/skills/pixel-character-art/SKILL.md`。
+
+`dialoguePortrait` 现已接受代码立绘对象（`character`、`pose`、`expression`）或旧 PNG 文件名，正式阅读模式可以直接复用同一套 `storyVisual()` 渲染；默认内容在 v2 视觉验收前仍指向 v1 与现有 PNG。
 
 ## 改动与验证
 
@@ -95,6 +100,6 @@ npm run verify:map         # 正式咖啡屋、阅读邀约与地图气泡
 
 ## 迁移阶段
 
-1. **角色立绘（v1 切片完成，v2 风格升级进行中）**：窗边常客 v1 保持默认可用；v2 选定候选 06 猫耳绿缎带方向，已产出 `quiet` 高精度草稿矩阵与 32×32 头像草稿。下一步补齐 6 个表情、眨眼/Galgame 半身布局，验收后再切换并推广到羊女士和旅伴。
+1. **角色立绘（v1 切片完成，v2 风格升级进行中）**：窗边常客 v1 保持默认可用；v2 选定候选 06 猫耳绿缎带方向，已产出 192×208/56 色草稿矩阵、6 个表情覆盖层、闭眼眨眼、呼吸层与 32×32 头像草稿。下一步接入 Galgame 式半身咖啡屋布局并完成视觉验收，通过后再切换默认并推广到羊女士和旅伴。
 2. **咖啡屋背景与道具**：`story-cafe.png`、`story-second-cup.png` 等改为代码绘制。
 3. **商店等边角**：市场背景与商人横幅等剩余自绘位图。

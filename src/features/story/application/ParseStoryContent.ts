@@ -154,7 +154,7 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
         mapAvatar: avatarVisual(guest.mapAvatar, path + '.mapAvatar'),
       }),
       ...(guest.dialoguePortrait !== undefined && {
-        dialoguePortrait: asset(guest.dialoguePortrait, path + '.dialoguePortrait'),
+        dialoguePortrait: portraitVisual(guest.dialoguePortrait, path + '.dialoguePortrait'),
       }),
       art: layer(guest.art, path + '.art'),
     };

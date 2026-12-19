@@ -11,10 +11,10 @@ import {
 } from '../../src/features/story/domain/PixelArtwork.js';
 import { pixelCharacterSvg } from '../../src/features/story/presentation/PixelCharacterArt.js';
 import storyStyles from '../../src/features/story/presentation/story.css';
-import { roleLabels } from './labels.js';
 import { previewMarkup } from './markup.js';
+import { renderPaletteSwatches } from './paletteEditor.js';
 import previewStyles from './preview.css';
-import { initReferenceCompare, layerMetrics, renderArtStats } from './qa.js';
+import { initReferenceCompare, layerMetrics, renderArtStats, renderGalgamePreview } from './qa.js';
 
 const style = document.createElement('style');
 style.textContent = storyStyles + '\n' + previewStyles;
@@ -96,6 +96,7 @@ function renderStage(): void {
   stage.replaceChildren(svg);
   compare.setCurrent(svg);
   renderArtStats(artStats, art);
+  renderGalgamePreview(previewApp, character.name, svg);
   stageCaption.textContent = `${character.name} · ${poseId} · ${expressionId}`;
 }
 
@@ -231,36 +232,13 @@ function syncSelectors(): void {
 
 function renderPaletteEditor(): void {
   const character = currentCharacter();
-  const overrides = currentOverrides();
-  const swatches = Object.entries(character.palette).map(([role, sourceColour]) => {
-    const colour = overrides[role as PixelPaletteRole] ?? sourceColour ?? '#000000';
-    const item = document.createElement('div');
-    item.className = 'swatch';
-    const input = document.createElement('input');
-    input.type = 'color';
-    input.value = colour;
-    const roleLabel =
-      roleLabels[role] ?? (role.startsWith('tone') ? `色阶 ${role.slice(4)}` : role);
-    input.setAttribute('aria-label', `调整${roleLabel}颜色`);
-    const text = document.createElement('span');
-    text.className = 'swatch-text';
-    const title = document.createElement('strong');
-    title.textContent = `${roleLabel} · ${role}`;
-    const value = document.createElement('code');
-    value.textContent = colour;
-    text.append(title, value);
-    input.oninput = () => {
-      const next = { ...(paletteOverrides.get(character.id) ?? {}) };
-      next[role as PixelPaletteRole] = input.value;
-      paletteOverrides.set(character.id, next);
-      value.textContent = input.value;
-      copyStatus.textContent = '';
-      refreshPreviews();
-    };
-    item.append(input, text);
-    return item;
+  renderPaletteSwatches(palette, character, currentOverrides(), (role, value) => {
+    const next = { ...(paletteOverrides.get(character.id) ?? {}) };
+    next[role] = value;
+    paletteOverrides.set(character.id, next);
+    copyStatus.textContent = '';
+    refreshPreviews();
   });
-  palette.replaceChildren(...swatches);
 }
 
 characterSelect.onchange = () => {

@@ -213,10 +213,34 @@ try {
   await page.locator('#stage svg[data-character="cafe-regular-v2-draft"]').waitFor();
   assert.equal(await stage.getAttribute('viewBox'), '0 0 192 208');
   assert.match((await page.locator('#art-stats').textContent()) ?? '', /实际用色 56 种/);
-  assert.equal(await page.locator('#gallery .gallery-card').count(), 1);
+  assert.equal(await page.locator('#gallery .gallery-card').count(), 6);
+  assert.equal(await partOf('face'), 'face-quiet');
+  assert.equal(await stage.locator('.pixel-character__blink[data-slot="face"]').count(), 1);
+  await page
+    .locator('#expression-buttons')
+    .getByRole('button', { name: 'smiling', exact: true })
+    .click();
+  await page.locator('#stage svg[data-expression="smiling"]').waitFor();
+  assert.equal(await partOf('face'), 'face-smiling');
+  assert.equal(await stage.locator('.pixel-character__blink').count(), 0);
+  await page
+    .locator('#expression-buttons')
+    .getByRole('button', { name: 'quiet', exact: true })
+    .click();
+  await page.locator('#stage svg[data-expression="quiet"]').waitFor();
   assert.equal(
     await page.locator('#avatar-stage svg.pixel-character--avatar').first().getAttribute('viewBox'),
     '0 0 32 32',
+  );
+  assert.equal(
+    await page.locator('#galgame-portrait svg[data-character="cafe-regular-v2-draft"]').count(),
+    1,
+  );
+  await page.locator('.galgame-bg').evaluate((image: HTMLImageElement) => image.decode());
+  assert.equal(
+    (await page.locator('.galgame-bg').evaluate((image: HTMLImageElement) => image.naturalWidth)) >
+      0,
+    true,
   );
   await page
     .locator('#stage')

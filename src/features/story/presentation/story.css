@@ -95,6 +95,10 @@
   image-rendering: pixelated;
   pointer-events: none;
 }
+.story-dialogue-portrait.pixel-character {
+  height: auto;
+  object-fit: initial;
+}
 .story-room-guest-actions {
   display: flex;
   justify-content: center;

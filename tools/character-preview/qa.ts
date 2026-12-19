@@ -101,3 +101,15 @@ export function renderArtStats(container: HTMLElement, art: CompiledPixelArt): v
   }
   container.textContent = `${art.width}×${art.height} · ${art.layers.length} 层 · 实际用色 ${fills.size} 种 · ${pixels} 像素 · ${blinkLayers} 个眨眼层`;
 }
+
+export function renderGalgamePreview(app: HTMLElement, name: string, svg: SVGSVGElement): void {
+  const portrait = app.querySelector<HTMLDivElement>('#galgame-portrait');
+  const nameElement = app.querySelector<HTMLElement>('#galgame-name');
+  if (!portrait || !nameElement) return;
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.removeAttribute('style');
+  clone.classList.remove('preview-stage-art');
+  clone.classList.add('preview-galgame-art');
+  portrait.replaceChildren(clone);
+  nameElement.textContent = name;
+}

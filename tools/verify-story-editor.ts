@@ -134,7 +134,7 @@ try {
       await partnerScene.getByLabel('显示名称（可留空）').fill('炉边旅伴');
       await partnerScene
         .getByLabel('阅读模式对话半身立绘')
-        .selectOption('story-partner-looking.png', { timeout: 3000 });
+        .selectOption('asset:story-partner-looking.png', { timeout: 3000 });
       await partnerScene.getByLabel('选定起点前的屋内招呼').selectOption('verify-tea');
       await openRoom.click();
       await partner.click();
