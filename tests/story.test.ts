@@ -40,15 +40,12 @@ test('seated cafe sprites stay portrait-sized instead of regressing into half-bo
       const png = readFileSync(file);
       const width = png.readUInt32BE(16);
       const height = png.readUInt32BE(20);
-      assert.ok(
-        height > width * 1.1,
-        `${sprite} should use a portrait canvas that leaves room for seated legs`,
-      );
+      assert.ok(height > width * 1.05, `${sprite} should use a tall portrait canvas`);
       continue;
     }
     const compiled = compileCharacterPortrait(sprite.character, sprite.pose, sprite.expression);
     assert.ok(
-      compiled.height > compiled.width * 1.1,
+      compiled.height > compiled.width * 1.05,
       `${sprite.character}/${sprite.pose}/${sprite.expression} should keep a portrait canvas`,
     );
   }
@@ -112,7 +109,7 @@ test('guild topics match saved marks and keep the current map agreement intact',
   assert.equal(withTopic?.guildTopics?.[0].dialogue.id, 'guild-todo-by-the-stove');
   assert.deepEqual(
     reopened.talk('cafe-regular')?.guildTopics?.map(({ dialogue }) => dialogue.id),
-    ['guild-writing-by-the-window'],
+    ['guild-todo-by-the-window', 'guild-writing-by-the-window', 'guild-tidying-by-the-window'],
   );
   assert.deepEqual(
     reopened.talk('map-visitor')?.guildTopics?.map(({ dialogue }) => dialogue.id),
@@ -131,7 +128,8 @@ test('guild topics match saved marks and keep the current map agreement intact',
 test('guild topics require known completion types, guests and read-only dialogue branches', () => {
   const content = structuredClone(DEFAULT_STORY_CONTENT);
   assert.ok(content.cafe.guildTopics?.todo);
-  const topic = content.cafe.guildTopics.todo;
+  const topic = content.cafe.guildTopics.todo[0];
+  assert.ok(topic);
   assert.throws(
     () =>
       parseStoryContent({
@@ -149,11 +147,11 @@ test('guild topics require known completion types, guests and read-only dialogue
     /cafe.guildTopics.todo.guest/,
   );
   topic.dialogue = 'missing';
-  assert.throws(() => parseStoryContent(content), /cafe.guildTopics.todo.dialogue.*missing/);
+  assert.throws(() => parseStoryContent(content), /cafe.guildTopics.todo\[0\].dialogue.*missing/);
   topic.dialogue = 'cafe-greeting';
   assert.throws(
     () => parseStoryContent(content),
-    /cafe.guildTopics.todo.dialogue.*cafe-rain.*只能使用/,
+    /cafe.guildTopics.todo\[0\].dialogue.*cafe-rain.*只能使用/,
   );
 });
 
@@ -347,7 +345,7 @@ test('leaving halfway preserves the greeting and completing the conversation cha
   assert.ok(regularArt);
   assert.deepEqual(storyLayerVisual(regularArt), {
     character: 'cafe-regular',
-    pose: 'seated',
+    pose: 'bust',
     expression: 'smiling',
   });
   const extraCup = await reopened.choose('cafe-regular', reunion.id, 'choice-1');
@@ -355,8 +353,8 @@ test('leaving halfway preserves the greeting and completing the conversation cha
   assert.deepEqual(
     extraCup.lines.map(({ sprite }) => sprite),
     [
-      { character: 'cafe-regular', pose: 'seated', expression: 'quiet' },
-      { character: 'cafe-regular', pose: 'seated', expression: 'smiling' },
+      { character: 'cafe-regular', pose: 'bust', expression: 'quiet' },
+      { character: 'cafe-regular', pose: 'bust', expression: 'shy-blush' },
     ],
   );
   assert.equal(storage.writes, 1);

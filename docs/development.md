@@ -30,7 +30,7 @@ npm run build:test
 
 正式安装包为 `dist/package.zip`，测试包为 `dist/package-test.zip`。构建会先清理对应生成目录，避免旧文件混入。
 
-安装 Chrome 后可执行 `npm run verify:adventure`、`npm run verify:activity`、`npm run verify:chronicle`、`npm run verify:semantic`、`npm run verify:character`、`npm run verify:story` 和 `npm run verify:map`。这些检查使用虚构数据；`verify:character` 在浏览器里检查代码像素角色的 SVG 部件、表情替换、调色板试看、参考对照与动效开关，并输出 `dist/dev/character-preview.png`、`dist/dev/character-stage.png` 和 v2 草稿的 `dist/dev/character-v2-draft-stage.png`；`verify:semantic` 生成布局预览，`verify:map` 通过模拟思源 SQL 打开正式语义优先地图并验证布局/缓存写入。
+安装 Chrome 后可执行 `npm run verify:adventure`、`npm run verify:activity`、`npm run verify:chronicle`、`npm run verify:semantic`、`npm run verify:character`、`npm run verify:story` 和 `npm run verify:map`。这些检查使用虚构数据；`verify:character` 在浏览器里检查代码像素角色的 SVG 部件、表情替换、调色板试看、参考对照与动效开关，并输出 `dist/dev/character-preview.png`、`dist/dev/character-stage.png` 和生产 v2 立绘的 `dist/dev/character-v2-stage.png`；`verify:semantic` 生成布局预览，`verify:map` 通过模拟思源 SQL 打开正式语义优先地图并验证布局/缓存写入。
 
 ### 代码像素角色预览
 
@@ -40,9 +40,9 @@ npm run build:test
 npm run character:preview
 ```
 
-命令会构建只读的预览页并打开浏览器，直接读取 `src/features/story/application/characters/` 中的数据；改完源码刷新页面即可。页面支持切换全部姿势和表情、切换 v1 / v2 草稿角色、逐色位试看调色板并复制 JSON、单独显隐部件层、开关呼吸和眨眼、2×–6× 缩放、参考图并排对照、用色与像素统计，以及按宽屏/窄屏实际角色尺寸预览。加 `npm run character:preview -- --no-open` 只打印地址。预览页和试看的调色板不会写入源码，也不进入安装包。
+命令会构建只读的预览页并打开浏览器，直接读取 `src/features/story/application/characters/` 中的数据；改完源码刷新页面即可。页面支持切换全部姿势和表情、切换生产 v2 / 旧 v1 角色、逐色位试看调色板并复制 JSON、单独显隐部件层、开关呼吸和眨眼、2×–6× 缩放、参考图并排对照、用色与像素统计，以及按宽屏/窄屏实际角色尺寸预览。加 `npm run character:preview -- --no-open` 只打印地址。预览页和试看的调色板不会写入源码，也不进入安装包。
 
-高精度探索稿转矩阵草稿使用 `npm run art:convert -- --input <png> --out <ts> --width 192 --height 208 --colors 56`；参考图与探索稿放在 Git 忽略的 `.local/art-references/`，转换器元数据写到 `.local/art-references/conversions/`。画风规范见 `.codex/skills/pixel-character-art/SKILL.md`。
+高精度探索稿转矩阵草稿使用 `npm run art:convert -- --input <png> --out <ts> --width 192 --height 208 --colors 56`；整幅背景加 `--background`（默认 480×270，不移除背景、不拆五官），例如 `npm run art:convert -- --background --input <png> --out src/features/story/application/backgrounds/cafeNight.ts --width 480 --height 270 --colors 56 --name 雨夜咖啡屋`。参考图与探索稿放在 Git 忽略的 `.local/art-references/`，转换器元数据写到 `.local/art-references/conversions/`。画风规范见 `.codex/skills/pixel-character-art/SKILL.md`。
 
 语义优先布局的开发预览：
 

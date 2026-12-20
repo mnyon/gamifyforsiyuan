@@ -9,6 +9,7 @@ export interface ArtModuleOptions {
   readonly width: number;
   readonly height: number;
   readonly avatarSize: number;
+  readonly name?: string;
 }
 
 export interface ConvertedDraft {
@@ -49,14 +50,14 @@ export function writeModule(draft: ConvertedDraft): void {
   const [faceX, faceY] = faceRect;
   const moduleText = `/**
  * Generated from an exploration draft by tools/art-convert.ts.
- * Edit the palette roles and matrix glyphs directly; this draft is not wired
- * into defaultStory until the window regular v2 passes visual acceptance.
+ * Edit the palette roles and matrix glyphs directly; this file is the
+ * production hi-bit portrait for the window regular.
  */
 import type { PixelCharacter } from '../../domain/PixelCharacter.js';
 
-export const cafeRegularV2Draft: PixelCharacter = {
-  id: 'cafe-regular-v2-draft',
-  name: '少女 v2 草稿',
+export const cafeRegularV2: PixelCharacter = {
+  id: 'cafe-regular',
+  name: '少女',
   palette: {
 ${paletteEntries}
   },
@@ -95,6 +96,67 @@ ${expressionEntries}
     faceRect,
     expressions: expressionIds,
     hasBlink: draft.hasBlink,
+    generatedAt: new Date().toISOString(),
+  };
+  const metaPath = path.resolve(
+    '.local',
+    'art-references',
+    'conversions',
+    path.basename(options.out) + '.meta.json',
+  );
+  fs.mkdirSync(path.dirname(metaPath), { recursive: true });
+  fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2) + '\n', 'utf8');
+}
+
+export interface ConvertedBackground {
+  readonly options: ArtModuleOptions;
+  readonly palette: readonly Rgb[];
+  readonly glyphs: readonly string[];
+  readonly rows: readonly string[];
+}
+
+/** Serializes a full-canvas background draft into a checked-in PixelBackground module. */
+export function writeBackgroundModule(draft: ConvertedBackground): void {
+  const { options, palette, rows } = draft;
+  const moduleName = path.basename(options.out, '.ts');
+  const backgroundId = moduleName.replace(/([A-Z])/g, '-$1').toLowerCase();
+  const paletteEntries = palette
+    .map(
+      (colour, index) =>
+        `    ${JSON.stringify('tone' + String(index).padStart(2, '0'))}: '${hex(colour)}',`,
+    )
+    .join('\n');
+  const formatRows = rows.map((row) => `    '${row}',`).join('\n');
+  const moduleText = `/**
+ * Generated from an exploration draft by tools/art-convert.ts --background.
+ * Edit the palette roles and matrix glyphs directly; this file is the
+ * production code background for the rainy-night cafe.
+ */
+import type { PixelBackground } from '../../domain/PixelBackground.js';
+
+export const ${moduleName}: PixelBackground = {
+  id: '${backgroundId}',
+  name: ${JSON.stringify(options.name ?? backgroundId)},
+  width: ${options.width},
+  height: ${options.height},
+  palette: {
+${paletteEntries}
+  },
+  rows: [
+${formatRows}
+  ],
+};
+`;
+  fs.mkdirSync(path.dirname(options.out), { recursive: true });
+  fs.writeFileSync(options.out, moduleText, 'utf8');
+  const meta = {
+    kind: 'background',
+    input: path.relative(path.resolve('.'), options.input).replaceAll('\\', '/'),
+    width: options.width,
+    height: options.height,
+    colors: palette.length,
+    glyphs: draft.glyphs.slice(0, palette.length).join(''),
+    palette: palette.map(hex),
     generatedAt: new Date().toISOString(),
   };
   const metaPath = path.resolve(

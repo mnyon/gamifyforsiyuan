@@ -1,6 +1,8 @@
 export const readingCharacterIds = ['cafe-regular', 'map-visitor', 'trail-partner'] as const;
 
 export type ReadingCharacterId = (typeof readingCharacterIds)[number];
+/** Production cast temporarily focuses on the cafe regular while other characters stay authored. */
+export const productionReadingCharacterIds: readonly ReadingCharacterId[] = ['cafe-regular'];
 
 export const readingItemReasons = [
   'structure-gap',

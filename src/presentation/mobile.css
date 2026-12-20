@@ -61,11 +61,10 @@
 }
 :host(.mobile) .cafe-lamp-icon {
   display: block;
-  flex: 0 0 12px;
-  height: 16px;
-  border: 2px solid #70432d;
-  border-block-width: 3px;
-  background: linear-gradient(90deg, #e59a53 25%, #ffe5a6 25% 75%, #e59a53 75%);
+  flex: 0 0 18px;
+  width: 18px;
+  height: 24px;
+  overflow: visible;
 }
 @keyframes mobile-rise {
   from {

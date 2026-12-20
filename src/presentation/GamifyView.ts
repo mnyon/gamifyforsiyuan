@@ -54,6 +54,7 @@ import { CoinSkinSettings } from './coin-skins/CoinSkinSettings.js';
 import { MapPanel } from './MapPanel.js';
 import { MAP_PANEL_MARKUP } from './map/mapPanelMarkup.js';
 import { StoryRoom } from '../features/story/presentation/StoryRoom.js';
+import { storyLampIcon } from '../features/story/presentation/StoryLamp.js';
 
 /**
  * Card shell: settings, lifecycle, the account snapshot and sound. The
@@ -121,7 +122,7 @@ export class GamifyView {
           <div class="identity">
             <span class="eyebrow player-caption">YOUR ADVENTURE</span><h2 class="player-name">冒险，从这里开始</h2><div class="player-meta" hidden></div>
             <div class="dashboard-actions">
-              <button type="button" class="primary cafe-entry" aria-haspopup="dialog" hidden><span class="cafe-lamp-icon" aria-hidden="true"></span>去咖啡屋</button>
+              <button type="button" class="primary cafe-entry" aria-haspopup="dialog" hidden>${storyLampIcon('cafe-mobile-lamp', 'cafe-lamp-icon')}去咖啡屋</button>
               <button type="button" class="habitica-entry" aria-controls="connection-settings">Habitica 角色 ›</button>
             </div>
           </div>
@@ -188,7 +189,7 @@ export class GamifyView {
       this.storyRoom = new StoryRoom(this.root, story, {
         onReport: () => this.mapPanel.refreshStory(),
         resolveCafe,
-        talk: (guest) => story.talkReading(guest),
+        talk: (guest, presence) => story.talkReading(guest, presence),
         openNote: (pageId) => {
           if (!this.openNote(pageId)) return false;
           this.mapPanel.close();

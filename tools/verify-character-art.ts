@@ -19,6 +19,8 @@ try {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(preview.url);
   await page.locator('#stage svg.pixel-character--portrait').waitFor();
+  await page.locator('#character-select').selectOption('cafe-regular-v1');
+  await page.locator('#stage svg[data-character="cafe-regular-v1"]').waitFor();
 
   const stage = page.locator('#stage svg.pixel-character');
   const layerSummary = async () =>
@@ -34,7 +36,7 @@ try {
       .locator(`.pixel-character__layer[data-slot="${slot}"]:not(.pixel-character__blink)`)
       .getAttribute('data-part');
 
-  assert.equal(await stage.getAttribute('data-character'), 'cafe-regular');
+  assert.equal(await stage.getAttribute('data-character'), 'cafe-regular-v1');
   assert.equal(await stage.getAttribute('data-view'), 'portrait');
   assert.equal(await stage.getAttribute('data-expression'), 'quiet');
   assert.equal(await stage.getAttribute('viewBox'), '0 0 88 108');
@@ -207,10 +209,10 @@ try {
     'pixel-character-breathe',
   );
 
-  // The generated v2 hi-bit draft lives beside v1 for visual comparison and is
-  // still isolated from default story content until acceptance.
-  await page.locator('#character-select').selectOption('cafe-regular-v2-draft');
-  await page.locator('#stage svg[data-character="cafe-regular-v2-draft"]').waitFor();
+  // The accepted v2 hi-bit portrait is the production default; legacy v1 stays
+  // selectable in the preview for visual comparison only.
+  await page.locator('#character-select').selectOption('cafe-regular');
+  await page.locator('#stage svg[data-character="cafe-regular"]').waitFor();
   assert.equal(await stage.getAttribute('viewBox'), '0 0 192 208');
   assert.match((await page.locator('#art-stats').textContent()) ?? '', /实际用色 56 种/);
   assert.equal(await page.locator('#gallery .gallery-card').count(), 6);
@@ -233,20 +235,14 @@ try {
     '0 0 32 32',
   );
   assert.equal(
-    await page.locator('#galgame-portrait svg[data-character="cafe-regular-v2-draft"]').count(),
+    await page.locator('#galgame-portrait svg[data-character="cafe-regular"]').count(),
     1,
   );
-  await page.locator('.galgame-bg').evaluate((image: HTMLImageElement) => image.decode());
-  assert.equal(
-    (await page.locator('.galgame-bg').evaluate((image: HTMLImageElement) => image.naturalWidth)) >
-      0,
-    true,
-  );
+  assert.equal(await page.locator('.galgame-bg svg[data-background="cafe-night"]').count(), 1);
+  assert.equal(await page.locator('.galgame-bg .story-ambience').count(), 1);
   await page
     .locator('#stage')
-    .screenshot({ path: path.join(previewDirectory, 'character-v2-draft-stage.png') });
-  await page.locator('#character-select').selectOption('cafe-regular');
-  await page.locator('#stage svg[data-character="cafe-regular"]').waitFor();
+    .screenshot({ path: path.join(previewDirectory, 'character-v2-stage.png') });
 
   await page.screenshot({
     path: path.join(previewDirectory, 'character-preview.png'),

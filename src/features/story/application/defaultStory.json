@@ -1,16 +1,23 @@
 {
   "version": 2,
   "cafe": {
-    "background": "story-cafe.png",
+    "background": { "background": "cafe-night" },
     "firstDialogue": "cafe-greeting",
+    "reunionByPeriod": {
+      "dawn": "cafe-reunion-dawn",
+      "afternoon": "cafe-reunion-afternoon",
+      "dusk": "cafe-reunion-dusk"
+    },
+    "interruptDialogue": "cafe-interrupt",
+    "readAcknowledgement": "cafe-read-ack",
     "regular": {
       "label": "和窗边的常客交谈",
       "name": "少女",
       "mapAvatar": { "character": "cafe-regular", "view": "avatar" },
-      "dialoguePortrait": "story-regular-dialogue.png",
+      "dialoguePortrait": { "character": "cafe-regular", "pose": "bust", "expression": "quiet" },
       "art": {
         "character": "cafe-regular",
-        "pose": "seated",
+        "pose": "bust",
         "expression": "quiet",
         "x": 43,
         "y": 24,
@@ -20,7 +27,7 @@
     "reunion": {
       "afterDialogue": "cafe-rain",
       "dialogue": "cafe-reunion",
-      "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "smiling" },
+      "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "smiling" },
       "props": [{ "asset": "story-second-cup.png", "x": 74, "y": 55, "width": 6 }]
     },
     "guildNote": {
@@ -31,21 +38,37 @@
       "width": 8
     },
     "guildTopics": {
-      "todo": {
-        "guest": "trail-partner",
-        "label": "有件事办完了",
-        "dialogue": "guild-todo-by-the-stove"
-      },
-      "write": {
-        "guest": "cafe-regular",
-        "label": "今天又写了一点",
-        "dialogue": "guild-writing-by-the-window"
-      },
-      "tidy": {
-        "guest": "map-visitor",
-        "label": "我把一页笔记理顺了",
-        "dialogue": "guild-tidying-at-the-table"
-      }
+      "todo": [
+        {
+          "guest": "trail-partner",
+          "label": "有件事办完了",
+          "dialogue": "guild-todo-by-the-stove"
+        },
+        {
+          "guest": "cafe-regular",
+          "label": "有件事办完了",
+          "dialogue": "guild-todo-by-the-window"
+        }
+      ],
+      "write": [
+        {
+          "guest": "cafe-regular",
+          "label": "今天又写了一点",
+          "dialogue": "guild-writing-by-the-window"
+        }
+      ],
+      "tidy": [
+        {
+          "guest": "map-visitor",
+          "label": "我把一页笔记理顺了",
+          "dialogue": "guild-tidying-at-the-table"
+        },
+        {
+          "guest": "cafe-regular",
+          "label": "我把一页笔记理顺了",
+          "dialogue": "guild-tidying-by-the-window"
+        }
+      ]
     }
   },
   "sheep": {
@@ -118,7 +141,7 @@
         {
           "id": "spare-seat",
           "text": "这边还有个空位。",
-          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "looking-room" }
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "looking-room" }
         }
       ],
       "choices": [
@@ -131,12 +154,12 @@
         {
           "id": "likes-rain",
           "text": "我喜欢下雨的时候坐这儿。窗上的水会把路灯拉得很长。",
-          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "quiet" }
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "quiet" }
         },
         {
           "id": "the-last-streetlight",
           "text": "以前我总等到最后一盏灯灭了才走。今天……有人陪我等一会儿，也挺好的。",
-          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "looking-room" }
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "looking-room" }
         }
       ],
       "choices": [
@@ -154,7 +177,7 @@
         {
           "id": "keeps-the-seat",
           "text": "嗯。下次见面，这个位子也留给你。",
-          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "smiling" }
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "smiling" }
         }
       ],
       "choices": []
@@ -165,12 +188,12 @@
         {
           "id": "same-seat",
           "text": "还是坐这儿吗？",
-          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "smiling" }
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "smiling" }
         },
         {
           "id": "second-cup",
           "text": "我多拿了一个杯子。刚才在想，要是你正好来了呢。",
-          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "looking-room" }
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "looking-room" }
         }
       ],
       "choices": [
@@ -390,12 +413,125 @@
         {
           "id": "line-1",
           "text": "我刚才在想，等你来了该怎么打招呼。想了好几句，结果还是问你坐哪儿。",
-          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "quiet" }
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "quiet" }
         },
         {
           "id": "line-2",
           "text": "你来，我挺高兴的。嗯，这句我本来想等会儿再说。",
-          "sprite": { "character": "cafe-regular", "pose": "seated", "expression": "smiling" }
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "shy-blush" }
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "cafe-reunion-dawn",
+      "lines": [
+        {
+          "id": "dawn-wiped-seat",
+          "text": "早啊。雨还没停，窗边的位子我刚擦过。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "quiet" }
+        },
+        {
+          "id": "dawn-quiet-hours",
+          "text": "清晨客人少，正好慢慢坐。壶里是热的。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "looking-room" }
+        }
+      ],
+      "choices": [
+        {
+          "id": "stay-dawn",
+          "label": "再坐一会儿",
+          "kind": "open-dialogue",
+          "target": "cafe-the-extra-cup"
+        }
+      ]
+    },
+    {
+      "id": "cafe-reunion-afternoon",
+      "lines": [
+        {
+          "id": "afternoon-rain-eases",
+          "text": "午后雨小了一点。你来得正好，壶里还是热的。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "smiling" }
+        },
+        {
+          "id": "afternoon-best-light",
+          "text": "靠窗这桌光最好，一直给你留着。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "looking-room" }
+        }
+      ],
+      "choices": [
+        {
+          "id": "stay-afternoon",
+          "label": "再坐一会儿",
+          "kind": "open-dialogue",
+          "target": "cafe-the-extra-cup"
+        }
+      ]
+    },
+    {
+      "id": "cafe-reunion-dusk",
+      "lines": [
+        {
+          "id": "dusk-lamps-lit",
+          "text": "天快黑了，灯我刚点上。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "quiet" }
+        },
+        {
+          "id": "dusk-last-streetlight",
+          "text": "这个位子看出去，正好是街尾最后一盏路灯。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "looking-room" }
+        }
+      ],
+      "choices": [
+        {
+          "id": "stay-dusk",
+          "label": "再坐一会儿",
+          "kind": "open-dialogue",
+          "target": "cafe-the-extra-cup"
+        }
+      ]
+    },
+    {
+      "id": "cafe-interrupt",
+      "lines": [
+        {
+          "id": "interrupt-wondering",
+          "text": "你来了。我刚还在想，你今天会不会翻开那页。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "surprised" }
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "cafe-read-ack",
+      "lines": [
+        {
+          "id": "read-ack-remaining",
+          "text": "那页你翻过了呀。剩下的部分，什么时候想看都可以。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "smiling" }
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "guild-todo-by-the-window",
+      "lines": [
+        {
+          "id": "todo-lighter-day",
+          "text": "事情办完了？那今天就轻一点了。坐，茶还热。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "smiling" }
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "guild-tidying-by-the-window",
+      "lines": [
+        {
+          "id": "tidy-clearer-path",
+          "text": "理顺了就好。下次翻开，路会清楚很多。来坐会儿吧。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "quiet" }
         }
       ],
       "choices": []

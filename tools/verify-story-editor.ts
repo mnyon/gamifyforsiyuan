@@ -33,7 +33,7 @@ try {
       const save = page.getByRole('button', { name: '保存到源码' });
       await page.goto(editor.url);
       await status.getByText('已载入故事源码。').waitFor();
-      await page.locator('#room-art').evaluate((image: HTMLImageElement) => image.decode());
+      await page.locator('#room-art svg[data-background="cafe-night"]').waitFor();
       const stale = await browser.newPage();
       await stale.goto(editor.url);
       await stale.getByText('已载入故事源码。').waitFor();
@@ -86,13 +86,14 @@ try {
       await leaveRoom.click();
       await page.getByRole('button', { name: '咖啡屋', exact: true }).click();
       await page.getByLabel('左边距 %').first().fill('40');
+      await page.getByLabel('清晨').selectOption('cafe-reunion-dusk');
       const noteFields = page.getByRole('group', { name: '协会委托便笺' });
       const noteText = '这张桌子留给完成委托的旅人。';
       await noteFields.getByLabel('便笺正文').fill(noteText);
       await noteFields.getByLabel('左边距 %').fill('65');
       const todoFields = page.getByRole('group', { name: '待办印记' });
       const todoLabel = '今天手边的事办完了';
-      await todoFields.getByLabel('话题按钮文字').fill(todoLabel);
+      await todoFields.getByLabel('话题按钮文字 1').fill(todoLabel);
       const note = room.getByRole('button', { name: '读桌上的便笺' });
       const todoTopic = room.getByRole('button', { name: todoLabel });
       await openRoom.click();
@@ -304,7 +305,8 @@ try {
       assert.equal(published.cafe.regular.art.x, 40);
       assert.equal(published.cafe.guildNote?.text, noteText);
       assert.equal(published.cafe.guildNote?.x, 65);
-      assert.equal(published.cafe.guildTopics?.todo?.label, todoLabel);
+      assert.equal(published.cafe.guildTopics?.todo?.[0]?.label, todoLabel);
+      assert.equal(published.cafe.reunionByPeriod?.dawn, 'cafe-reunion-dusk');
       assert.equal(published.sheep.map.nearby, '我在「{title}」等你。');
       assert.equal(published.sheep.followUps?.[0].dialogues.invited, 'verify-sheep-subtitle');
       assert.equal(published.partner.map.nearby, '在「{title}」会合吧。');

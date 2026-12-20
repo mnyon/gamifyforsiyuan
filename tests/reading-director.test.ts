@@ -9,6 +9,10 @@ import type {
 import type { NoteSignal } from '../src/features/story/domain/ReadingSignal.js';
 import { emptyReadingState, type ReadingState } from '../src/features/story/domain/ReadingState.js';
 import { recordReadingVisit } from '../src/features/story/domain/ReadingWindow.js';
+import {
+  productionReadingCharacterIds,
+  type ReadingCharacterId,
+} from '../src/features/story/domain/ReadingTypes.js';
 
 const signal = (overrides: Partial<NoteSignal>): NoteSignal => ({
   pageId: 'page',
@@ -24,7 +28,7 @@ const signal = (overrides: Partial<NoteSignal>): NoteSignal => ({
   ...overrides,
 });
 
-function harness() {
+function harness(cast?: readonly ReadingCharacterId[]) {
   const now = new Date(2026, 11, 13, 10, 0).getTime();
   let state = emptyReadingState();
   for (const pageId of ['one', 'two', 'three', 'long', 'sparse']) {
@@ -56,8 +60,14 @@ function harness() {
   };
   const random: ReadingRandom = { next: () => 0.1 };
   return {
-    director: new ReadingDirector(store, reader, { now: () => now }, random),
+    director: new ReadingDirector(store, reader, { now: () => now }, random, cast),
     state: () => state,
+    visit: (pageId: string, at: number) => {
+      state = {
+        ...state,
+        readingWindow: recordReadingVisit(state.readingWindow, { pageId, at, source: 'open' }, at),
+      };
+    },
   };
 }
 
@@ -76,6 +86,28 @@ test('reading director resolves map presence for all three characters', async ()
   const test = harness();
   const state = await test.director.resolveMap();
   assert.deepEqual(Object.keys(state.map).sort(), ['cafe-regular', 'map-visitor', 'trail-partner']);
+});
+
+test('cafe presence marks the recommendation opened after it was frozen', async () => {
+  const test = harness();
+  const now = new Date(2026, 11, 13, 10, 0).getTime();
+  const first = await test.director.resolveCafe();
+  assert.ok(first?.item);
+  assert.equal(first?.itemOpened, false);
+  test.visit(first.item.pageId, now + 1000);
+  const second = await test.director.resolveCafe();
+  assert.equal(second?.item?.pageId, first.item.pageId);
+  assert.equal(second?.itemOpened, true);
+});
+
+test('production reading cast keeps only the window regular in cafe and on the map', async () => {
+  const test = harness(productionReadingCharacterIds);
+  const cafe = await test.director.resolveCafe();
+  assert.equal(cafe?.characterId, 'cafe-regular');
+  assert.equal(cafe?.item?.characterId, 'cafe-regular');
+  const state = await test.director.resolveMap();
+  assert.deepEqual(Object.keys(state.map), ['cafe-regular']);
+  assert.equal(state.map['cafe-regular']?.characterId, 'cafe-regular');
 });
 
 test('reading director limits map items to visible settlement pages and records consumption', async () => {

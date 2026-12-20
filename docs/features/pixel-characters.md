@@ -1,12 +1,12 @@
 # 代码像素角色
 
-剧情角色的立绘、表情和头像由源码中的像素矩阵绘制，不再要求每个姿势都准备一张 PNG。首个落地的角色是咖啡屋的窗边常客（少女）：她的房间立绘、四种表情、地图头像和阅读邀约头像都已走代码渲染。羊女士、旅伴以及咖啡屋背景、道具和商店素材仍使用位图，按阶段迁移。
+剧情角色的立绘、表情和头像由源码中的像素矩阵绘制，不再要求每个姿势都准备一张 PNG。首个落地的角色是咖啡屋的窗边常客（少女）：她的房间立绘、台词立绘、六种表情、地图头像和阅读邀约头像都已走代码渲染，并已通过视觉验收升级为高精度 v2（192×208、56 色）。咖啡屋背景也已换成代码矩阵底图 `cafe-night`（480×270、56 色）叠加纯代码微动效。羊女士、旅伴以及道具和商店素材仍使用位图，按阶段迁移。
 
 Habitica 角色面板里的官方远程图层属于玩家账户外观，不在此范围内。
 
 ## 设计边界
 
-- **低分辨率像素风**：房间立绘画布为 88×108，地图与阅读头像为独立的 32×32 小画布；整数像素、硬边缩放，靠细节密度而不是提高分辨率。
+- **低分辨率像素风**：少女 v2 房间立绘画布为 192×208（旧 v1 为 88×108），地图与阅读头像为独立的 32×32 小画布；整数像素、硬边缩放，靠细节密度而不是提高分辨率。
 - **字符矩阵即源文件**：每个部件是一段可读文本，`.` 透明，其余字符是语义色位。矩阵直接写在 TypeScript 数据文件里，不引入二进制或压缩格式。
 - **语义色位与角色调色板**：字符只表示材质角色（如 `h` 头发底色、`c` 主衣料、`a` 点缀绿、`#` 描边），具体色值由角色自己的调色板提供。换配色只改调色板，同一部件可在不同角色身上换色。
 - **纸娃娃分层**：姿势决定使用哪些部件变体及摆放偏移；表情只覆盖眼、眉、嘴等槽位，其余部件与位置不变。通用部件被多个角色复用后再提升进共享库。
@@ -18,17 +18,23 @@ Habitica 角色面板里的官方远程图层属于玩家账户外观，不在�
 | --- | --- |
 | `src/features/story/domain/PixelCharacter.ts` | 语义色位表、部件/姿势/表情/头像类型，以及矩阵、色位、槽位与画布范围校验 |
 | `src/features/story/domain/PixelArtwork.ts` | 把部件与姿势编译成带颜色的像素横向游程（纯函数，可在 Node 测试） |
+| `src/features/story/domain/PixelBackground.ts` | 整幅背景矩阵模型、校验，以及按颜色聚合游程为 SVG 路径的编译 |
 | `src/features/story/application/PixelCharacters.ts` | 代码角色注册表，按角色、姿势、表情编译立绘或头像 |
-| `src/features/story/application/characters/cafeRegular.ts` | 窗边常客的姿势、表情覆盖、眨眼部件和头像装配 |
+| `src/features/story/application/PixelBackgrounds.ts` | 代码背景注册表，按编号编译整幅背景 |
+| `src/features/story/application/backgrounds/cafeNight.ts` | 雨夜咖啡屋背景矩阵（转换器生成，480×270、56 色） |
+| `src/features/story/application/characters/cafeRegularV2.ts` | 少女的生产立绘：192×208 高精度矩阵、六个表情、眨眼与头像（转换器生成） |
+| `src/features/story/application/characters/cafeRegular.ts` | 旧 v1 窗边常客装配，仅保留在预览页作对照，不再进入默认故事 |
 | `src/features/story/application/characters/cafeRegularPalette.ts` | 少女的调色板：粉色主色、绿色点缀 |
 | `src/features/story/application/characters/cafeRegularPortrait*.ts` | 坐姿立绘的部件矩阵分组（椅子、头发、服装、手臂、书等） |
 | `src/features/story/application/characters/cafeRegularFace.ts` | 各表情的眼、眉、嘴及闭眼部件 |
 | `src/features/story/application/characters/cafeRegularAvatar.ts` | 32×32 头像各图层 |
 | `src/features/story/presentation/PixelCharacterArt.ts` | 把编译结果拼成内联 SVG：每个部件一个 `<g>`，每个像素游程一个 `<rect>` |
+| `src/features/story/presentation/PixelBackgroundArt.ts` | 把背景编译结果拼成内联 SVG：每种颜色一条 `<path>`，整幅场景只有几十个节点 |
+| `src/features/story/presentation/CafeAmbience.ts` | 背景上的纯代码微动效：窗内雨丝与玻璃水痕、路灯/吊灯/烛光呼吸、杯口蒸汽 |
 | `src/features/story/presentation/StoryArt.ts` | `storyVisual()` 统一渲染旧 PNG 与代码角色；`updateStoryVisual()` 原地替换表情 |
 | `src/features/story/presentation/story.css` | SVG 尺寸与呼吸、眨眼关键帧 |
 
-少女的坐姿部位顺序为：椅子 → 后发 → 腿与鞋 → 裙子 → 上衣 → 绿书 → 手臂 → 头 → 前发 → 眉 → 眼 → 嘴 → 绿发结。其中椅子、后发、腿和裙子为静止层，其余随呼吸层上移 1px；`quiet`、`looking`、`looking-room` 带闭眼眨眼图层，`smiling` 的笑眼本身就是闭眼弧线，不再叠加眨眼。
+少女 v2 的半身像按混合分层装配：基础 `portrait` 层在五官区域留空，各表情只覆盖该矩形内的 `face-<表情>` 部件；`quiet`、`looking`、`looking-room` 等带闭眼眨眼图层，`smiling` 的笑眼本身就是闭眼弧线，不再叠加眨眼。旧 v1 坐姿的部位顺序（椅子 → 后发 → 腿与鞋 → 裙子 → 上衣 → 绿书 → 手臂 → 头 → 前发 → 眉 → 眼 → 嘴 → 绿发结）仍可在预览页选择「少女 v1 旧版」查看。
 
 ## 故事内容里的引用
 
@@ -37,7 +43,7 @@ Habitica 角色面板里的官方远程图层属于玩家账户外观，不在�
 ```json
 {
   "character": "cafe-regular",
-  "pose": "seated",
+  "pose": "bust",
   "expression": "quiet",
   "x": 43,
   "y": 24,
@@ -47,7 +53,8 @@ Habitica 角色面板里的官方远程图层属于玩家账户外观，不在�
 
 - 立绘图层、台词 `sprite`、重逢 `sprite` 接受代码立绘对象（`character` + `pose` + `expression`），可带图层摆放字段。
 - `mapAvatar`、地图气泡 `avatar` 和阅读头像接受代码头像对象：`{ "character": "cafe-regular", "view": "avatar" }`。
-- `defaultStory.json` 中窗边常客的以上字段已全部改为代码引用；羊女士和旅伴继续使用旧 PNG 字符串。
+- `cafe.background` 接受代码背景对象：`{ "background": "cafe-night" }`；旧 PNG 文件名继续合法，编辑器两种写法都能选。
+- `defaultStory.json` 中窗边常客的以上字段已全部改为代码引用（姿势为 `bust`）；羊女士和旅伴继续使用旧 PNG 字符串。
 - `ParseStoryContent.ts` 校验角色存在、姿势与表情存在、字段集合正确，并拒绝图层同时填写图片与代码角色，或把头像对象用在立绘位置、把立绘对象用着头像位置。
 - 迁移期间 `assets/story-regular-*.png` 仍保留给旧草稿和编辑器兼容；默认内容不再引用它们。三位角色与场景全部迁完后再删除旧文件与旧分支。
 
@@ -70,13 +77,13 @@ npm run character:preview
 
 修改部件矩阵或调色板后刷新页面即可看到最新结果。预览只用于开发，不进入插件包。
 
-### 高精度 v2 草稿与位图转换器
+### 高精度 v2 与位图转换器
 
-窗边常客的高精度 v2 走并行草稿路线：`.local/art-references/explorations/` 保存图像 API 生成的探索稿（由 Git 忽略），选定母版后通过转换器降采样、去除纯色背景、限色并输出可继续编辑的代码矩阵草稿。当前草稿位于 `src/features/story/application/characters/cafeRegularV2Draft.ts`，已包含 `quiet`、`smiling`、`looking`、`looking-room`、`surprised`、`shy-blush` 六个表情、闭眼眨眼层与呼吸层；在预览页角色下拉框选择「少女 v2 草稿」即可与参考稿并排查看；它尚未接入 `defaultStory.json`，生产仍显示 v1。
+窗边常客的高精度 v2 已通过视觉验收并接入生产：`.local/art-references/explorations/` 保存图像 API 生成的探索稿（由 Git 忽略），选定母版后通过转换器降采样、去除纯色背景、限色并输出可继续编辑的代码矩阵。生产文件为 `src/features/story/application/characters/cafeRegularV2.ts`（角色 ID 仍为 `cafe-regular`），包含 `quiet`、`smiling`、`looking`、`looking-room`、`surprised`、`shy-blush` 六个表情、闭眼眨眼层与呼吸层；`defaultStory.json` 的房间立绘、台词 `sprite`、重逢 `sprite` 与 `dialoguePortrait` 都指向它。预览页角色下拉框默认显示 v2，选择「少女 v1 旧版」可与参考稿并排对照旧画风。
 
 ```sh
 npm run art:convert -- --input .local/art-references/explorations/candidate-06-cat-ribbon.png \
-  --out src/features/story/application/characters/cafeRegularV2Draft.ts \
+  --out src/features/story/application/characters/cafeRegularV2.ts \
   --width 192 --height 208 --colors 56 --avatar-size 32 --avatar-crop 0.51,0.39,0.72 \
   --face-rect 0.31,0.24,0.42,0.36 \
   --expressions "quiet=<母版.png>,smiling=<微笑.png>,..." --blink <闭眼.png>
@@ -84,7 +91,20 @@ npm run art:convert -- --input .local/art-references/explorations/candidate-06-c
 
 转换器使用本机 Chrome 解码位图并做背景移除与高质量降采样，再在 Node 中做确定性的加权调色板量化；输出只保留透明像素与 56 个代码内色阶。基础 `portrait` 层在五官区域留空，各表情只保存该矩形内的 `face-<表情>` 覆盖部件，因此换表情、眨眼和呼吸不需要复制整张立绘。画风、角色设定与验收清单见 `.codex/skills/pixel-character-art/SKILL.md`。
 
-`dialoguePortrait` 现已接受代码立绘对象（`character`、`pose`、`expression`）或旧 PNG 文件名，正式阅读模式可以直接复用同一套 `storyVisual()` 渲染；默认内容在 v2 视觉验收前仍指向 v1 与现有 PNG。
+整幅背景走 `--background` 模式：不做透明背景移除，也不拆五官/头像，直接降采样并量化成一张完整矩阵。
+
+```sh
+npm run art:convert -- --background \
+  --input .local/art-references/explorations/bg-01-rainy-window.png \
+  --out src/features/story/application/backgrounds/cafeNight.ts \
+  --width 480 --height 270 --colors 56 --name 雨夜咖啡屋
+```
+
+背景编译后按颜色聚合成几十条 SVG 路径，运行时不加载任何背景位图。`CafeAmbience.ts` 在同一 480×270 坐标系上叠加窗内雨丝、玻璃水痕、路灯/吊灯/烛光呼吸和杯口蒸汽；`prefers-reduced-motion: reduce` 时全部动效关闭。背景构图给少女留白：她贴底、中心约 57%、占场景宽 29%，窗外街边路灯与桌面入口路灯是同一母题。
+
+**未来扩展（预留缝，尚未实现）**：先在同一底图上叠加纯代码的时段光色（清晨冷白、午后暖金、黄昏橙紫、深夜现状），再考虑天气变体（晴/雪/雾），优先纯代码叠加层，必要时才替换底图矩阵。雨夜是已验收的品牌画面，任何扩展都不得静默改换它；动手前先给用户看探索稿或叠加效果。
+
+`dialoguePortrait` 接受代码立绘对象（`character`、`pose`、`expression`）或旧 PNG 文件名，正式阅读模式直接复用同一套 `storyVisual()` 渲染；默认内容的少女 `dialoguePortrait` 已指向 v2 代码立绘，台词 `sprite` 会逐句替换表情。代码立绘与 PNG 一样带「少女立绘」无障碍名称。
 
 ## 改动与验证
 
@@ -100,6 +120,6 @@ npm run verify:map         # 正式咖啡屋、阅读邀约与地图气泡
 
 ## 迁移阶段
 
-1. **角色立绘（v1 切片完成，v2 风格升级进行中）**：窗边常客 v1 保持默认可用；v2 选定候选 06 猫耳绿缎带方向，已产出 192×208/56 色草稿矩阵、6 个表情覆盖层、闭眼眨眼、呼吸层与 32×32 头像草稿。下一步接入 Galgame 式半身咖啡屋布局并完成视觉验收，通过后再切换默认并推广到羊女士和旅伴。
-2. **咖啡屋背景与道具**：`story-cafe.png`、`story-second-cup.png` 等改为代码绘制。
+1. **角色立绘（少女 v2 已上生产）**：窗边常客已切换为候选 06 猫耳绿缎带方向的 192×208/56 色 v2，含 6 个表情、闭眼眨眼、呼吸层与 32×32 头像；v1 仅留预览对照。生产启用角色名单暂时只有少女（见[故事相遇](story.md)），羊女士和旅伴的内容保留，待各自迁移后再回到生产。
+2. **咖啡屋背景与道具（背景已完成）**：`cafe-night` 代码底图加雨丝、灯光呼吸、蒸汽等纯代码动效已上生产；`story-second-cup.png` 等道具仍待迁移。
 3. **商店等边角**：市场背景与商人横幅等剩余自绘位图。

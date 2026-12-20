@@ -1,6 +1,9 @@
 import { pixelCharacters } from '../../src/features/story/application/PixelCharacters.js';
+import { pixelBackgrounds } from '../../src/features/story/application/PixelBackgrounds.js';
 import {
+  isStoryCodeBackground,
   storyLayerVisual,
+  type StoryBackgroundVisual,
   type StoryCodeAvatar,
   type StoryLayer,
   type StoryPortraitVisual,
@@ -107,5 +110,31 @@ export function portraitLayerField(
 ): HTMLElement {
   return portraitField(title, storyLayerVisual(layer), context, (visual) => {
     if (visual) set(visual);
+  });
+}
+
+export function backgroundField(
+  title: string,
+  value: StoryBackgroundVisual,
+  context: FormContext,
+  set: (value: StoryBackgroundVisual) => void,
+): HTMLElement {
+  const candidates = pixelBackgrounds.map((background) => ({
+    key: `code:${background.id}`,
+    label: `代码背景 · ${background.name}`,
+    visual: { background: background.id } as StoryBackgroundVisual,
+  }));
+  const options: [string, string][] = [
+    ...candidates.map(({ key, label }) => [key, label] as [string, string]),
+    ...context.assets.map((asset) => [`asset:${asset}`, `图片 · ${asset}`] as [string, string]),
+  ];
+  const current = isStoryCodeBackground(value) ? `code:${value.background}` : `asset:${value}`;
+  return selectField(title, current, options, (next) => {
+    if (next.startsWith('asset:')) set(next.slice('asset:'.length));
+    else {
+      const candidate = candidates.find(({ key }) => key === next);
+      if (candidate) set(candidate.visual);
+    }
+    context.changed();
   });
 }

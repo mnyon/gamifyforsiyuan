@@ -10,6 +10,8 @@ export interface CafePresence {
   item: ReadingItem | null;
   selectedAt: number;
   forced: boolean;
+  /** True when the recommended page was opened after this presence was frozen. */
+  itemOpened?: boolean;
 }
 
 export interface MapPresence {
@@ -65,12 +67,15 @@ function nextCafePresence(
   now: number,
   random: () => number,
   forceGirl: boolean,
+  cast: readonly ReadingCharacterId[],
 ): CafePresence {
-  const forcedItem = forceGirl ? selectReadingItem(candidates['cafe-regular'], random) : undefined;
-  const item = forcedItem ?? selectCafeItem(candidates, periodAt(now).period, random);
+  const girlEnabled = cast.includes('cafe-regular');
+  const forcedItem =
+    forceGirl && girlEnabled ? selectReadingItem(candidates['cafe-regular'], random) : undefined;
+  const item = forcedItem ?? selectCafeItem(candidates, periodAt(now).period, random, cast);
   return {
     slotKey,
-    characterId: item?.characterId ?? 'cafe-regular',
+    characterId: item?.characterId ?? (girlEnabled ? 'cafe-regular' : (cast[0] ?? 'cafe-regular')),
     item: item ?? null,
     selectedAt: now,
     forced: forceGirl,
@@ -82,9 +87,16 @@ export function resolveCafePresence(
   candidates: ReadingCandidates,
   now: number,
   random: () => number,
+  cast: readonly ReadingCharacterId[] = readingCharacterIds,
 ): ReadingPresenceState {
   const { slotKey } = periodAt(now);
-  const current = state.cafe?.slotKey === slotKey ? state.cafe : undefined;
+  const candidate = state.cafe?.slotKey === slotKey ? state.cafe : undefined;
+  const current =
+    candidate &&
+    cast.includes(candidate.characterId) &&
+    (!candidate.item || cast.includes(candidate.item.characterId))
+      ? candidate
+      : undefined;
   const interrupt = !current?.forced && emotionalInterruptPending(state, slotKey);
   if (current?.item && !interrupt) return state;
   const cafe = nextCafePresence(
@@ -93,6 +105,7 @@ export function resolveCafePresence(
     now,
     random,
     interrupt || current?.forced === true,
+    cast,
   );
   if (current && !interrupt && !cafe.item) return state;
   return {
@@ -119,11 +132,12 @@ export function resolveMapPresence(
   now: number,
   readingWindow: ReadingWindow,
   random: () => number,
+  cast: readonly ReadingCharacterId[] = readingCharacterIds,
 ): ReadingPresenceState {
   const dayKey = mapDayKey(now);
   const reset = state.mapDayKey !== dayKey;
   const map: Partial<Record<ReadingCharacterId, MapPresence>> = {};
-  for (const characterId of readingCharacterIds) {
+  for (const characterId of cast) {
     const current = reset ? undefined : state.map[characterId];
     if (current && settledMapPresence(current, now, readingWindow)) map[characterId] = current;
   }
@@ -133,7 +147,7 @@ export function resolveMapPresence(
       .filter((presence): presence is MapPresence => !!presence)
       .map((presence) => presence.item.pageId),
   );
-  for (const characterId of readingCharacterIds) {
+  for (const characterId of cast) {
     if (map[characterId]) continue;
     const item = selectReadingItem(
       candidates[characterId].filter((candidate) => !used.has(candidate.pageId)),

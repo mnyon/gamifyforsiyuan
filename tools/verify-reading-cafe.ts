@@ -21,6 +21,21 @@ async function verifyPortrait(room: Locator, guest: string, asset: string): Prom
   return portrait;
 }
 
+async function verifyCodePortrait(
+  room: Locator,
+  guest: string,
+  character: string,
+  expression: string,
+): Promise<Locator> {
+  const portrait = room.getByRole('img', { name: `${guest}立绘` });
+  await portrait.waitFor();
+  assert.equal(await portrait.evaluate((element) => element.tagName.toLowerCase()), 'svg');
+  assert.equal(await portrait.getAttribute('data-character'), character);
+  assert.equal(await portrait.getAttribute('data-pose'), 'bust');
+  assert.equal(await portrait.getAttribute('data-expression'), expression);
+  return portrait;
+}
+
 export async function verifyReadingCafe(
   page: Page,
   pageRef: { id: string; title: string },
@@ -50,15 +65,39 @@ export async function verifyReadingCafe(
     forced: false,
   });
 
+  const room = page.getByRole('dialog', { name: '咖啡屋' });
+  await setPresence(presence('cafe-regular'));
+  await remount('verify-reading-cafe-lamp');
+  const lamp = page.getByRole('button', { name: '进入咖啡屋' });
+  await lamp.waitFor();
+  assert.equal(await lamp.locator('svg.story-lamp-icon').count(), 1);
+  assert.equal(await page.locator('.cafe-entry svg.cafe-lamp-icon').count(), 1);
+  await lamp.hover();
+  const lampLabel = lamp.locator('.story-lamp-label');
+  await page.waitForTimeout(300);
+  assert.equal(await lampLabel.evaluate((label) => getComputedStyle(label).opacity), '1');
+  await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-entry.png') });
+  await lamp.click();
+  await room.getByRole('button', { name: '和少女聊聊' }).waitFor();
+  await room.getByRole('button', { name: '和少女聊聊' }).click();
+  await room.getByText('这边还有个空位。').waitFor();
+  await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-reading-girl.png') });
+  await room.getByRole('button', { name: '出门' }).click();
+
   await setPresence(presence('map-visitor'));
   await remount('verify-reading-cafe-sheep');
   await page.getByRole('button', { name: '去咖啡屋' }).click();
-  const room = page.getByRole('dialog', { name: '咖啡屋' });
   const sheepGreeting = room.getByRole('button', { name: '和羊女士聊聊' });
   const sheepPortrait = room.getByRole('img', { name: '羊女士立绘' });
   const recommendation = room.getByRole('button', { name: '去看看这一页' });
   await sheepGreeting.waitFor({ timeout: 3000 });
-  assert.equal(await room.locator('.story-room-scene img').count(), 1);
+  assert.equal(
+    await room
+      .locator('.story-room-scene svg.story-room-background[data-background="cafe-night"]')
+      .count(),
+    1,
+  );
+  assert.equal(await room.locator('.story-room-scene .story-ambience').count(), 1);
   assert.equal(await sheepPortrait.isVisible(), false);
   assert.equal(await recommendation.isVisible(), true);
   await sheepGreeting.press('Enter');
@@ -86,8 +125,72 @@ export async function verifyReadingCafe(
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await room.getByRole('button', { name: '和少女聊聊' }).click();
   await room.getByText('这边还有个空位。').waitFor();
-  await verifyPortrait(room, '少女', 'story-regular-dialogue.png');
+  await verifyCodePortrait(room, '少女', 'cafe-regular', 'looking-room');
   assert.match((await room.locator('.story-reading-copy').textContent()) ?? '', /沉/);
+  const wideViewport = page.viewportSize();
+  assert.ok(wideViewport);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await room.screenshot({
+    path: path.join(previewDirectory, 'story-cafe-reading-girl-narrow.png'),
+  });
+  await page.setViewportSize(wideViewport);
+  await room.getByRole('button', { name: '出门' }).click();
+
+  // Walk the first arc once so the reunion stage (variants, interrupt, read-ack) is active.
+  await setPresence(presence('cafe-regular'));
+  await remount('verify-reading-cafe-arc');
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await room.getByRole('button', { name: '和少女聊聊' }).click();
+  await room.getByRole('button', { name: '再坐一会儿' }).click();
+  await room.getByRole('button', { name: '继续', exact: true }).click();
+  await room.getByRole('button', { name: '那就再等一盏灯' }).click();
+  await room.getByText('嗯。下次见面，这个位子也留给你。').waitFor();
+  await room.getByRole('button', { name: '出门' }).click();
+
+  await setPresence({ ...presence('cafe-regular'), slotKey: '2026-12-13:dawn' });
+  await remount('verify-reading-cafe-arc');
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await room.getByRole('button', { name: '和少女聊聊' }).click();
+  await room.getByText('早啊。雨还没停，窗边的位子我刚擦过。').waitFor();
+  await room.getByRole('button', { name: '收起对话' }).click();
+  await room.getByRole('button', { name: '出门' }).click();
+
+  await setPresence({ ...presence('cafe-regular'), forced: true });
+  await remount('verify-reading-cafe-arc');
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await room.getByRole('button', { name: '和少女聊聊' }).click();
+  await room.getByText('你来了。我刚还在想，你今天会不会翻开那页。').waitFor();
+  assert.equal(
+    await room.locator('svg.story-dialogue-portrait').getAttribute('data-expression'),
+    'surprised',
+  );
+  await room.getByRole('button', { name: '收起对话' }).click();
+  await room.getByRole('button', { name: '出门' }).click();
+
+  await setPresence({ ...presence('cafe-regular'), itemOpened: true });
+  await remount('verify-reading-cafe-arc');
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await room.getByText('少女记得你翻过那页').waitFor();
+  await room.getByRole('button', { name: '再读一眼' }).waitFor();
+  const drop = room.locator('.story-ambience__drop').first();
+  const steam = room.locator('.story-ambience__steam ellipse').first();
+  assert.equal(
+    await drop.evaluate((node) => getComputedStyle(node).animationName),
+    'cafe-rain-fall',
+  );
+  assert.equal(
+    await steam.evaluate((node) => getComputedStyle(node).animationName),
+    'cafe-steam-rise',
+  );
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await drop.evaluate((node) => getComputedStyle(node).animationName), 'none');
+  assert.equal(await steam.evaluate((node) => getComputedStyle(node).animationName), 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await room.getByRole('button', { name: '和少女聊聊' }).click();
+  await room.getByRole('button', { name: '继续', exact: true }).click();
+  await room.getByRole('button', { name: '继续', exact: true }).click();
+  await room.getByText('那页你翻过了呀。剩下的部分，什么时候想看都可以。').waitFor();
+  await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-reading-read.png') });
   await room.getByRole('button', { name: '出门' }).click();
 
   await setPresence({ ...presence('cafe-regular'), item: null });
@@ -113,7 +216,7 @@ export async function verifyReadingCafe(
   try {
     const partnerGreeting = room.getByRole('button', { name: '和旅伴聊聊' });
     const scene = room.locator('.story-room-scene');
-    assert.equal(await scene.locator('img').count(), 1);
+    assert.equal(await scene.locator('svg.story-room-background').count(), 1);
     await partnerGreeting.click();
     await room.getByText('走长路的时候，我只看前面那一段。', { exact: false }).waitFor();
     const portrait = await verifyPortrait(room, '旅伴', 'story-partner-dialogue.png');
@@ -126,7 +229,7 @@ export async function verifyReadingCafe(
     await room.getByRole('button', { name: '继续', exact: true }).click();
     await room.getByText('今天读一段就够了。剩下的路，下次再走。').waitFor();
     await page.keyboard.press('Escape');
-    assert.equal(await scene.locator('img').count(), 1);
+    assert.equal(await scene.locator('svg.story-room-background').count(), 1);
     assert.equal(await partnerGreeting.evaluate((button) => button.matches(':focus')), true);
     await room.getByRole('button', { name: '出门' }).click();
   } finally {

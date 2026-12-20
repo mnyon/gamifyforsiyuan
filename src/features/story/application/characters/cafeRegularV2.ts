@@ -1,13 +1,13 @@
 /**
  * Generated from an exploration draft by tools/art-convert.ts.
- * Edit the palette roles and matrix glyphs directly; this draft is not wired
- * into defaultStory until the window regular v2 passes visual acceptance.
+ * Edit the palette roles and matrix glyphs directly; this file is the
+ * production hi-bit portrait for the window regular.
  */
 import type { PixelCharacter } from '../../domain/PixelCharacter.js';
 
-export const cafeRegularV2Draft: PixelCharacter = {
-  id: 'cafe-regular-v2-draft',
-  name: '少女 v2 草稿',
+export const cafeRegularV2: PixelCharacter = {
+  id: 'cafe-regular',
+  name: '少女',
   palette: {
     tone00: '#451b25',
     tone01: '#6e213a',

@@ -7,11 +7,13 @@ import type {
   StoryRoomNote,
   StoryRoomView,
 } from '../application/StoryContent.js';
-import { storyLayerVisual } from '../application/StoryContent.js';
+import { isStoryCodeBackground, storyLayerVisual } from '../application/StoryContent.js';
 import type { CafePresence } from '../domain/ReadingPresence.js';
 import type { ReadingItem } from '../domain/ReadingTypes.js';
 import { readingReasonCopy } from './readingCopy.js';
-import { storyImage, storyVisual, updateStoryVisual } from './StoryArt.js';
+import { backgroundAmbience } from './CafeAmbience.js';
+import { storyBackground, storyVisual, updateStoryVisual } from './StoryArt.js';
+import { storyLampIcon } from './StoryLamp.js';
 
 function place(element: HTMLElement | SVGElement, layer: StoryPlacement): void {
   element.style.left = layer.x + '%';
@@ -28,6 +30,17 @@ function button(label: string, className: string, run: () => void): HTMLButtonEl
   return control;
 }
 
+/** Keep the dialogue portrait announced the same way for PNG and code SVG. */
+function labelPortrait(portrait: Element, label: string): void {
+  if (portrait instanceof HTMLImageElement) {
+    portrait.alt = label;
+    return;
+  }
+  portrait.setAttribute('role', 'img');
+  portrait.setAttribute('aria-label', label);
+  portrait.removeAttribute('aria-hidden');
+}
+
 interface EditorFocus {
   element: HTMLElement;
   range?: Range;
@@ -37,7 +50,7 @@ interface StoryRoomActions {
   onReport?: () => void;
   openNote?: (pageId: string) => boolean;
   resolveCafe?: () => Promise<CafePresence | undefined>;
-  talk?: (guest: StoryGuest['id']) => StoryConversation | undefined;
+  talk?: (guest: StoryGuest['id'], presence?: CafePresence) => StoryConversation | undefined;
 }
 
 function captureEditorFocus(): EditorFocus | undefined {
@@ -62,6 +75,7 @@ export class StoryRoom {
   private readonly dialogue = document.createElement('section');
   private readonly closeRoom: HTMLButtonElement;
   private readingMode = false;
+  private presence?: CafePresence;
   private dialogueOrigin?: HTMLButtonElement;
   private lastReadingGuest?: StoryGuest['id'];
   private openAttempt = 0;
@@ -76,6 +90,9 @@ export class StoryRoom {
     private readonly actions: StoryRoomActions = {},
   ) {
     this.lamp = button('', 'story-lamp', () => this.open());
+    this.lamp.innerHTML =
+      storyLampIcon('story-desktop-lamp', 'story-lamp-icon') +
+      '<span class="story-lamp-label">进入咖啡屋</span>';
     this.lamp.setAttribute('aria-label', '进入咖啡屋');
     this.lamp.setAttribute('aria-haspopup', 'dialog');
     this.lamp.title = '进入咖啡屋';
@@ -161,6 +178,7 @@ export class StoryRoom {
       }
       const presence = this.actions.resolveCafe ? await this.actions.resolveCafe() : undefined;
       if (!this.room.open || attempt !== this.openAttempt) return;
+      this.presence = presence;
       const guest = presence?.characterId;
       const hostChanged = !!guest && !!this.lastReadingGuest && guest !== this.lastReadingGuest;
       this.readingMode = !!presence;
@@ -176,7 +194,11 @@ export class StoryRoom {
   }
 
   private draw(view: StoryRoomView, hostChanged = false): void {
-    this.scene.replaceChildren(storyImage(view.background, 'story-room-background'));
+    this.scene.replaceChildren(storyBackground(view.background, 'story-room-background'));
+    if (isStoryCodeBackground(view.background)) {
+      const ambience = backgroundAmbience(view.background.background);
+      if (ambience) this.scene.append(ambience);
+    }
     this.reading.replaceChildren();
     this.reading.hidden = true;
     for (const prop of view.props) {
@@ -207,8 +229,13 @@ export class StoryRoom {
       place(control, note);
       this.scene.append(control);
     }
-    if (view.readingItem) this.showReadingItem(view.readingItem, view.guests[0]?.name);
-    else if (this.readingMode) this.showReadingEmpty(view.guests[0]?.name);
+    if (view.readingItem) {
+      this.showReadingItem(
+        view.readingItem,
+        view.guests[0]?.name,
+        this.presence?.itemOpened === true,
+      );
+    } else if (this.readingMode) this.showReadingEmpty(view.guests[0]?.name);
     if (hostChanged) {
       const name = view.guests[0]?.name;
       this.addReadingNote(`这次在屋里的是${name ?? '另一位客人'}。`);
@@ -226,7 +253,7 @@ export class StoryRoom {
     try {
       const dialogue =
         this.readingMode && this.actions.talk
-          ? this.actions.talk(guest.id)
+          ? this.actions.talk(guest.id, this.presence)
           : this.story.talk(guest.id);
       if (dialogue) this.showDialogue(dialogue, 0);
     } catch {
@@ -234,19 +261,22 @@ export class StoryRoom {
     }
   }
 
-  private showReadingItem(item: ReadingItem, guestName?: string): void {
+  private showReadingItem(item: ReadingItem, guestName?: string, opened = false): void {
+    const who = guestName ?? '她';
     const label = document.createElement('p');
     label.className = 'story-reading-label';
-    label.textContent = guestName ? `${guestName}指了指一页` : '她指了指一页';
+    label.textContent = opened ? `${who}记得你翻过那页` : `${who}指了指一页`;
     const copy = document.createElement('p');
     copy.className = 'story-reading-copy';
-    copy.textContent = readingReasonCopy(item.reason);
+    copy.textContent = opened
+      ? `${readingReasonCopy(item.reason)}你已经翻过它，也可以再看一眼。`
+      : readingReasonCopy(item.reason);
     this.reading.append(label, copy);
     if (this.actions.openNote) {
       const status = document.createElement('p');
       status.className = 'story-reading-status';
       status.setAttribute('role', 'status');
-      const open = button('去看看这一页', 'story-reading-open', () => {
+      const open = button(opened ? '再读一眼' : '去看看这一页', 'story-reading-open', () => {
         try {
           if (this.actions.openNote?.(item.pageId)) {
             this.room.close();
@@ -326,14 +356,18 @@ export class StoryRoom {
   ): Element | undefined {
     const lineArt = sprite ?? storyLayerVisual(guest.art);
     if (sceneSprite) return updateStoryVisual(sceneSprite, lineArt);
-    const asset = guest.dialoguePortrait ?? lineArt;
+    const asset =
+      typeof guest.dialoguePortrait === 'string'
+        ? guest.dialoguePortrait
+        : (sprite ?? guest.dialoguePortrait ?? lineArt);
+    const label = guest.name ? `${guest.name}立绘` : '角色立绘';
     if (this.dialoguePortrait) {
       this.dialoguePortrait = updateStoryVisual(this.dialoguePortrait, asset);
+      labelPortrait(this.dialoguePortrait, label);
       return undefined;
     }
     const portrait = storyVisual(asset, 'story-dialogue-portrait');
-    if (portrait instanceof HTMLImageElement)
-      portrait.alt = guest.name ? `${guest.name}立绘` : '角色立绘';
+    labelPortrait(portrait, label);
     this.dialoguePortrait = portrait;
     this.scene.append(portrait);
     this.guestActions.hidden = true;

@@ -1,5 +1,5 @@
 import { pixelCharacters } from '../../src/features/story/application/PixelCharacters.js';
-import { cafeRegularV2Draft } from '../../src/features/story/application/characters/cafeRegularV2Draft.js';
+import { cafeRegular } from '../../src/features/story/application/characters/cafeRegular.js';
 import type {
   PixelCharacter,
   PixelPalette,
@@ -49,7 +49,10 @@ const zoomSelect = required<HTMLSelectElement>('#zoom-select');
 const artStats = required<HTMLParagraphElement>('#art-stats');
 const compare = initReferenceCompare(previewApp);
 
-const previewCharacters: readonly PixelCharacter[] = [...pixelCharacters, cafeRegularV2Draft];
+const previewCharacters: readonly PixelCharacter[] = [
+  ...pixelCharacters,
+  { ...cafeRegular, id: 'cafe-regular-v1', name: '少女 v1 旧版' },
+];
 
 for (const character of previewCharacters)
   characterSelect.add(new Option(`${character.name} · ${character.id}`, character.id));

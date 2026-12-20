@@ -87,3 +87,60 @@ test('cafe without a resolved presence keeps the legacy multi-guest projection',
     ['cafe-regular', 'map-visitor', 'trail-partner'],
   );
 });
+
+const reunited: StoryProgress = { ...invited, completedConversations: ['cafe-rain'] };
+
+test('the reunion greeting follows the frozen day period and falls back at night', () => {
+  const story = new Story(store(reunited), DEFAULT_STORY_CONTENT);
+  const at = (period: string) =>
+    story.talkReading('cafe-regular', {
+      ...presence('cafe-regular'),
+      slotKey: `2026-12-13:${period}`,
+    });
+  assert.equal(at('dawn')?.lines[0]?.id, 'dawn-wiped-seat');
+  assert.equal(at('afternoon')?.lines[0]?.id, 'afternoon-rain-eases');
+  assert.equal(at('dusk')?.lines[0]?.id, 'dusk-lamps-lit');
+  assert.equal(at('night')?.lines[0]?.id, 'same-seat');
+  assert.equal(story.talkReading('cafe-regular')?.lines[0]?.id, 'same-seat');
+  for (const period of ['dawn', 'afternoon', 'dusk', 'night']) {
+    const conversation = at(period);
+    assert.ok(conversation?.choices.some(({ target }) => target === 'cafe-the-extra-cup'));
+  }
+});
+
+test('a forced emotional visit greets with the authored interrupt dialogue', () => {
+  const story = new Story(store(reunited), DEFAULT_STORY_CONTENT);
+  const forced = story.talkReading('cafe-regular', {
+    ...presence('cafe-regular'),
+    forced: true,
+  });
+  assert.equal(forced?.id, 'cafe-interrupt');
+  const sprite = forced?.lines[0]?.sprite;
+  assert.ok(sprite && typeof sprite !== 'string');
+  assert.equal(sprite.expression, 'surprised');
+  const calm = story.talkReading('cafe-regular', presence('cafe-regular'));
+  assert.notEqual(calm?.id, 'cafe-interrupt');
+});
+
+test('reading the recommended page appends the authored acknowledgement', () => {
+  const story = new Story(store(reunited), DEFAULT_STORY_CONTENT);
+  const opened = story.talkReading('cafe-regular', {
+    ...presence('cafe-regular'),
+    itemOpened: true,
+  });
+  assert.equal(opened?.lines.at(-1)?.id, 'read-ack-remaining');
+  const unopened = story.talkReading('cafe-regular', presence('cafe-regular'));
+  assert.ok(unopened?.lines.every(({ id }) => id !== 'read-ack-remaining'));
+});
+
+test('the window regular answers todo and tidy commissions in her own voice', () => {
+  const story = new Story(store(reunited), DEFAULT_STORY_CONTENT, () => ({
+    guildCommissionCompleted: true,
+    guildCompletedTypes: ['todo', 'tidy'],
+  }));
+  const topics = story.talkReading('cafe-regular', presence('cafe-regular'))?.guildTopics;
+  assert.deepEqual(
+    topics?.map(({ dialogue }) => dialogue.id),
+    ['guild-todo-by-the-window', 'guild-tidying-by-the-window'],
+  );
+});

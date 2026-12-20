@@ -346,7 +346,7 @@ export async function verifyStoryInMap(
   assert.equal(await regularExpression(), 'quiet');
   await room.getByRole('button', { name: '继续' }).click();
   await room.getByText('你来，我挺高兴的。', { exact: false }).waitFor();
-  assert.equal(await regularExpression(), 'smiling');
+  assert.equal(await regularExpression(), 'shy-blush');
   const narrowRoom = await room.boundingBox();
   assert.ok(narrowRoom && narrowRoom.x >= 0 && narrowRoom.x + narrowRoom.width <= 390);
   await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-narrow.png') });

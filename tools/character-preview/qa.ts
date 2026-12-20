@@ -6,6 +6,8 @@ import type {
   CompiledPixelArt,
   CompiledPixelLayer,
 } from '../../src/features/story/domain/PixelArtwork.js';
+import { backgroundAmbience } from '../../src/features/story/presentation/CafeAmbience.js';
+import { storyBackground } from '../../src/features/story/presentation/StoryArt.js';
 
 export interface ReferenceCompare {
   setCurrent(svg: SVGSVGElement | null): void;
@@ -106,6 +108,12 @@ export function renderGalgamePreview(app: HTMLElement, name: string, svg: SVGSVG
   const portrait = app.querySelector<HTMLDivElement>('#galgame-portrait');
   const nameElement = app.querySelector<HTMLElement>('#galgame-name');
   if (!portrait || !nameElement) return;
+  const background = app.querySelector<HTMLDivElement>('#galgame-bg');
+  if (background && !background.childElementCount) {
+    background.append(storyBackground({ background: 'cafe-night' }, 'galgame-bg-visual'));
+    const ambience = backgroundAmbience('cafe-night');
+    if (ambience) background.append(ambience);
+  }
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.removeAttribute('style');
   clone.classList.remove('preview-stage-art');

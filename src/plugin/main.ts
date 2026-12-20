@@ -72,6 +72,7 @@ import { LocalStoryStore } from '../features/story/adapters/LocalStoryStore.js';
 import { LocalReadingStateStore } from '../features/story/adapters/LocalReadingStateStore.js';
 import { ReadingFlow } from './readingFlow.js';
 import { ReadingDirector } from '../features/story/application/ReadingDirector.js';
+import { productionReadingCharacterIds } from '../features/story/domain/ReadingTypes.js';
 import { SiYuanReadingSignalReader } from '../adapters/siyuan/SiYuanReadingSignalReader.js';
 import { SiYuanKernelClient } from '../adapters/siyuan/SiYuanKernelClient.js';
 
@@ -198,6 +199,7 @@ export default class GamifyForSiYuan extends Plugin {
       new SiYuanReadingSignalReader(new SiYuanKernelClient()),
       { now: () => this.now() },
       { next: () => Math.random() },
+      productionReadingCharacterIds,
     );
     this.readingFlow.start();
     this.localCredentials = new LocalCredentialsRepository(this.storeKey);

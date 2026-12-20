@@ -3,7 +3,7 @@ import {
   storyGuildCompletions,
   type StoryContent,
 } from '../../src/features/story/application/StoryContent.js';
-import { storyAssetUrl } from '../../src/features/story/presentation/StoryArt.js';
+import { storyBackground } from '../../src/features/story/presentation/StoryArt.js';
 import { dialogueRoutePanel } from './dialogueRoutes.js';
 import { editDialogues } from './dialogues.js';
 import type { FormContext } from './form.js';
@@ -22,7 +22,7 @@ const status = required('#status');
 const saveButton = required<HTMLButtonElement>('#save');
 const validateButton = required<HTMLButtonElement>('#validate');
 const exportButton = required<HTMLButtonElement>('#export-draft');
-const art = required<HTMLImageElement>('#room-art');
+const art = required<HTMLElement>('#room-art');
 const preset = required<HTMLSelectElement>('#preset');
 const playtest = new Playtest(required('#room'), required('#map-preview'));
 const token = new URLSearchParams(location.search).get('token') ?? '';
@@ -35,6 +35,14 @@ let saving = false;
 let page = 'dialogues';
 let selected = '';
 let routes: ReturnType<typeof dialogueRoutePanel> | undefined;
+let renderedBackground = '';
+
+function renderRoomArt(): void {
+  const key = JSON.stringify(draft.cafe.background);
+  if (key === renderedBackground) return;
+  renderedBackground = key;
+  art.replaceChildren(storyBackground(draft.cafe.background, 'room-art-visual'));
+}
 
 function message(text: string, error = false): void {
   status.textContent = text;
@@ -61,8 +69,7 @@ function changed(): void {
   changes++;
   saveButton.disabled = saving;
   message('草稿有未保存的修改。');
-  if (art.getAttribute('src') !== storyAssetUrl(draft.cafe.background))
-    art.src = storyAssetUrl(draft.cafe.background);
+  renderRoomArt();
   refreshPresetOptions();
   routes?.refresh();
   if (required<HTMLDetailsElement>('.playtest details').open) showMap();
@@ -180,7 +187,7 @@ function resetPlaytest(): void {
 async function main(): Promise<void> {
   const source = await request<{ content: StoryContent; assets: string[]; revision: string }>();
   ({ content: draft, assets, revision } = source);
-  art.src = storyAssetUrl(draft.cafe.background);
+  renderRoomArt();
   refreshPresetOptions();
   render();
   showMap();

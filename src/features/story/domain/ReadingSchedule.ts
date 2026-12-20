@@ -3,6 +3,8 @@ import { pagesVisitedSince } from './ReadingWindow.js';
 
 export type DayPeriod = 'dawn' | 'afternoon' | 'dusk' | 'night';
 
+export const dayPeriods: readonly DayPeriod[] = ['dawn', 'afternoon', 'dusk', 'night'];
+
 export interface PeriodInfo {
   period: DayPeriod;
   slotKey: string;

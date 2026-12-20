@@ -58,7 +58,7 @@ export const previewMarkup = `
     <section class="panel galgame-panel">
       <div class="panel-head"><h2>Galgame 咖啡屋模拟</h2><span>仅预览页模拟，不改变生产默认</span></div>
       <div id="galgame-stage" class="galgame-stage">
-        <img class="galgame-bg" src="/assets/story-cafe.png" alt="" />
+        <div id="galgame-bg" class="galgame-bg"></div>
         <div id="galgame-portrait" class="galgame-portrait"></div>
       </div>
       <div class="galgame-dialogue"><strong id="galgame-name">少女</strong><p>这边还有个空位。</p></div>

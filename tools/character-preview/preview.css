@@ -424,6 +424,11 @@ button[aria-pressed='true'] {
   object-fit: cover;
   image-rendering: pixelated;
 }
+.galgame-bg > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .galgame-stage:has(.pixel-character) .galgame-bg {
   filter: brightness(0.75);
 }

@@ -15,6 +15,7 @@ import {
   type StoryProgress,
 } from '../domain/StoryProgress.js';
 import type { CafePresence } from '../domain/ReadingPresence.js';
+import { dayPeriods } from '../domain/ReadingSchedule.js';
 import {
   reachableDialogues,
   storyGuildCompletions,
@@ -213,15 +214,28 @@ export class Story {
   }
 
   /** Cafe reading mode deliberately bypasses legacy agreements and report choices. */
-  talkReading(guest: StoryGuest['id']): StoryConversation | undefined {
+  talkReading(guest: StoryGuest['id'], presence?: CafePresence): StoryConversation | undefined {
     const guildTopics = this.guildTopicsFor(guest);
-    if (guest === 'cafe-regular')
+    if (guest === 'cafe-regular') {
+      const { cafe } = this.content;
+      const reunion = this.cafeReunion(this.store.read());
+      const dialogueId =
+        presence?.forced && cafe.interruptDialogue
+          ? cafe.interruptDialogue
+          : reunion
+            ? (this.reunionDialogueFor(presence) ?? reunion.dialogue)
+            : cafe.firstDialogue;
+      const dialogue = this.dialogueById(dialogueId);
+      const acknowledgement =
+        presence?.itemOpened && cafe.readAcknowledgement
+          ? this.dialogueById(cafe.readAcknowledgement).lines
+          : [];
       return {
-        ...this.dialogueById(
-          this.cafeReunion(this.store.read())?.dialogue ?? this.content.cafe.firstDialogue,
-        ),
+        ...dialogue,
+        lines: acknowledgement.length ? [...dialogue.lines, ...acknowledgement] : dialogue.lines,
         guildTopics,
       };
+    }
     const visitor = this.mapVisitor(guest);
     const dialogueId = visitor.dialogues.reading ?? visitor.dialogues.beforeStartingPage;
     if (!dialogueId) return undefined;
@@ -315,11 +329,18 @@ export class Story {
   private guildTopicsFor(guest: StoryGuest['id']): NonNullable<StoryConversation['guildTopics']> {
     const completed = this.readRoomFacts?.().guildCompletedTypes ?? [];
     return storyGuildCompletions.flatMap((type) => {
-      const topic = this.content.cafe.guildTopics?.[type];
-      return topic?.guest === guest && completed.includes(type)
-        ? [{ label: topic.label, dialogue: this.dialogueById(topic.dialogue) }]
-        : [];
+      const topics = this.content.cafe.guildTopics?.[type] ?? [];
+      return topics
+        .filter((topic) => topic.guest === guest && completed.includes(type))
+        .map((topic) => ({ label: topic.label, dialogue: this.dialogueById(topic.dialogue) }));
     });
+  }
+
+  /** Period-specific reunion dialogue; the slot key carries the frozen day period. */
+  private reunionDialogueFor(presence?: CafePresence): string | undefined {
+    const period = dayPeriods.find((candidate) => presence?.slotKey.endsWith(`:${candidate}`));
+    const mapped = period ? this.content.cafe.reunionByPeriod?.[period] : undefined;
+    return mapped && this.dialogues.has(mapped) ? mapped : undefined;
   }
 
   private pendingAgreement(

@@ -21,12 +21,12 @@ test('default story routes every window regular visual through code references',
   });
   assert.deepEqual(storyLayerVisual(content.cafe.regular.art), {
     character: 'cafe-regular',
-    pose: 'seated',
+    pose: 'bust',
     expression: 'quiet',
   });
   assert.deepEqual(content.cafe.reunion.sprite, {
     character: 'cafe-regular',
-    pose: 'seated',
+    pose: 'bust',
     expression: 'smiling',
   });
   const regularSprites = content.dialogues.flatMap(({ lines }) =>
@@ -34,7 +34,11 @@ test('default story routes every window regular visual through code references',
   );
   assert.ok(regularSprites.length >= 8);
   assert.ok(regularSprites.every(({ character }) => character === 'cafe-regular'));
-  assert.equal(content.cafe.regular.dialoguePortrait, 'story-regular-dialogue.png');
+  assert.deepEqual(content.cafe.regular.dialoguePortrait, {
+    character: 'cafe-regular',
+    pose: 'bust',
+    expression: 'quiet',
+  });
   const withoutDialoguePortrait = structuredClone(content);
   delete withoutDialoguePortrait.cafe.regular.dialoguePortrait;
   assert.doesNotMatch(JSON.stringify(withoutDialoguePortrait), /story-regular-/);
@@ -72,7 +76,7 @@ test('story parser validates code references and rejects unknown or malformed vi
   const unknownExpression = draft();
   unknownExpression.cafe.regular.art = {
     character: 'cafe-regular',
-    pose: 'seated',
+    pose: 'bust',
     expression: 'angry',
     x: 43,
     y: 24,
@@ -156,12 +160,12 @@ test('reading dialogue portraits accept code portrait references and reject brok
   const content = draft();
   content.cafe.regular.dialoguePortrait = {
     character: 'cafe-regular',
-    pose: 'seated',
+    pose: 'bust',
     expression: 'quiet',
   };
   assert.deepEqual(parseStoryContent(content).cafe.regular.dialoguePortrait, {
     character: 'cafe-regular',
-    pose: 'seated',
+    pose: 'bust',
     expression: 'quiet',
   });
   const broken = draft();
@@ -189,7 +193,7 @@ test('story projections expose code visuals for room, reunion, reading and map b
   assert.ok(initial.guests[0]);
   assert.deepEqual(storyLayerVisual(initial.guests[0].art), {
     character: 'cafe-regular',
-    pose: 'seated',
+    pose: 'bust',
     expression: 'quiet',
   });
   assert.deepEqual(story.readingCharacters()['cafe-regular'].avatar, {
@@ -203,7 +207,7 @@ test('story projections expose code visuals for room, reunion, reading and map b
   assert.ok(guest);
   assert.deepEqual(storyLayerVisual(guest.art), {
     character: 'cafe-regular',
-    pose: 'seated',
+    pose: 'bust',
     expression: 'smiling',
   });
   assert.equal(guest.art.x, 43);
@@ -220,4 +224,55 @@ test('story projections expose code visuals for room, reunion, reading and map b
     .map([{ pageId: 'a', regionId: 'north', title: 'A', incomingReferences: 0, childCount: 2 }])
     .find(({ visitor }) => visitor === 'trail-partner');
   assert.deepEqual(encounter?.avatar, { character: 'cafe-regular', view: 'avatar' });
+});
+
+test('period variants, interrupt and read acknowledgement validate as dialogue references', () => {
+  const content = DEFAULT_STORY_CONTENT;
+  assert.deepEqual(content.cafe.reunionByPeriod, {
+    dawn: 'cafe-reunion-dawn',
+    afternoon: 'cafe-reunion-afternoon',
+    dusk: 'cafe-reunion-dusk',
+  });
+  assert.equal(content.cafe.interruptDialogue, 'cafe-interrupt');
+  assert.equal(content.cafe.readAcknowledgement, 'cafe-read-ack');
+
+  const unknownVariant = draft();
+  unknownVariant.cafe.reunionByPeriod = { dawn: 'missing' };
+  assert.throws(() => parseStoryContent(unknownVariant), /cafe\.reunionByPeriod\.dawn/);
+
+  const unknownPeriod = draft();
+  unknownPeriod.cafe.reunionByPeriod = { monday: 'cafe-reunion' } as never;
+  assert.throws(() => parseStoryContent(unknownPeriod), /时段应为/);
+
+  const unknownInterrupt = draft();
+  unknownInterrupt.cafe.interruptDialogue = 'missing';
+  assert.throws(() => parseStoryContent(unknownInterrupt), /cafe\.interruptDialogue/);
+
+  const unknownAck = draft();
+  unknownAck.cafe.readAcknowledgement = 'missing';
+  assert.throws(() => parseStoryContent(unknownAck), /cafe\.readAcknowledgement/);
+});
+
+test('legacy single-object guild topics normalize to per-type lists', () => {
+  const legacy = draft();
+  const parsed = parseStoryContent({
+    ...legacy,
+    cafe: {
+      ...legacy.cafe,
+      guildTopics: {
+        write: {
+          guest: 'cafe-regular',
+          label: '今天又写了一点',
+          dialogue: 'guild-writing-by-the-window',
+        },
+      },
+    },
+  });
+  assert.deepEqual(parsed.cafe.guildTopics?.write, [
+    {
+      guest: 'cafe-regular',
+      label: '今天又写了一点',
+      dialogue: 'guild-writing-by-the-window',
+    },
+  ]);
 });

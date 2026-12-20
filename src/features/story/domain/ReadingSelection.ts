@@ -107,9 +107,10 @@ export function selectCafeItem(
   candidates: ReadingCandidates,
   period: DayPeriod,
   random: () => number,
+  cast: readonly ReadingCharacterId[] = readingCharacterIds,
 ): ReadingItem | undefined {
   const weights = cafeCharacterWeights(candidates, period);
-  const available = readingCharacterIds.filter(
+  const available = cast.filter(
     (characterId) => candidates[characterId].length > 0 && weights[characterId] > 0,
   );
   if (!available.length) return undefined;

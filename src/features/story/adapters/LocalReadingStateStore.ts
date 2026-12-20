@@ -70,6 +70,9 @@ function parseCafe(value: unknown): CafePresence {
     item: cafe.item,
     selectedAt: nonNegative(cafe.selectedAt, '咖啡馆选择时间'),
     forced: boolean(cafe.forced, '咖啡馆强制标记'),
+    ...(cafe.itemOpened !== undefined && {
+      itemOpened: boolean(cafe.itemOpened, '咖啡馆已读标记'),
+    }),
   };
 }
 

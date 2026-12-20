@@ -4,8 +4,10 @@ import {
   storyGuestIds,
   storyGuildCompletions,
   type MapVisitorContent,
+  type StoryBackgroundVisual,
   type StoryCharacter,
   type StoryCodeAvatar,
+  type StoryCodeBackground,
   type StoryCodePortrait,
   type StoryContent,
   type StoryDialogue,
@@ -17,6 +19,8 @@ import {
   type StoryVisual,
 } from './StoryContent.js';
 import { findPixelCharacter } from './PixelCharacters.js';
+import { findPixelBackground } from './PixelBackgrounds.js';
+import { dayPeriods, type DayPeriod } from '../domain/ReadingSchedule.js';
 
 export const storyAssetName = /^story-[a-z0-9]+(?:-[a-z0-9]+)*\.png$/;
 
@@ -108,6 +112,17 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
 
   function avatarVisual(value: unknown, path: string): StoryVisual {
     return typeof value === 'string' ? asset(value, path) : codeAvatar(value, path);
+  }
+
+  function backgroundVisual(value: unknown, path: string): StoryBackgroundVisual {
+    if (typeof value === 'string') return asset(value, path);
+    const entry = record(value, path);
+    for (const key of Object.keys(entry))
+      if (key !== 'background') return invalid(`${path}.${key}`, '代码背景只接受 background');
+    const name = id(entry.background, path + '.background');
+    if (!findPixelBackground(name))
+      return invalid(path + '.background', `找不到代码背景「${name}」`);
+    return { background: name } satisfies StoryCodeBackground;
   }
 
   function placement(value: Record<string, unknown>, path: string): StoryPlacement {
@@ -223,7 +238,37 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       }
     }
   }
-  checkForReportChoices([firstDialogue, reunionDialogue], '窗边常客的对话');
+  function periodDialogues(value: unknown): Partial<Record<DayPeriod, string>> | undefined {
+    if (value === undefined) return undefined;
+    const entry = record(value, 'cafe.reunionByPeriod');
+    const result: Partial<Record<DayPeriod, string>> = {};
+    for (const key of Object.keys(entry)) {
+      const period = dayPeriods.find((candidate) => candidate === key);
+      if (!period)
+        return invalid(`cafe.reunionByPeriod.${key}`, '时段应为 dawn、afternoon、dusk 或 night');
+      result[period] = dialogueId(entry[key], `cafe.reunionByPeriod.${key}`);
+    }
+    return result;
+  }
+  const reunionByPeriod = periodDialogues(cafe.reunionByPeriod);
+  const interruptDialogue =
+    cafe.interruptDialogue !== undefined
+      ? dialogueId(cafe.interruptDialogue, 'cafe.interruptDialogue')
+      : undefined;
+  const readAcknowledgement =
+    cafe.readAcknowledgement !== undefined
+      ? dialogueId(cafe.readAcknowledgement, 'cafe.readAcknowledgement')
+      : undefined;
+  checkForReportChoices(
+    [
+      firstDialogue,
+      reunionDialogue,
+      ...Object.values(reunionByPeriod ?? {}),
+      ...(interruptDialogue ? [interruptDialogue] : []),
+      ...(readAcknowledgement ? [readAcknowledgement] : []),
+    ],
+    '窗边常客的对话',
+  );
 
   function guildTopics(value: unknown): NonNullable<StoryContent['cafe']['guildTopics']> {
     const topics = record(value, 'cafe.guildTopics');
@@ -232,15 +277,20 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       const path = `cafe.guildTopics.${key}`;
       const completion = storyGuildCompletions.find((candidate) => candidate === key);
       if (!completion) return invalid(path, '请选择待办、写作或整理印记');
-      const topic = record(topics[key], path);
-      const guest = storyGuestIds.find((candidate) => candidate === topic.guest);
-      if (!guest) return invalid(path + '.guest', '请选择咖啡屋已有角色');
-      const dialogue = dialogueId(topic.dialogue, path + '.dialogue');
-      for (const id of reachableDialogues([dialogue], byId)) {
-        if (byId.get(id)?.choices.some(({ kind }) => kind !== 'open-dialogue'))
-          invalid(path + '.dialogue', `对话「${id}」只能使用「进入下一段」选项`);
-      }
-      result[completion] = { guest, label: text(topic.label, path + '.label'), dialogue };
+      const entries = Array.isArray(topics[key]) ? list(topics[key], path) : [topics[key]];
+      if (!entries.length) return invalid(path, '至少保留一条话题，或整类删除');
+      result[completion] = entries.map((entry, index) => {
+        const field = Array.isArray(topics[key]) ? `${path}[${index}]` : path;
+        const topic = record(entry, field);
+        const guest = storyGuestIds.find((candidate) => candidate === topic.guest);
+        if (!guest) return invalid(field + '.guest', '请选择咖啡屋已有角色');
+        const dialogue = dialogueId(topic.dialogue, field + '.dialogue');
+        for (const id of reachableDialogues([dialogue], byId)) {
+          if (byId.get(id)?.choices.some(({ kind }) => kind !== 'open-dialogue'))
+            invalid(field + '.dialogue', `对话「${id}」只能使用「进入下一段」选项`);
+        }
+        return { guest, label: text(topic.label, field + '.label'), dialogue };
+      });
     }
     return result;
   }
@@ -326,9 +376,12 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
   return {
     version: 2,
     cafe: {
-      background: asset(cafe.background, 'cafe.background'),
+      background: backgroundVisual(cafe.background, 'cafe.background'),
       firstDialogue,
       regular: character(cafe.regular, 'cafe.regular'),
+      ...(reunionByPeriod && { reunionByPeriod }),
+      ...(interruptDialogue && { interruptDialogue }),
+      ...(readAcknowledgement && { readAcknowledgement }),
       reunion: {
         afterDialogue: reunionTrigger,
         dialogue: reunionDialogue,

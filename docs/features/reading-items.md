@@ -54,6 +54,11 @@ protyle 事件
 
 ## 选择规则
 
+生产启用角色名单暂时只有少女（`ReadingTypes.ts` 的
+`productionReadingCharacterIds`）：候选过滤、咖啡馆加权选择和地图在场都按名单
+生效，旧存档里其他角色的在场状态会在下次核对时让位给名单内角色。以下其余
+角色的规则保留在领域层，加回名单即可恢复。
+
 - 少女：情感词密度；深夜提高权重；强情感页面可触发 interrupt。
 - 旅伴：长笔记、结构失衡。
 - 羊女士：极少块数、Table/Image 密度。
@@ -63,13 +68,20 @@ protyle 事件
 地图每天本地时间 04:00 重置，未点击的角色保持原位；明确打开推荐页后进入
 2 小时或 5 个不同页面的冷却。
 
-少女也属于地图候选角色，不再只出现在咖啡馆。
+咖啡馆推荐在时段内不重选，但会记住「已读」：导演层用阅读窗口判断推荐页是否在
+选定之后被打开过（`CafePresence.itemOpened`，不新增存储），卡片随之改为
+「记得你翻过那页 / 再读一眼」，对话末尾可追加作者配置的已读回应。地图标记则
+在打开后消耗并进入冷却，两边语义各自保持。
+
+少女也属于地图候选角色，不再只出现在咖啡馆；当前名单下她是唯一的地图阅读
+邀约来源。没有推荐页时咖啡屋仍由少女招待，并提示「少女手边还没有推荐页」。
 
 ## 代码位置
 
 | 路径 | 职责 |
 | --- | --- |
 | `src/features/story/domain/ReadingWindow.ts` | 有界阅读窗口 |
+| `src/features/story/domain/ReadingTypes.ts` | 角色 ID、阅读理由与生产启用角色名单 |
 | `src/features/story/domain/ReadingSignal.ts` | 页面结构、情感和权重 |
 | `src/features/story/domain/ReadingSelection.ts` | 角色候选与加权选择 |
 | `src/features/story/domain/ReadingSchedule.ts` | 时段、04:00 日界与冷却 |

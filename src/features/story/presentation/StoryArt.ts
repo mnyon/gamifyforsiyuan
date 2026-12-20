@@ -2,7 +2,14 @@ import {
   compileCharacterAvatar,
   compileCharacterPortrait,
 } from '../application/PixelCharacters.js';
-import { isStoryCodeAvatar, type StoryVisual } from '../application/StoryContent.js';
+import { compileBackground } from '../application/PixelBackgrounds.js';
+import {
+  isStoryCodeAvatar,
+  isStoryCodeBackground,
+  type StoryBackgroundVisual,
+  type StoryVisual,
+} from '../application/StoryContent.js';
+import { pixelBackgroundSvg } from './PixelBackgroundArt.js';
 import { pixelCharacterSvg } from './PixelCharacterArt.js';
 
 export function storyAssetUrl(asset: string): string {
@@ -25,6 +32,15 @@ export function storyVisual(visual: StoryVisual, className: string): HTMLElement
     ? compileCharacterAvatar(visual.character)
     : compileCharacterPortrait(visual.character, visual.pose, visual.expression);
   return pixelCharacterSvg(art, className);
+}
+
+/** Render either a legacy PNG background or a code-drawn full-canvas scene. */
+export function storyBackground(
+  visual: StoryBackgroundVisual,
+  className: string,
+): HTMLElement | SVGSVGElement {
+  if (!isStoryCodeBackground(visual)) return storyImage(visual, className);
+  return pixelBackgroundSvg(compileBackground(visual.background), className);
 }
 
 /** Swap a rendered visual in place, returning the replacement element. */

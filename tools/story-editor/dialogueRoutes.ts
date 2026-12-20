@@ -44,9 +44,12 @@ function entrances(content: StoryContent): Entrance[] {
         const instructions = [guests[guest].label];
         if (!result.has(key)) result.set(key, { preset, dialogue: greeting, instructions });
         for (const completion of storyGuildCompletions) {
-          const topic = content.cafe.guildTopics?.[completion];
-          if (topic?.guest !== guest || result.has(completion)) continue;
-          result.set(completion, {
+          const topic = content.cafe.guildTopics?.[completion]?.find(
+            (entry) => entry.guest === guest,
+          );
+          const topicKey = `${completion}:${guest}`;
+          if (!topic || result.has(topicKey)) continue;
+          result.set(topicKey, {
             preset,
             completion,
             dialogue: topic.dialogue,

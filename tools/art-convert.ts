@@ -3,12 +3,14 @@
  * Reads an exploratory PNG, removes its flat light background, downsamples to
  * the portrait canvas and quantizes opaque pixels to a compact colour palette.
  * The emitted TypeScript module is a code-only draft for further hand/AI edits.
+ * With --background the flat-background removal and face/avatar split are
+ * skipped: the whole image becomes one full-canvas PixelBackground matrix.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { pixelToneGlyphs } from '../src/features/story/domain/PixelCharacter.js';
-import { writeModule } from './art-module-writer.js';
+import { writeBackgroundModule, writeModule } from './art-module-writer.js';
 import { matrixRows, quantize } from './art-quantize.js';
 
 interface Options {
@@ -23,13 +25,20 @@ interface Options {
   expressions: readonly { readonly id: string; readonly input: string }[];
   faceRect: readonly [number, number, number, number];
   blink?: string;
+  background: boolean;
+  name?: string;
 }
 
 function parseOptions(argv: readonly string[]): Options {
   const values = new Map<string, string>();
+  let background = false;
   for (let index = 0; index < argv.length; index++) {
     const key = argv[index];
     if (!key?.startsWith('--')) continue;
+    if (key === '--background') {
+      background = true;
+      continue;
+    }
     const value = argv[index + 1];
     if (value === undefined) throw new Error(`缺少 ${key} 的参数`);
     values.set(key.slice(2), value);
@@ -59,8 +68,8 @@ function parseOptions(argv: readonly string[]): Options {
   return {
     input: path.resolve(required('input')),
     out: path.resolve(required('out')),
-    width: numberOption('width', 192),
-    height: numberOption('height', 208),
+    width: numberOption('width', background ? 480 : 192),
+    height: numberOption('height', background ? 270 : 208),
     colors: numberOption('colors', 56),
     avatarSize: numberOption('avatar-size', 32),
     avatarCrop: [crop[0]!, crop[1]!, crop[2]!],
@@ -68,6 +77,8 @@ function parseOptions(argv: readonly string[]): Options {
     expressions,
     faceRect: [face[0]!, face[1]!, face[2]!, face[3]!],
     ...(values.get('blink') ? { blink: path.resolve(values.get('blink')!) } : {}),
+    background,
+    ...(values.get('name') ? { name: values.get('name')! } : {}),
   };
 }
 
@@ -216,76 +227,129 @@ async function extractPixels(
   }
 }
 
+/** Downsample a background exploration without transparency extraction. */
+async function extractBackgroundPixels(options: Options): Promise<number[]> {
+  const dataUrl = `data:image/png;base64,${fs.readFileSync(options.input).toString('base64')}`;
+  const browser = await chromium.launch({
+    channel: process.env.GAMIFY_BROWSER_CHANNEL || 'chrome',
+    headless: true,
+  });
+  try {
+    const page = await browser.newPage();
+    return (await page.evaluate(
+      async ({ dataUrl: source, width, height }) => {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d', { willReadFrequently: true })!;
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image, 0, 0, width, height);
+        return Array.from(context.getImageData(0, 0, width, height).data);
+      },
+      { dataUrl, width: options.width, height: options.height },
+    )) as number[];
+  } finally {
+    await browser.close();
+  }
+}
+
 const options = parseOptions(process.argv.slice(2));
 if (options.colors > pixelToneGlyphs.length)
   throw new Error(`最多支持 ${pixelToneGlyphs.length} 种颜色，当前请求 ${options.colors}`);
-const basePixels = await extractPixels(options, options.input);
-let palette = quantize(basePixels.portrait, options.colors);
-palette = [...palette].sort(
-  (a, b) =>
-    0.2126 * a.r + 0.7152 * a.g + 0.0722 * a.b - (0.2126 * b.r + 0.7152 * b.g + 0.0722 * b.b),
-);
-const glyphs = pixelToneGlyphs.slice(0, palette.length).map(({ glyph }) => glyph);
-const faceX = Math.round(options.faceRect[0] * options.width);
-const faceY = Math.round(options.faceRect[1] * options.height);
-const faceWidth = Math.round(options.faceRect[2] * options.width);
-const faceHeight = Math.round(options.faceRect[3] * options.height);
-const baseFull = matrixRows(basePixels.portrait, options.width, options.height, palette, glyphs);
-const portrait = baseFull.map((row, y) =>
-  y >= faceY && y < faceY + faceHeight
-    ? row.slice(0, faceX) + '.'.repeat(faceWidth) + row.slice(faceX + faceWidth)
-    : row,
-);
-const expressionList = options.expressions.length
-  ? options.expressions
-  : [{ id: 'quiet', input: options.input }];
-const faceParts: Record<string, readonly string[]> = {};
-const expressionIds: string[] = [];
-for (const expression of expressionList) {
-  let pixels = basePixels.portrait;
-  if (expression.input !== options.input)
-    pixels = (await extractPixels(options, expression.input)).portrait;
-  const fullRows = matrixRows(pixels, options.width, options.height, palette, glyphs);
-  faceParts[`face-${expression.id}`] = fullRows
-    .slice(faceY, faceY + faceHeight)
-    .map((row) => row.slice(faceX, faceX + faceWidth));
-  expressionIds.push(expression.id);
-}
-if (options.blink) {
-  const blinkPixels = (await extractPixels(options, options.blink)).portrait;
-  const blinkRows = matrixRows(blinkPixels, options.width, options.height, palette, glyphs);
-  faceParts['face-blink'] = blinkRows
-    .slice(faceY, faceY + faceHeight)
-    .map((row) => row.slice(faceX, faceX + faceWidth));
-}
-const avatar = matrixRows(
-  basePixels.avatar,
-  options.avatarSize,
-  options.avatarSize,
-  palette,
-  glyphs,
-);
-writeModule({
-  options,
-  palette,
-  glyphs,
-  faceRect: [faceX, faceY, faceWidth, faceHeight],
-  portrait,
-  faceParts,
-  expressionIds,
-  avatar,
-  hasBlink: Boolean(options.blink),
-});
-console.log(
-  JSON.stringify({
-    out: path.relative(path.resolve('.'), options.out),
-    width: options.width,
-    height: options.height,
-    colors: palette.length,
-    portraitRows: portrait.length,
+
+if (options.background) {
+  const pixels = await extractBackgroundPixels(options);
+  let palette = quantize(pixels, options.colors);
+  palette = [...palette].sort(
+    (a, b) =>
+      0.2126 * a.r + 0.7152 * a.g + 0.0722 * a.b - (0.2126 * b.r + 0.7152 * b.g + 0.0722 * b.b),
+  );
+  const glyphs = pixelToneGlyphs.slice(0, palette.length).map(({ glyph }) => glyph);
+  const rows = matrixRows(pixels, options.width, options.height, palette, glyphs);
+  writeBackgroundModule({ options, palette, glyphs, rows });
+  console.log(
+    JSON.stringify({
+      out: path.relative(path.resolve('.'), options.out),
+      kind: 'background',
+      width: options.width,
+      height: options.height,
+      colors: palette.length,
+      rows: rows.length,
+    }),
+  );
+} else {
+  const basePixels = await extractPixels(options, options.input);
+  let palette = quantize(basePixels.portrait, options.colors);
+  palette = [...palette].sort(
+    (a, b) =>
+      0.2126 * a.r + 0.7152 * a.g + 0.0722 * a.b - (0.2126 * b.r + 0.7152 * b.g + 0.0722 * b.b),
+  );
+  const glyphs = pixelToneGlyphs.slice(0, palette.length).map(({ glyph }) => glyph);
+  const faceX = Math.round(options.faceRect[0] * options.width);
+  const faceY = Math.round(options.faceRect[1] * options.height);
+  const faceWidth = Math.round(options.faceRect[2] * options.width);
+  const faceHeight = Math.round(options.faceRect[3] * options.height);
+  const baseFull = matrixRows(basePixels.portrait, options.width, options.height, palette, glyphs);
+  const portrait = baseFull.map((row, y) =>
+    y >= faceY && y < faceY + faceHeight
+      ? row.slice(0, faceX) + '.'.repeat(faceWidth) + row.slice(faceX + faceWidth)
+      : row,
+  );
+  const expressionList = options.expressions.length
+    ? options.expressions
+    : [{ id: 'quiet', input: options.input }];
+  const faceParts: Record<string, readonly string[]> = {};
+  const expressionIds: string[] = [];
+  for (const expression of expressionList) {
+    let pixels = basePixels.portrait;
+    if (expression.input !== options.input)
+      pixels = (await extractPixels(options, expression.input)).portrait;
+    const fullRows = matrixRows(pixels, options.width, options.height, palette, glyphs);
+    faceParts[`face-${expression.id}`] = fullRows
+      .slice(faceY, faceY + faceHeight)
+      .map((row) => row.slice(faceX, faceX + faceWidth));
+    expressionIds.push(expression.id);
+  }
+  if (options.blink) {
+    const blinkPixels = (await extractPixels(options, options.blink)).portrait;
+    const blinkRows = matrixRows(blinkPixels, options.width, options.height, palette, glyphs);
+    faceParts['face-blink'] = blinkRows
+      .slice(faceY, faceY + faceHeight)
+      .map((row) => row.slice(faceX, faceX + faceWidth));
+  }
+  const avatar = matrixRows(
+    basePixels.avatar,
+    options.avatarSize,
+    options.avatarSize,
+    palette,
+    glyphs,
+  );
+  writeModule({
+    options,
+    palette,
+    glyphs,
     faceRect: [faceX, faceY, faceWidth, faceHeight],
-    expressions: expressionIds,
+    portrait,
+    faceParts,
+    expressionIds,
+    avatar,
     hasBlink: Boolean(options.blink),
-    avatarRows: avatar.length,
-  }),
-);
+  });
+  console.log(
+    JSON.stringify({
+      out: path.relative(path.resolve('.'), options.out),
+      width: options.width,
+      height: options.height,
+      colors: palette.length,
+      portraitRows: portrait.length,
+      faceRect: [faceX, faceY, faceWidth, faceHeight],
+      expressions: expressionIds,
+      hasBlink: Boolean(options.blink),
+      avatarRows: avatar.length,
+    }),
+  );
+}

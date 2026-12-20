@@ -13,6 +13,7 @@ import {
   type MapInvitationCopy,
 } from '../../src/features/story/application/StoryContent.js';
 import { dialogueOptions } from './dialogues.js';
+import { dayPeriods } from '../../src/features/story/domain/ReadingSchedule.js';
 import {
   action,
   assetField,
@@ -23,7 +24,7 @@ import {
   textField,
   type FormContext,
 } from './form.js';
-import { avatarField, portraitField, portraitLayerField } from './visuals.js';
+import { avatarField, backgroundField, portraitField, portraitLayerField } from './visuals.js';
 
 function placementFields(layer: StoryPlacement, context: FormContext): HTMLElement {
   const placement = element('div', '', 'row');
@@ -119,7 +120,7 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
     );
   return [
     element('h2', '咖啡屋'),
-    assetField('室内背景', cafe.background, context, (value) => {
+    backgroundField('室内背景', cafe.background, context, (value) => {
       cafe.background = value;
     }),
     character(
@@ -171,6 +172,41 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
         context.render();
       }),
     ),
+    fieldset(
+      '重逢时段变体（留空沿用经典重逢）',
+      ...dayPeriods.map((period) =>
+        selectField(
+          { dawn: '清晨', afternoon: '午后', dusk: '黄昏', night: '深夜' }[period],
+          cafe.reunionByPeriod?.[period] ?? '',
+          [['', '沿用经典重逢'], ...dialogueOptions(content)],
+          (value) => {
+            if (value) (cafe.reunionByPeriod ??= {})[period] = value;
+            else if (cafe.reunionByPeriod) delete cafe.reunionByPeriod[period];
+            context.changed();
+          },
+        ),
+      ),
+    ),
+    selectField(
+      '强情感打断招呼（留空沿用普通招呼/重逢）',
+      cafe.interruptDialogue ?? '',
+      [['', '沿用普通招呼/重逢'], ...dialogueOptions(content)],
+      (value) => {
+        if (value) cafe.interruptDialogue = value;
+        else delete cafe.interruptDialogue;
+        context.changed();
+      },
+    ),
+    selectField(
+      '已读回应（留空不追加）',
+      cafe.readAcknowledgement ?? '',
+      [['', '不追加'], ...dialogueOptions(content)],
+      (value) => {
+        if (value) cafe.readAcknowledgement = value;
+        else delete cafe.readAcknowledgement;
+        context.changed();
+      },
+    ),
     editGuildNote(cafe, context),
     editGuildTopics(content, context),
   ];
@@ -187,43 +223,45 @@ function editGuildTopics(content: StoryContent, context: FormContext): HTMLEleme
   return fieldset(
     '协会委托话题',
     ...storyGuildCompletions.map((type) => {
-      const topic = cafe.guildTopics?.[type];
-      const changeTopic = (next?: typeof topic) => {
-        if (next) (cafe.guildTopics ??= {})[type] = next;
+      const topics = cafe.guildTopics?.[type] ?? [];
+      const setTopics = (next: typeof topics) => {
+        if (next.length) (cafe.guildTopics ??= {})[type] = next;
         else if (cafe.guildTopics) delete cafe.guildTopics[type];
         context.changed();
         context.render();
       };
       return fieldset(
         `${labels[type]}印记`,
-        ...(topic
-          ? [
-              selectField(
-                '回应角色',
-                topic.guest,
-                storyGuestIds.map((id) => [id, names[id]]),
-                (value) => {
-                  const guest = storyGuestIds.find((id) => id === value);
-                  if (!guest) return;
-                  topic.guest = guest;
-                  context.changed();
-                },
-              ),
-              textField('话题按钮文字', topic.label, (value) => {
-                topic.label = value;
-                context.changed();
-              }),
-              selectField('回应对话', topic.dialogue, dialogueOptions(content), (value) => {
-                topic.dialogue = value;
-                context.changed();
-              }),
-              action('移除话题', () => changeTopic()),
-            ]
-          : [
-              action('添加话题', () =>
-                changeTopic({ guest: 'cafe-regular', label: '', dialogue: '' }),
-              ),
-            ]),
+        ...topics.flatMap((topic, index) => [
+          selectField(
+            `回应角色 ${index + 1}`,
+            topic.guest,
+            storyGuestIds.map((id) => [id, names[id]]),
+            (value) => {
+              const guest = storyGuestIds.find((id) => id === value);
+              if (!guest) return;
+              topic.guest = guest;
+              context.changed();
+            },
+          ),
+          textField(`话题按钮文字 ${index + 1}`, topic.label, (value) => {
+            topic.label = value;
+            context.changed();
+          }),
+          selectField(
+            `回应对话 ${index + 1}`,
+            topic.dialogue,
+            dialogueOptions(content),
+            (value) => {
+              topic.dialogue = value;
+              context.changed();
+            },
+          ),
+          action(`移除话题 ${index + 1}`, () => setTopics(topics.filter((_, i) => i !== index))),
+        ]),
+        action('添加话题', () =>
+          setTopics([...topics, { guest: 'cafe-regular', label: '', dialogue: '' }]),
+        ),
       );
     }),
   );

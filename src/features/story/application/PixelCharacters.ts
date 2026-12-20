@@ -13,9 +13,9 @@ import {
   type PixelCharacter,
   type PixelPalette,
 } from '../domain/PixelCharacter.js';
-import { cafeRegular } from './characters/cafeRegular.js';
+import { cafeRegularV2 } from './characters/cafeRegularV2.js';
 
-const registry: readonly PixelCharacter[] = [cafeRegular];
+const registry: readonly PixelCharacter[] = [cafeRegularV2];
 for (const character of registry) validatePixelCharacter(character);
 
 export const pixelCharacters: readonly PixelCharacter[] = registry;

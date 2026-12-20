@@ -1,4 +1,5 @@
 import { mapVisitorIds } from '../domain/StoryProgress.js';
+import type { DayPeriod } from '../domain/ReadingSchedule.js';
 import type { ReadingCharacterId, ReadingItem } from '../domain/ReadingTypes.js';
 
 export interface StoryPlacement {
@@ -25,6 +26,19 @@ export interface StoryCodeAvatar {
 export type StoryCodeVisual = StoryCodePortrait | StoryCodeAvatar;
 export type StoryVisual = string | StoryCodeVisual;
 export type StoryPortraitVisual = string | StoryCodePortrait;
+
+/** Reference to a code-drawn full-canvas background, dual-tracked with PNG names. */
+export interface StoryCodeBackground {
+  background: string;
+}
+
+export type StoryBackgroundVisual = string | StoryCodeBackground;
+
+export function isStoryCodeBackground(
+  visual: StoryBackgroundVisual,
+): visual is StoryCodeBackground {
+  return typeof visual !== 'string';
+}
 
 export interface StoryPixelLayer extends StoryPlacement, StoryCodePortrait {}
 export type StoryLayer = StoryAssetLayer | StoryPixelLayer;
@@ -99,7 +113,7 @@ export interface StoryGuest extends StoryCharacter {
 }
 
 export interface StoryRoomView {
-  background: string;
+  background: StoryBackgroundVisual;
   props: readonly StoryLayer[];
   guests: readonly StoryGuest[];
   guildNote?: StoryRoomNote;
@@ -179,9 +193,15 @@ export interface MapVisitorContent {
 export interface StoryContent {
   version: 2;
   cafe: {
-    background: string;
+    background: StoryBackgroundVisual;
     firstDialogue: string;
     regular: StoryCharacter;
+    /** Optional period-specific reunion dialogues; empty periods fall back to `reunion.dialogue`. */
+    reunionByPeriod?: Partial<Record<DayPeriod, string>>;
+    /** Optional greeting used when a strong emotional interrupt forces the visit. */
+    interruptDialogue?: string;
+    /** Optional single-beat dialogue appended after the recommended page was read. */
+    readAcknowledgement?: string;
     reunion: {
       afterDialogue: string;
       dialogue: string;
@@ -189,7 +209,7 @@ export interface StoryContent {
       props: StoryLayer[];
     };
     guildNote?: StoryRoomNote;
-    guildTopics?: Partial<Record<StoryGuildCompletion, StoryGuildTopic>>;
+    guildTopics?: Partial<Record<StoryGuildCompletion, StoryGuildTopic[]>>;
   };
   sheep: MapVisitorContent;
   partner: MapVisitorContent;
