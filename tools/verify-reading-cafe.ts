@@ -72,10 +72,25 @@ export async function verifyReadingCafe(
   await lamp.waitFor();
   assert.equal(await lamp.locator('svg.story-lamp-icon').count(), 1);
   assert.equal(await page.locator('.cafe-entry svg.cafe-lamp-icon').count(), 1);
+  await page.mouse.move(0, 0);
+  const lampGlow = lamp.locator('.story-lamp__glow');
+  const lampTransform = (element: Element) => getComputedStyle(element).transform;
+  assert.equal(await lampGlow.evaluate((glow) => getComputedStyle(glow).opacity), '0');
+  assert.equal(await lamp.evaluate(lampTransform), 'none');
+  assert.notEqual(
+    await page
+      .locator('.cafe-lamp-icon .story-lamp__glow')
+      .evaluate((glow) => getComputedStyle(glow).opacity),
+    '0',
+  );
+  await lamp.screenshot({ path: path.join(previewDirectory, 'story-lamp-idle.png') });
   await lamp.hover();
   const lampLabel = lamp.locator('.story-lamp-label');
   await page.waitForTimeout(300);
   assert.equal(await lampLabel.evaluate((label) => getComputedStyle(label).opacity), '1');
+  assert.equal(await lampGlow.evaluate((glow) => getComputedStyle(glow).opacity), '1');
+  assert.equal(await lamp.evaluate(lampTransform), 'none');
+  await lamp.screenshot({ path: path.join(previewDirectory, 'story-lamp-lit.png') });
   await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-entry.png') });
   const desktopViewport = page.viewportSize();
   assert.ok(desktopViewport);

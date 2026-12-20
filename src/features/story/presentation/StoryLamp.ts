@@ -4,6 +4,9 @@
  * The whole lamp is mirrored horizontally so the pole hugs the right-hand
  * dock while the lantern reaches into the screen; the hover label stays on
  * the screen side via CSS.
+ * Lit parts (glow, cone, glass, filament) are classed so the desktop entry
+ * can stay dark until hover/focus, while the small mobile button icon keeps
+ * its steady glow.
  */
 export function storyLampIcon(idPrefix = 'story-lamp', className = 'story-lamp-icon'): string {
   const glow = `${idPrefix}-glow`;
@@ -42,8 +45,11 @@ export function storyLampIcon(idPrefix = 'story-lamp', className = 'story-lamp-i
   <path d="M56 13 V21" stroke="#3b2a38" stroke-width="1.6"/>
   <path d="M56 18 H63" stroke="#3b2a38" stroke-width="1.4"/>
   <rect x="56" y="21" width="14" height="2.6" rx="1" fill="#2a1d2b"/>
-  <path d="M55 24 H71 L68 38 H58 Z" fill="url(#${glass})" stroke="#2a1d2b" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="M59 26 V36" stroke="#fff7d6" stroke-width="1.2" opacity="0.7"/>
+  <path d="M55 24 H71 L68 38 H58 Z" fill="#3b2d35"/>
+  <path d="M58 26 L57.4 35.5" stroke="#6b535d" stroke-width="0.9" opacity="0.55"/>
+  <path class="story-lamp__glass" d="M55 24 H71 L68 38 H58 Z" fill="url(#${glass})"/>
+  <path d="M55 24 H71 L68 38 H58 Z" fill="none" stroke="#2a1d2b" stroke-width="1.8" stroke-linejoin="round"/>
+  <path class="story-lamp__filament" d="M59 26 V36" stroke="#fff7d6" stroke-width="1.2"/>
   <rect x="57.5" y="37" width="11" height="2.4" rx="1" fill="#2a1d2b"/>
   <path d="M61 40 H65 L63 44 Z" fill="#2a1d2b"/>
   <path d="M31 14 V23 M43 14 V23" stroke="#4b3445" stroke-width="1.2"/>

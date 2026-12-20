@@ -11,10 +11,7 @@
   background: transparent;
   box-shadow: none;
   filter: drop-shadow(0 4px 9px #130d16b8);
-  transform-origin: bottom right;
-  transition:
-    transform 160ms ease,
-    filter 160ms ease;
+  transition: filter 220ms ease;
 }
 .story-lamp-icon {
   display: block;
@@ -28,6 +25,31 @@
 }
 .story-lamp__cone {
   animation: story-lamp-cone 5.6s ease-in-out infinite;
+}
+/* Desktop entry only: dark until hover/focus, then fade the light in.
+   The small icon inside the mobile "去咖啡屋" button keeps its steady glow. */
+.story-lamp .story-lamp__glow,
+.story-lamp .story-lamp__cone {
+  animation: none;
+}
+.story-lamp .story-lamp__glow,
+.story-lamp .story-lamp__cone,
+.story-lamp .story-lamp__glass,
+.story-lamp .story-lamp__filament {
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.story-lamp:hover .story-lamp__glow,
+.story-lamp:focus-visible .story-lamp__glow,
+.story-lamp:hover .story-lamp__cone,
+.story-lamp:focus-visible .story-lamp__cone,
+.story-lamp:hover .story-lamp__glass,
+.story-lamp:focus-visible .story-lamp__glass {
+  opacity: 1;
+}
+.story-lamp:hover .story-lamp__filament,
+.story-lamp:focus-visible .story-lamp__filament {
+  opacity: 0.7;
 }
 .story-lamp-label {
   position: absolute;
@@ -51,8 +73,7 @@
 }
 .story-lamp:hover,
 .story-lamp:focus-visible {
-  transform: translateY(-2px) scale(1.04);
-  filter: drop-shadow(0 5px 14px #ffbd6980) brightness(1.1);
+  filter: drop-shadow(0 5px 14px #ffbd6980);
 }
 .story-lamp:hover .story-lamp-label,
 .story-lamp:focus-visible .story-lamp-label {
@@ -86,6 +107,14 @@
   .story-lamp__glow,
   .story-lamp__cone {
     animation: none;
+  }
+  .story-lamp,
+  .story-lamp .story-lamp__glow,
+  .story-lamp .story-lamp__cone,
+  .story-lamp .story-lamp__glass,
+  .story-lamp .story-lamp__filament,
+  .story-lamp-label {
+    transition: none;
   }
 }
 .story-room {
