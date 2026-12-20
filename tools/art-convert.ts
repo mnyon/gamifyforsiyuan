@@ -95,7 +95,7 @@ async function extractPixels(
     const page = await browser.newPage();
     await page.evaluate('globalThis.__name = (fn) => fn;');
     return (await page.evaluate(
-      async ({ dataUrl: source, width, height, avatarSize, avatarCrop, tolerance }) => {
+      async ({ dataUrl: source, width, height, avatarSize, avatarCrop, tolerance, faceRect }) => {
         const image = new Image();
         image.src = source;
         await image.decode();
@@ -174,12 +174,25 @@ async function extractPixels(
         // the exact backdrop colour; clear only near-exact matches globally so
         // warm cream blouse/skin highlights are preserved.
         const pocketLimit = Math.min(tolerance, 15);
+        const faceLeft = faceRect[0];
+        const faceTop = faceRect[1];
+        const faceRight = faceLeft + faceRect[2];
+        const faceBottom = faceTop + faceRect[3];
         for (let y = 0; y < fullHeight; y++) {
           for (let x = 0; x < fullWidth; x++) {
             const normalizedX = x / fullWidth;
             const normalizedY = y / fullHeight;
             // Keep cream blouse, collar and book pages in the lower centre intact.
             if (normalizedX > 0.3 && normalizedX < 0.82 && normalizedY > 0.57) continue;
+            // Keep teeth/eye whites inside the face rect intact; they share the
+            // backdrop cream and would otherwise be punched into transparent holes.
+            if (
+              normalizedX > faceLeft &&
+              normalizedX < faceRight &&
+              normalizedY > faceTop &&
+              normalizedY < faceBottom
+            )
+              continue;
             const index = (y * fullWidth + x) * 4;
             const dr = data[index]! - background[0]!;
             const dg = data[index + 1]! - background[1]!;
@@ -220,6 +233,7 @@ async function extractPixels(
         avatarSize: options.avatarSize,
         avatarCrop: options.avatarCrop,
         tolerance: options.tolerance,
+        faceRect: options.faceRect,
       },
     )) as { portrait: number[]; avatar: number[] };
   } finally {

@@ -1,6 +1,9 @@
 /**
  * Side-view iron streetlamp used by the desktop cafe entry and reused inside
  * the mobile "去咖啡屋" button. Pure inline SVG; no bitmap assets.
+ * The whole lamp is mirrored horizontally so the pole hugs the right-hand
+ * dock while the lantern reaches into the screen; the hover label stays on
+ * the screen side via CSS.
  */
 export function storyLampIcon(idPrefix = 'story-lamp', className = 'story-lamp-icon'): string {
   const glow = `${idPrefix}-glow`;
@@ -24,6 +27,7 @@ export function storyLampIcon(idPrefix = 'story-lamp', className = 'story-lamp-i
       <stop offset="100%" stop-color="#e79a52"/>
     </linearGradient>
   </defs>
+  <g transform="translate(76 0) scale(-1 1)">
   <ellipse class="story-lamp__glow" cx="59" cy="32" rx="34" ry="34" fill="url(#${glow})"/>
   <path class="story-lamp__cone" d="M53 43 H67 L78 102 H31 Z" fill="url(#${cone})"/>
   <ellipse cx="17" cy="103" rx="13" ry="3.2" fill="#130d16" opacity="0.6"/>
@@ -49,5 +53,6 @@ export function storyLampIcon(idPrefix = 'story-lamp', className = 'story-lamp-i
   <path d="M41.5 28.5 H43.5 A1.8 1.8 0 0 1 41.5 32" fill="none" stroke="#ffe4ae" stroke-width="1.3"/>
   <path d="M33 35.5 H42" stroke="#ffd694" stroke-width="1.2" stroke-linecap="round"/>
   <path d="M36 25.5 C34.8 24.5 37.2 23.8 36 22.6 M39 25.5 C37.8 24.5 40.2 23.8 39 22.6" fill="none" stroke="#ffe4ae" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/>
+  </g>
 </svg>`;
 }

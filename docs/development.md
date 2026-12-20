@@ -44,6 +44,8 @@ npm run character:preview
 
 高精度探索稿转矩阵草稿使用 `npm run art:convert -- --input <png> --out <ts> --width 192 --height 208 --colors 56`；整幅背景加 `--background`（默认 480×270，不移除背景、不拆五官），例如 `npm run art:convert -- --background --input <png> --out src/features/story/application/backgrounds/cafeNight.ts --width 480 --height 270 --colors 56 --name 雨夜咖啡屋`。参考图与探索稿放在 Git 忽略的 `.local/art-references/`，转换器元数据写到 `.local/art-references/conversions/`。画风规范见 `.codex/skills/pixel-character-art/SKILL.md`。
 
+矩阵体检与修像素用 `npm run art:audit`：紧凑报告五官/头像部件内部的封闭透明洞与孤立深色点（附相邻色位建议），不需要把整张矩阵读进上下文；`npm run art:audit -- --fix --file <ts> --edits <json>` 按 `{part,x,y,glyph}` 列表逐像素外科手术式修改。转换器的口袋清除步骤已把五官矩形纳入保护区，避免牙齿/眼白因与背景同色被误清成透明洞。
+
 语义优先布局的开发预览：
 
 ```sh

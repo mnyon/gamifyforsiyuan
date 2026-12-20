@@ -77,6 +77,13 @@ export async function verifyReadingCafe(
   await page.waitForTimeout(300);
   assert.equal(await lampLabel.evaluate((label) => getComputedStyle(label).opacity), '1');
   await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-entry.png') });
+  const desktopViewport = page.viewportSize();
+  assert.ok(desktopViewport);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page
+    .locator('.cafe-entry')
+    .screenshot({ path: path.join(previewDirectory, 'story-lamp-mobile.png') });
+  await page.setViewportSize(desktopViewport);
   await lamp.click();
   await room.getByRole('button', { name: '和少女聊聊' }).waitFor();
   await room.getByRole('button', { name: '和少女聊聊' }).click();

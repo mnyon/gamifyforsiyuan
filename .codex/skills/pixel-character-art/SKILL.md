@@ -104,5 +104,6 @@ description: 创作、重画、细化或验收 Habitica 剧情角色的代码像
 - [ ] 混合分层槽位清楚，切换表情只改变五官小层，呼吸与眨眼工作正常。
 - [ ] 预览页与真实咖啡屋显示无透明缝、孤立噪点、遮挡错误或比例异常。
 - [ ] 32×32 头像在同一画风下仍可辨认。
+- [ ] `npm run art:audit` 无新增封闭透明洞/孤立深色点（脸侧发丝轮廓缝除外）；牙齿/眼白不得有透底黑点。
 - [ ] 未经用户验收不得切换默认内容；切换后旧版本预览对照仍可用。
 - [ ] `npm run check`、`npm run build`、`npm run verify:character`、`npm run verify:story`、`npm run verify:map` 全部通过。

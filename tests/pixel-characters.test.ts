@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { audit } from '../tools/pixel-audit.js';
 import {
   compilePixelAvatar,
   compilePixelPortrait,
@@ -289,4 +290,14 @@ test('the production v2 hi-bit portrait stays a valid layered 192×208 matrix wi
   const avatar = compilePixelAvatar(cafeRegularV2);
   assert.equal(avatar.width, 32);
   assert.equal(avatar.height, 32);
+});
+
+test('face and avatar parts keep transparency only in the authored hair-gap band', () => {
+  // The diagonal face/hair silhouette gap is intentional; any other enclosed
+  // hole or stray dark pixel inside face/avatar parts is a conversion artifact.
+  const findings = audit(true, false);
+  const unexpected = findings.filter(
+    (finding) => !(finding.part.startsWith('face-') && finding.x >= 60 && finding.y >= 48),
+  );
+  assert.deepEqual(unexpected, []);
 });
