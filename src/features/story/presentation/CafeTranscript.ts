@@ -14,50 +14,29 @@ export class CafeTranscript {
   private readonly earlier = document.createElement('div');
   private readonly current = document.createElement('div');
   private readonly more = cafeButton('查看上次来访', () => this.openEarlier());
-  private readonly manage = cafeButton('管理记录', () => this.toggleManagement());
   private readonly visitsToShow = new Set<string>();
   private visits: readonly CafeVisit[] = [];
-  private managing = false;
-  private pendingDelete?: HTMLButtonElement;
   private busy = false;
 
-  constructor(
-    private readonly visitId: string,
-    private readonly remove: (visitId: string, entryId?: string) => void,
-  ) {
+  constructor(private readonly visitId: string) {
     this.element.className = 'cafe-transcript';
     this.element.tabIndex = 0;
     this.element.setAttribute('role', 'region');
     this.element.setAttribute('aria-label', '来访记录');
     this.current.setAttribute('role', 'log');
     this.current.setAttribute('aria-label', '这次来访');
-    this.manage.setAttribute('aria-pressed', 'false');
     this.element.append(this.more, this.earlier, this.current);
   }
 
-  get managementControl(): HTMLButtonElement {
-    return this.manage;
-  }
-
   update(visits: readonly CafeVisit[], followLatest: boolean): void {
-    const restoreManagementFocus = this.managing && this.element.matches(':focus-within');
     this.visits = visits;
     this.render();
-    if (restoreManagementFocus) this.manage.focus({ preventScroll: true });
     if (followLatest) this.element.scrollTop = this.element.scrollHeight;
   }
 
   setBusy(busy: boolean): void {
     this.busy = busy;
-    this.manage.disabled = busy;
     for (const button of this.element.querySelectorAll('button')) button.disabled = busy;
-  }
-
-  private toggleManagement(): void {
-    this.managing = !this.managing;
-    this.manage.setAttribute('aria-pressed', String(this.managing));
-    this.manage.textContent = this.managing ? '完成管理' : '管理记录';
-    this.render();
   }
 
   private openEarlier(): void {
@@ -77,7 +56,6 @@ export class CafeTranscript {
   }
 
   private render(): void {
-    this.pendingDelete = undefined;
     this.more.hidden = !this.nextEarlier();
     this.more.disabled = this.busy;
     this.more.textContent = this.visitsToShow.size ? '查看更早的来访' : '查看上次来访';
@@ -89,22 +67,18 @@ export class CafeTranscript {
 
   private renderVisit(visit: CafeVisit, earlier: boolean): HTMLElement {
     const section = document.createElement('section');
-    if (earlier || this.managing) {
+    if (earlier) {
       const heading = document.createElement('header');
       heading.className = 'cafe-visit-date';
-      heading.textContent = earlier
-        ? new Date(visit.startedAt).toLocaleString('zh-CN')
-        : '这次来访';
-      if (earlier) section.tabIndex = -1;
-      if (this.managing)
-        heading.append(this.deleteButton('删除本次来访', () => this.remove(visit.id)));
+      heading.textContent = new Date(visit.startedAt).toLocaleString('zh-CN');
+      section.tabIndex = -1;
       section.append(heading);
     }
-    for (const entry of visit.entries) section.append(this.renderEntry(visit.id, entry));
+    for (const entry of visit.entries) section.append(this.renderEntry(entry));
     return section;
   }
 
-  private renderEntry(visitId: string, entry: CafeEntry): HTMLElement {
+  private renderEntry(entry: CafeEntry): HTMLElement {
     const row = document.createElement('div');
     row.className = 'cafe-entry-row cafe-entry-' + entry.kind;
     const text = document.createElement('p');
@@ -116,25 +90,6 @@ export class CafeTranscript {
       text.prepend(name);
     }
     row.append(text);
-    if (this.managing)
-      row.append(this.deleteButton('删除这句', () => this.remove(visitId, entry.id)));
     return row;
-  }
-
-  private deleteButton(label: string, run: () => void): HTMLButtonElement {
-    const button = cafeButton(label, () => {
-      if (this.pendingDelete === button) {
-        this.pendingDelete = undefined;
-        button.textContent = label;
-        run();
-      } else {
-        if (this.pendingDelete) this.pendingDelete.textContent = this.pendingDelete.title;
-        this.pendingDelete = button;
-        button.textContent = '确认删除';
-      }
-    });
-    button.title = label;
-    button.disabled = this.busy;
-    return button;
   }
 }

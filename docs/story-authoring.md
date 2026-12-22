@@ -111,7 +111,8 @@ npm run story:editor
 - **读与写**：「咖啡屋 → 已读回应」选择地图阅读后的承接对白。《开头那半句》使用
   `cafe.firstMapReadingLine` 作为首次地图邀约，`{title}` 会换成页名。
   最近编辑过笔记时，`cafe.writingTopic` 给玩家一个主动聊写作的入口。地图开场、
-  写作入口和空座位纸条 `cafe.reunionNote` 可在 [defaultStory.json](../src/features/story/application/defaultStory.json) 中修改。
+  写作入口和空座位来访 `cafe.reunionNote` 可在 [defaultStory.json](../src/features/story/application/defaultStory.json) 中修改；
+  阅读模式直接显示其中的第三人称旁白 `narration`，旧多角色试玩仍把同一对象当成可点击纸条。
   已读回应和写作对白正文可在编辑器「对话」页修改。
 - **表情**：每句台词的「表情图」选代码立绘对象（姿势 `bust` + 六个表情之一）。
   `surprised` 适合打断招呼，`shy-blush` 适合 confession；其余时机由你按剧情安排，

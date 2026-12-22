@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { FileFetcher } from '../src/adapters/siyuan/JsonFileStore.js';
-import {
-  cafeReplyMemoryContext,
-  sameCafeReplyMemoryContext,
-} from '../src/features/story/application/CafeMemory.js';
+import { cafeReplyMemoryContext } from '../src/features/story/application/CafeMemory.js';
 import {
   CafeJournalVisit,
   type CafeVisit,
@@ -188,5 +185,5 @@ test('the deterministic girl memory is bounded and respects deleted entries', ()
   const deleted = forgetCafeEntries([previous, current], 'previous', 'removed');
   const deletedContext = cafeReplyMemoryContext(deleted, 'current');
   assert.equal(deletedContext.memories.includes('玩家说过：不该被想起的话'), false);
-  assert.equal(sameCafeReplyMemoryContext(context, deletedContext), false);
+  assert.notDeepEqual(deletedContext, context);
 });

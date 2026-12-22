@@ -100,6 +100,43 @@ export async function verifyReadingCafe(
   await page.setViewportSize(desktopViewport);
   await lamp.click();
   await room.getByText('这边还有个空位。').waitFor();
+  const roomBox = await room.boundingBox();
+  const sceneBox = await room.locator('.story-room-scene').boundingBox();
+  const panelBox = await room.locator('.story-dialogue').boundingBox();
+  const portraitBox = await room.locator('svg.story-dialogue-portrait').boundingBox();
+  assert.ok(roomBox && sceneBox && panelBox && portraitBox);
+  const innerFrame = await room.evaluate((dialog) => ({
+    width: dialog.clientWidth,
+    height: dialog.clientHeight,
+  }));
+  assert.ok(
+    Math.abs(roomBox.width / roomBox.height - 16 / 9) < 0.03,
+    'Full-bleed cafe conversation keeps the 16:9 canvas',
+  );
+  assert.ok(
+    Math.abs(sceneBox.width - innerFrame.width) < 1 &&
+      Math.abs(sceneBox.height - innerFrame.height) < 1,
+    'Cafe scene fills the conversation frame',
+  );
+  assert.ok(
+    panelBox.x + panelBox.width <= roomBox.x + roomBox.width &&
+      roomBox.x + roomBox.width - (panelBox.x + panelBox.width) <= 4 &&
+      panelBox.width / roomBox.width > 0.34 &&
+      panelBox.width / roomBox.width < 0.41,
+    'Conversation sits as an inset panel on the right',
+  );
+  assert.ok(
+    portraitBox.x + portraitBox.width <= panelBox.x + 1,
+    'Dialogue panel leaves the girl visible on the left',
+  );
+  const suggestions = room.getByRole('group', { name: '建议回应' });
+  assert.equal(await suggestions.getByRole('button', { name: '再坐一会儿' }).isVisible(), true);
+  assert.equal(await suggestions.getByRole('button', { name: '安静坐一会儿' }).isVisible(), true);
+  assert.equal(await room.getByRole('button', { name: '管理记录' }).count(), 0);
+  assert.equal(await room.getByRole('button', { name: '用思源 AI 回应' }).count(), 0);
+  assert.equal(await room.getByRole('button', { name: '收起对话' }).count(), 0);
+  assert.equal(await room.getByRole('button', { name: '和少女聊聊' }).count(), 0);
+  assert.equal(await room.getByText(/会保存在思源工作空间/).count(), 0);
   await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-reading-girl.png') });
   await room.getByRole('button', { name: '出门' }).click();
 
@@ -166,7 +203,6 @@ export async function verifyReadingCafe(
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await room.getByText('早啊。雨还没停，窗边的位子我刚擦过。').waitFor();
   await room.getByText('我记得你说过，再坐一会儿。今天我也想见你。').waitFor();
-  await room.getByRole('button', { name: '收起对话' }).click();
   await room.getByRole('button', { name: '出门' }).click();
 
   await setPresence({ ...presence('cafe-regular'), forced: true });
@@ -177,7 +213,6 @@ export async function verifyReadingCafe(
     await room.locator('svg.story-dialogue-portrait').getAttribute('data-expression'),
     'surprised',
   );
-  await room.getByRole('button', { name: '收起对话' }).click();
   await room.getByRole('button', { name: '出门' }).click();
 
   await setPresence({
@@ -218,17 +253,23 @@ export async function verifyReadingCafe(
   await room.getByRole('button', { name: '出门' }).click();
 
   await page.getByRole('button', { name: '去咖啡屋' }).click();
-  const note = room.getByRole('button', { name: '读窗边的纸条' });
-  await note.waitFor();
+  const narration = room.locator('.cafe-narration');
+  await narration.getByText(/窗边空着，灯还亮着/).waitFor();
+  assert.equal(await room.getByRole('button', { name: '读窗边的纸条' }).count(), 0);
   assert.equal(await room.getByRole('button', { name: '和少女聊聊' }).count(), 0);
-  await note.click();
-  await room.getByText(/我把窗边那盏灯留到了打烊/).waitFor();
-  await room.getByRole('button', { name: '放回便笺' }).click();
+  assert.equal(await room.locator('svg.story-dialogue-portrait').count(), 0);
+  assert.equal(await room.getByRole('textbox').count(), 0);
+  assert.equal(await room.locator('.cafe-narration button').count(), 0);
+  assert.equal(
+    await narration.locator('.cafe-narration-text').innerText(),
+    '窗边空着，灯还亮着。她像是刚离开不久，却把说好再等一会儿的那盏灯，一直留到了打烊。',
+  );
+  await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-narration.png') });
   await room.getByRole('button', { name: '出门' }).click();
 
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await room.getByRole('textbox', { name: '对少女说' }).waitFor();
-  assert.equal(await note.count(), 0);
+  assert.equal(await room.locator('.cafe-narration').count(), 0);
   await room.getByRole('button', { name: '出门' }).click();
 
   await setPresence({ ...presence('cafe-regular'), item: null });
@@ -318,18 +359,28 @@ async function verifyCafeJournal(page: Page, remount: () => Promise<unknown>): P
   const leave = room.getByRole('button', { name: '出门' });
   const input = room.getByRole('textbox', { name: '对少女说' });
   const transcript = room.getByRole('region', { name: '来访记录' });
+  const suggestions = room.getByRole('group', { name: '建议回应' });
   const playerLine = '我把故事的最后一句改了三次。\n后来还是用了第一句。';
   await enter.click();
   await input.fill(playerLine);
-  await room.getByRole('button', { name: '说出来' }).click();
+  await room.getByRole('button', { name: '发送', exact: true }).click();
   await transcript.getByText(/我把故事的最后一句改了三次/).waitFor();
-  await room.getByRole('button', { name: '安静坐一会儿' }).click();
+  await transcript.getByText(/她记得这轮附带的 \d+ 句和 \d+ 条记忆。/).waitFor();
+  await suggestions.getByRole('button', { name: '安静坐一会儿' }).click();
   await transcript.getByText(/你们一起听了一会儿窗外的雨/).waitFor();
-  await room.getByRole('button', { name: '再坐一会儿' }).click();
+  assert.equal(await suggestions.getByRole('button', { name: '安静坐一会儿' }).count(), 0);
+  await suggestions.getByRole('button', { name: '再坐一会儿' }).click();
   await transcript.getByText(/窗上的水会把路灯拉得很长/).waitFor();
-  await room.getByRole('button', { name: '收起对话' }).click();
-  await room.getByRole('button', { name: '和少女聊聊' }).click();
+  await suggestions.getByRole('button', { name: '继续', exact: true }).click();
+  await transcript.getByText(/以前我总等到最后一盏灯灭了才走/).waitFor();
+  assert.equal(
+    (await transcript.locator('.cafe-entry-player').allTextContents()).includes('你继续'),
+    false,
+  );
   assert.equal(await transcript.getByText(/窗上的水会把路灯拉得很长/).count(), 1);
+  assert.equal(await room.getByRole('button', { name: '收起对话' }).count(), 0);
+  assert.equal(await room.getByRole('button', { name: '和少女聊聊' }).count(), 0);
+  assert.equal(await room.getByRole('button', { name: '管理记录' }).count(), 0);
   await leave.click();
 
   await remount();
@@ -340,21 +391,15 @@ async function verifyCafeJournal(page: Page, remount: () => Promise<unknown>): P
   const oldVisit = transcript.locator('section').filter({ hasText: '窗上的水会把路灯拉得很长' });
   const playerRow = oldVisit.locator('.cafe-entry-row').filter({ hasText: '改了三次' });
   assert.match(await playerRow.innerText(), /改了三次。\n后来还是用了第一句/);
-  await room.getByRole('button', { name: '管理记录' }).click();
-  await playerRow.getByRole('button', { name: '删除这句' }).click();
-  await playerRow.getByRole('button', { name: '确认删除' }).click();
-  await playerRow.waitFor({ state: 'detached' });
-  await oldVisit.getByRole('button', { name: '删除本次来访' }).click();
-  await oldVisit.getByRole('button', { name: '确认删除' }).click();
-  await oldVisit.waitFor({ state: 'detached' });
-  await memory.waitFor({ state: 'detached' });
+  assert.equal(await oldVisit.getByRole('button').count(), 0);
+  assert.equal(await room.getByRole('button', { name: '管理记录' }).count(), 0);
   await leave.click();
 
   await remount();
   await enter.click();
   await transcript.getByRole('button', { name: '查看上次来访' }).click();
-  assert.equal(await memory.count(), 0);
-  assert.equal(await transcript.getByText(/我把故事的最后一句改了三次/).count(), 0);
+  await transcript.getByRole('button', { name: '查看更早的来访' }).click();
+  assert.equal(await transcript.getByText(/我把故事的最后一句改了三次/).count(), 1);
   await leave.click();
 }
 
@@ -363,38 +408,32 @@ async function verifyCafeReply(page: Page, remount: () => Promise<unknown>): Pro
   const room = page.getByRole('dialog', { name: '咖啡屋' });
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   const input = room.getByRole('textbox', { name: '对少女说' });
-  const useAI = room.getByRole('button', { name: '用思源 AI 回应' });
-  const review = room.getByRole('group', { name: '确认发送给思源 AI' });
   const transcript = room.getByRole('region', { name: '来访记录' });
-  const attach = review.getByRole('checkbox', { name: '附上少女记忆' });
-  const send = review.getByRole('button', { name: '确认发送' });
+  const send = room.getByRole('button', { name: '发送', exact: true });
+  assert.equal(await room.getByRole('button', { name: '用思源 AI 回应' }).count(), 0);
+  assert.equal(await room.getByRole('checkbox', { name: '附上少女记忆' }).count(), 0);
+  assert.equal(await room.getByRole('group', { name: '确认发送给思源 AI' }).count(), 0);
   await input.fill('模拟服务不可用');
-  await useAI.click();
-  assert.equal(await attach.isChecked(), true);
-  assert.equal(await transcript.getByText('模拟服务不可用').count(), 0);
   await send.click();
   await room
     .getByRole('status')
-    .getByText(/这一轮没有收到回复/)
+    .getByText(/原话还留在输入框里/)
     .waitFor();
   assert.equal(await input.inputValue(), '模拟服务不可用');
-  await review.getByRole('button', { name: '返回编辑' }).click();
-  await room.getByRole('button', { name: '说出来' }).click();
-  await transcript.getByText('模拟服务不可用').waitFor();
+  assert.equal(await transcript.getByText('模拟服务不可用').count(), 0);
 
   await input.fill('我想读一首诗。');
-  await useAI.click();
   await send.click();
+  await transcript.getByText('我想读一首诗。').waitFor();
   await transcript.getByText(/她记得这轮附带的 \d+ 句和 \d+ 条记忆。/).waitFor();
+  assert.equal(await input.inputValue(), '');
 
   await room.getByRole('button', { name: '出门' }).click();
   await remount();
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await input.fill('接着聊吧。');
-  await useAI.click();
-  assert.equal(await attach.isChecked(), true);
-  await review.getByText(/【记忆】/).waitFor();
   await send.click();
+  await transcript.getByText('接着聊吧。').waitFor();
   await transcript.getByText(/她记得这轮附带的 \d+ 句和 \d+ 条记忆。/).waitFor();
   await room.getByRole('button', { name: '出门' }).click();
 }

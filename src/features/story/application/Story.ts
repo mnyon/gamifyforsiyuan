@@ -203,7 +203,7 @@ export class Story {
       showNote = isDue(progress);
       return showNote ? completeConversation(progress, visitId) : progress;
     });
-    return showNote ? { ...view, guests: [], note } : view;
+    return showNote ? { ...view, guests: [], narration: note.narration ?? note.text } : view;
   }
 
   async rememberReadingDialogue(dialogue: StoryConversation): Promise<void> {

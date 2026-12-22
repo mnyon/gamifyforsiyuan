@@ -156,7 +156,7 @@ test('recent writing offers an optional topic that is remembered after the last 
   assert.equal(story.talkReading('cafe-regular', writing)?.writingTopic, undefined);
 });
 
-test('finishing the reunion offers one visit with a note in place of the girl', async () => {
+test('finishing the reunion offers one narration-only visit in place of the girl', async () => {
   const story = new Story(store(reunited), DEFAULT_STORY_CONTENT, () => ({
     guildCommissionCompleted: true,
     guildCompletedTypes: [],
@@ -167,9 +167,14 @@ test('finishing the reunion offers one visit with a note in place of the girl', 
   await story.rememberReadingDialogue(reunion);
   const emptyVisit = await story.enterReadingRoom(girl);
   assert.deepEqual(emptyVisit.guests, []);
-  assert.equal(emptyVisit.note?.label, '读窗边的纸条');
+  assert.equal(emptyVisit.note, undefined);
+  assert.equal(
+    emptyVisit.narration,
+    '窗边空着，灯还亮着。她像是刚离开不久，却把说好再等一会儿的那盏灯，一直留到了打烊。',
+  );
   const later = await story.enterReadingRoom(girl);
   assert.equal(later.guests[0]?.id, 'cafe-regular');
+  assert.equal(later.narration, undefined);
   assert.equal(later.note, undefined);
 });
 

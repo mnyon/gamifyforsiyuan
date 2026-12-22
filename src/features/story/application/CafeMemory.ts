@@ -51,18 +51,3 @@ export function cafeReplyMemoryContext(
   const memories = [...choices, ...spoken].slice(0, LONG_TERM_MEMORY_LIMIT);
   return { scene, memories };
 }
-
-export function sameCafeReplyMemoryContext(
-  first: CafeReplyMemoryContext,
-  second: CafeReplyMemoryContext,
-): boolean {
-  return (
-    first.scene.length === second.scene.length &&
-    first.scene.every((line, index) => {
-      const other = second.scene[index];
-      return !!other && line.author === other.author && line.text === other.text;
-    }) &&
-    first.memories.length === second.memories.length &&
-    first.memories.every((memory, index) => memory === second.memories[index])
-  );
-}

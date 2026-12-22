@@ -124,7 +124,8 @@ export class StoryRoom {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      if (!this.dialogue.hidden) this.closeDialogue();
+      if (!this.room.classList.contains('story-room-conversing') && !this.dialogue.hidden)
+        this.closeDialogue();
       else this.room.close();
     };
     this.room.onclose = () => {
@@ -221,11 +222,13 @@ export class StoryRoom {
     }
     for (const guest of view.guests) {
       if (this.readingMode) {
+        if (guest.id === 'cafe-regular' && this.actions.cafeJournal) {
+          this.openCafeConversation(guest, this.actions.cafeJournal);
+          continue;
+        }
         const label = guest.name ? `和${guest.name}聊聊` : guest.label;
         const control = button(label, '', () => this.talk(guest, control));
         this.guestActions.append(control);
-        if (guest.id === 'cafe-regular' && this.actions.cafeJournal)
-          this.openCafeConversation(guest, control, this.actions.cafeJournal);
         continue;
       }
       const sprite = storyVisual(storyLayerVisual(guest.art), 'story-guest-art');
@@ -244,6 +247,7 @@ export class StoryRoom {
       place(control, note);
       this.scene.append(control);
     }
+    if (view.narration) this.showNarration(view.narration);
     const guest = view.guests[0];
     if (hostChanged && guest && !this.cafeConversation)
       this.addReadingNote(`这次在屋里的是${guest.name ?? '另一位客人'}。`);
@@ -251,7 +255,7 @@ export class StoryRoom {
 
   private talk(guest: StoryGuest, control: HTMLButtonElement): void {
     if (this.readingMode && guest.id === 'cafe-regular' && this.actions.cafeJournal) {
-      this.openCafeConversation(guest, control, this.actions.cafeJournal, true);
+      this.openCafeConversation(guest, this.actions.cafeJournal, true);
       return;
     }
     this.closeDialogue(false);
@@ -273,16 +277,11 @@ export class StoryRoom {
     }
   }
 
-  private openCafeConversation(
-    guest: StoryGuest,
-    control: HTMLButtonElement,
-    journal: CafeJournalStore,
-    focus = false,
-  ): void {
+  private openCafeConversation(guest: StoryGuest, journal: CafeJournalStore, focus = false): void {
     const existing = this.cafeConversation;
     const opening = existing ? undefined : this.actions.talk?.(guest.id, this.presence);
     if (!existing && !opening) return;
-    this.dialogueOrigin = control;
+    this.dialogueOrigin = undefined;
     const conversation =
       existing ??
       new CafeConversation(
@@ -292,7 +291,6 @@ export class StoryRoom {
           if (this.dialogue.contains(conversation.element) && this.room.open)
             this.showSpeaker(guest, undefined, sprite);
         },
-        () => this.closeDialogue(),
         this.cafeDraft,
         this.actions.cafeReply,
       );
@@ -304,6 +302,21 @@ export class StoryRoom {
     this.guestActions.hidden = true;
     if (opening) conversation.start(opening, !this.presence?.forced);
     else conversation.restore(focus);
+  }
+
+  private showNarration(text: string): void {
+    this.room.classList.add('story-room-conversing');
+    this.dialogue.setAttribute('aria-label', '旁白');
+    const narration = document.createElement('article');
+    narration.className = 'cafe-narration';
+    narration.setAttribute('aria-label', '旁白');
+    const paragraph = document.createElement('p');
+    paragraph.className = 'cafe-narration-text';
+    paragraph.textContent = text;
+    narration.append(paragraph);
+    this.dialogue.replaceChildren(narration);
+    this.dialogue.hidden = false;
+    this.guestActions.hidden = true;
   }
 
   private addReadingNote(text: string): void {
