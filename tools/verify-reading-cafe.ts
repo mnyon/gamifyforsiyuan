@@ -137,7 +137,17 @@ export async function verifyReadingCafe(
   assert.equal(await room.getByRole('button', { name: '收起对话' }).count(), 0);
   assert.equal(await room.getByRole('button', { name: '和少女聊聊' }).count(), 0);
   assert.equal(await room.getByText(/会保存在思源工作空间/).count(), 0);
+  assert.equal(await room.getByRole('button', { name: '看全景' }).isVisible(), true);
   await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-reading-girl.png') });
+  await room.getByRole('button', { name: '看全景' }).click();
+  await room.locator('.story-dialogue').waitFor({ state: 'hidden' });
+  assert.equal(await room.getByRole('button', { name: '继续交谈' }).isVisible(), true);
+  await room.screenshot({
+    path: path.join(previewDirectory, 'story-cafe-reading-girl-panorama.png'),
+  });
+  await room.getByRole('button', { name: '继续交谈' }).click();
+  await room.locator('.story-dialogue').waitFor({ state: 'visible' });
+  assert.equal(await room.getByRole('button', { name: '看全景' }).isVisible(), true);
   await room.getByRole('button', { name: '出门' }).click();
 
   await setPresence(presence('map-visitor'));
@@ -182,6 +192,7 @@ export async function verifyReadingCafe(
   const conversation = room.locator('.cafe-conversation');
   assert.equal(await conversation.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
   assert.equal(await room.getByRole('textbox', { name: '对少女说' }).isVisible(), true);
+  assert.equal(await room.getByRole('button', { name: '看全景' }).isVisible(), true);
   await room.screenshot({
     path: path.join(previewDirectory, 'story-cafe-reading-girl-narrow.png'),
   });
@@ -264,6 +275,7 @@ export async function verifyReadingCafe(
     await narration.locator('.cafe-narration-text').innerText(),
     '窗边空着，灯还亮着。她像是刚离开不久，却把说好再等一会儿的那盏灯，一直留到了打烊。',
   );
+  assert.equal(await room.getByRole('button', { name: '看全景' }).isVisible(), true);
   await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-narration.png') });
   await room.getByRole('button', { name: '出门' }).click();
 
@@ -381,6 +393,15 @@ async function verifyCafeJournal(page: Page, remount: () => Promise<unknown>): P
   assert.equal(await room.getByRole('button', { name: '收起对话' }).count(), 0);
   assert.equal(await room.getByRole('button', { name: '和少女聊聊' }).count(), 0);
   assert.equal(await room.getByRole('button', { name: '管理记录' }).count(), 0);
+  await input.fill('还没发出的话。');
+  const scrollBefore = await transcript.evaluate((element) => element.scrollTop);
+  await room.getByRole('button', { name: '看全景' }).click();
+  await room.locator('.story-dialogue').waitFor({ state: 'hidden' });
+  await room.getByRole('button', { name: '继续交谈' }).click();
+  await room.locator('.story-dialogue').waitFor({ state: 'visible' });
+  assert.equal(await input.inputValue(), '还没发出的话。');
+  assert.equal(await transcript.evaluate((element) => element.scrollTop), scrollBefore);
+  await input.fill('');
   await leave.click();
 
   await remount();

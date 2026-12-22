@@ -39,11 +39,99 @@
   background: linear-gradient(180deg, #211920e6, #171218f2);
   box-shadow: -14px 0 30px #100e1640;
   backdrop-filter: blur(3px);
+  transition:
+    transform 220ms ease,
+    opacity 180ms ease,
+    visibility 0s linear;
+}
+.story-room-conversing.cafe-panel-hidden .story-dialogue {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(103%);
+  pointer-events: none;
+  transition:
+    transform 220ms ease,
+    opacity 180ms ease,
+    visibility 0s linear 220ms;
 }
 .story-room-conversing .story-room-exit {
   right: auto;
   left: 10px;
   z-index: 2;
+}
+.story-room-conversing .cafe-drawer-toggle {
+  position: absolute;
+  top: 50%;
+  right: clamp(340px, 40%, 450px);
+  z-index: 4;
+  display: grid;
+  width: 30px;
+  height: 62px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #b08965a8;
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
+  color: #f1d8b4;
+  background: #211920d9;
+  box-shadow: -6px 4px 18px #100e1655;
+  transform: translate(50%, -50%);
+  transition:
+    right 220ms ease,
+    transform 220ms ease,
+    background-color 160ms ease;
+}
+.story-room-conversing .cafe-drawer-toggle[hidden] {
+  display: none;
+}
+.story-room-conversing .cafe-drawer-toggle:hover,
+.story-room-conversing .cafe-drawer-toggle:focus-visible {
+  background: #3c2b31f2;
+}
+.story-room-conversing.cafe-panel-hidden .cafe-drawer-toggle {
+  right: 0;
+  transform: translate(0, -50%);
+}
+.cafe-drawer-icon {
+  width: 12px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 220ms ease;
+}
+.story-room-conversing.cafe-panel-hidden .cafe-drawer-icon {
+  transform: rotate(180deg);
+}
+.cafe-drawer-label {
+  position: absolute;
+  right: calc(100% + 8px);
+  padding: 4px 8px;
+  border: 1px solid #b08965;
+  border-radius: 4px;
+  color: #ffefd2;
+  background: #2c202be8;
+  box-shadow: 0 4px 14px #130d16aa;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(4px);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+.cafe-drawer-toggle:hover .cafe-drawer-label,
+.cafe-drawer-toggle:focus-visible .cafe-drawer-label {
+  opacity: 1;
+  transform: none;
+}
+.cafe-drawer-toggle:focus-visible {
+  outline: 2px solid #ffd98a;
+  outline-offset: 2px;
 }
 .cafe-conversation {
   display: flex;
@@ -210,6 +298,46 @@
     border-top: 1px solid #b08965;
     border-left: 0;
     box-shadow: 0 -14px 30px #100e1640;
+  }
+  .story-room-conversing.cafe-panel-hidden .story-dialogue {
+    transform: translateY(103%);
+  }
+  .story-room-conversing .cafe-drawer-toggle {
+    top: calc(100% - min(68dvh, 560px));
+    right: 50%;
+    width: 58px;
+    height: 28px;
+    border-right: 1px solid #b08965a8;
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+    transform: translate(50%, -50%);
+    transition:
+      top 220ms ease,
+      bottom 220ms ease,
+      transform 220ms ease,
+      background-color 160ms ease;
+  }
+  .story-room-conversing.cafe-panel-hidden .cafe-drawer-toggle {
+    top: auto;
+    right: 50%;
+    bottom: 0;
+    transform: translate(50%, 0);
+  }
+  .cafe-drawer-icon {
+    transform: rotate(90deg);
+  }
+  .story-room-conversing.cafe-panel-hidden .cafe-drawer-icon {
+    transform: rotate(-90deg);
+  }
+  .cafe-drawer-label {
+    right: auto;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translate(-50%, 4px);
+  }
+  .cafe-drawer-toggle:hover .cafe-drawer-label,
+  .cafe-drawer-toggle:focus-visible .cafe-drawer-label {
+    transform: translate(-50%, 0);
   }
   .cafe-conversation {
     gap: 6px;

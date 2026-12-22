@@ -4,7 +4,6 @@ import type { CafeReply } from '../application/CafeReply.js';
 import type {
   StoryConversation,
   StoryGuest,
-  StoryPlacement,
   StoryPortraitVisual,
   StoryRoomNote,
   StoryRoomView,
@@ -13,34 +12,10 @@ import { isStoryCodeBackground, storyLayerVisual } from '../application/StoryCon
 import type { CafePresence } from '../domain/ReadingPresence.js';
 import { backgroundAmbience } from './CafeAmbience.js';
 import { CafeConversation } from './CafeConversation.js';
+import { CafeDrawerToggle } from './CafeDrawerToggle.js';
 import { storyBackground, storyVisual, updateStoryVisual } from './StoryArt.js';
 import { storyLampIcon } from './StoryLamp.js';
-
-function place(element: HTMLElement | SVGElement, layer: StoryPlacement): void {
-  element.style.left = layer.x + '%';
-  element.style.top = layer.y + '%';
-  element.style.width = layer.width + '%';
-}
-
-function button(label: string, className: string, run: () => void): HTMLButtonElement {
-  const control = document.createElement('button');
-  control.type = 'button';
-  control.className = className;
-  control.textContent = label;
-  control.onclick = run;
-  return control;
-}
-
-/** Keep the dialogue portrait announced the same way for PNG and code SVG. */
-function labelPortrait(portrait: Element, label: string): void {
-  if (portrait instanceof HTMLImageElement) {
-    portrait.alt = label;
-    return;
-  }
-  portrait.setAttribute('role', 'img');
-  portrait.setAttribute('aria-label', label);
-  portrait.removeAttribute('aria-hidden');
-}
+import { button, labelPortrait, place } from './StoryRoomDom.js';
 
 interface EditorFocus {
   element: HTMLElement;
@@ -77,6 +52,7 @@ export class StoryRoom {
   private readonly reading = document.createElement('section');
   private readonly dialogue = document.createElement('section');
   private readonly closeRoom: HTMLButtonElement;
+  private readonly panelToggle: CafeDrawerToggle;
   private readingMode = false;
   private presence?: CafePresence;
   private dialogueOrigin?: HTMLButtonElement;
@@ -119,7 +95,15 @@ export class StoryRoom {
     this.dialogue.setAttribute('aria-label', '交谈');
     this.dialogue.hidden = true;
     this.closeRoom = button('出门', 'story-room-exit', () => this.room.close());
-    this.room.append(this.scene, this.guestActions, this.dialogue, this.reading, this.closeRoom);
+    this.panelToggle = new CafeDrawerToggle(this.room, this.dialogue);
+    this.room.append(
+      this.scene,
+      this.guestActions,
+      this.dialogue,
+      this.reading,
+      this.closeRoom,
+      this.panelToggle.element,
+    );
     this.room.onkeydown = (event) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -296,6 +280,7 @@ export class StoryRoom {
       );
     this.cafeConversation = conversation;
     this.room.classList.add('story-room-conversing');
+    this.panelToggle.enable();
     this.dialogue.setAttribute('aria-label', '和少女交谈');
     this.dialogue.replaceChildren(conversation.element);
     this.dialogue.hidden = false;
@@ -306,6 +291,7 @@ export class StoryRoom {
 
   private showNarration(text: string): void {
     this.room.classList.add('story-room-conversing');
+    this.panelToggle.enable();
     this.dialogue.setAttribute('aria-label', '旁白');
     const narration = document.createElement('article');
     narration.className = 'cafe-narration';
@@ -353,6 +339,7 @@ export class StoryRoom {
 
   private closeDialogue(restoreFocus = true): void {
     this.room.classList.remove('story-room-conversing');
+    this.panelToggle.reset();
     this.dialogue.hidden = true;
     this.dialogue.replaceChildren();
     this.dialoguePortrait?.remove();
