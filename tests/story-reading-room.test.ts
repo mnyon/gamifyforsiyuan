@@ -122,6 +122,12 @@ test('a forced emotional visit greets with the authored interrupt dialogue', () 
   assert.notEqual(calm?.id, 'cafe-interrupt');
 });
 
+test('reading mode does not overlay legacy reunion props on the code background', () => {
+  const story = new Story(store(reunited), DEFAULT_STORY_CONTENT);
+  assert.deepEqual(story.room(presence('cafe-regular')).props, []);
+  assert.ok(story.room().props.length > 0);
+});
+
 test('opening the map invitation adds the authored reading scene until it has been seen', async () => {
   const story = new Story(store(reunited), DEFAULT_STORY_CONTENT);
   const mapRead = {

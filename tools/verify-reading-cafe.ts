@@ -214,6 +214,7 @@ export async function verifyReadingCafe(
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await room.getByText('早啊。雨还没停，窗边的位子我刚擦过。').waitFor();
   await room.getByText('我记得你说过，再坐一会儿。今天我也想见你。').waitFor();
+  assert.equal(await room.locator('.story-prop').count(), 0);
   await room.getByRole('button', { name: '出门' }).click();
 
   await setPresence({ ...presence('cafe-regular'), forced: true });

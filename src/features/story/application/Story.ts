@@ -177,7 +177,9 @@ export class Story {
       return {
         background: cafe.background,
         guests: [this.guestFor(presence.characterId, reunion)],
-        props: presence.characterId === 'cafe-regular' ? (reunion?.props ?? []) : [],
+        // The production code background already paints the table setting;
+        // reunion prop overlays stay only in the legacy editor playtest.
+        props: [],
       };
     const guests: StoryGuest[] = [this.guestFor('cafe-regular', reunion)];
     for (const id of mapVisitorIds) {
