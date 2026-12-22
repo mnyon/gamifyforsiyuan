@@ -178,8 +178,6 @@ export class Story {
         background: cafe.background,
         guests: [this.guestFor(presence.characterId, reunion)],
         props: presence.characterId === 'cafe-regular' ? (reunion?.props ?? []) : [],
-        guildNote,
-        ...(presence.item && { readingItem: presence.item }),
       };
     const guests: StoryGuest[] = [this.guestFor('cafe-regular', reunion)];
     for (const id of mapVisitorIds) {
@@ -187,7 +185,37 @@ export class Story {
       if (this.visitorGreeting(visitor, progress.encounters[id]))
         guests.push({ ...visitor.guest, id });
     }
-    return { background: cafe.background, guests, props: reunion?.props ?? [], guildNote };
+    return { background: cafe.background, guests, props: reunion?.props ?? [], note: guildNote };
+  }
+
+  async enterReadingRoom(presence: CafePresence): Promise<StoryRoomView> {
+    const view = this.room(presence);
+    const note = this.content.cafe.reunionNote;
+    if (!note || presence.characterId !== 'cafe-regular' || !this.cafeReunion(this.store.read()))
+      return view;
+    const visitId = 'cafe-reunion-note-visit';
+    const isDue = (progress: StoryProgress) =>
+      progress.completedConversations.includes(note.afterDialogue) &&
+      !progress.completedConversations.includes(visitId);
+    if (!isDue(this.store.read())) return view;
+    let showNote = false;
+    await this.store.update((progress) => {
+      showNote = isDue(progress);
+      return showNote ? completeConversation(progress, visitId) : progress;
+    });
+    return showNote ? { ...view, guests: [], note } : view;
+  }
+
+  async rememberReadingDialogue(dialogue: StoryConversation): Promise<void> {
+    const cafe = this.content.cafe;
+    const id =
+      dialogue.rememberAfterLastLine ??
+      (dialogue.id === cafe.reunionNote?.afterDialogue ||
+      dialogue.id === cafe.writingTopic?.dialogue
+        ? dialogue.id
+        : undefined);
+    if (!id || this.store.read().completedConversations.includes(id)) return;
+    await this.store.update((progress) => completeConversation(progress, id));
   }
 
   talk(guest: StoryGuest['id']): StoryConversation | undefined {
@@ -218,7 +246,8 @@ export class Story {
     const guildTopics = this.guildTopicsFor(guest);
     if (guest === 'cafe-regular') {
       const { cafe } = this.content;
-      const reunion = this.cafeReunion(this.store.read());
+      const progress = this.store.read();
+      const reunion = this.cafeReunion(progress);
       const dialogueId =
         presence?.forced && cafe.interruptDialogue
           ? cafe.interruptDialogue
@@ -227,12 +256,23 @@ export class Story {
             : cafe.firstDialogue;
       const dialogue = this.dialogueById(dialogueId);
       const acknowledgement =
-        presence?.itemOpened && cafe.readAcknowledgement
-          ? this.dialogueById(cafe.readAcknowledgement).lines
-          : [];
+        presence?.regularMapReadingOpened &&
+        cafe.readAcknowledgement &&
+        !progress.completedConversations.includes(cafe.readAcknowledgement)
+          ? this.dialogueById(cafe.readAcknowledgement)
+          : undefined;
+      const writing = cafe.writingTopic;
       return {
         ...dialogue,
-        lines: acknowledgement.length ? [...dialogue.lines, ...acknowledgement] : dialogue.lines,
+        ...(acknowledgement && {
+          lines: [...dialogue.lines, ...acknowledgement.lines],
+          rememberAfterLastLine: acknowledgement.id,
+        }),
+        ...(presence?.hasRecentWriting &&
+          writing &&
+          !progress.completedConversations.includes(writing.dialogue) && {
+            writingTopic: { label: writing.label, dialogue: this.dialogueById(writing.dialogue) },
+          }),
         guildTopics,
       };
     }
@@ -257,6 +297,7 @@ export class Story {
         avatar:
           this.content.cafe.regular.mapAvatar ?? storyLayerVisual(this.content.cafe.regular.art),
         label: `查看${regularName}`,
+        firstReadingLine: this.content.cafe.firstMapReadingLine,
       },
       'map-visitor': {
         name: sheepName,

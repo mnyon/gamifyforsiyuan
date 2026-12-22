@@ -9,8 +9,6 @@ import type {
 } from '../application/StoryContent.js';
 import { isStoryCodeBackground, storyLayerVisual } from '../application/StoryContent.js';
 import type { CafePresence } from '../domain/ReadingPresence.js';
-import type { ReadingItem } from '../domain/ReadingTypes.js';
-import { readingReasonCopy } from './readingCopy.js';
 import { backgroundAmbience } from './CafeAmbience.js';
 import { storyBackground, storyVisual, updateStoryVisual } from './StoryArt.js';
 import { storyLampIcon } from './StoryLamp.js';
@@ -79,6 +77,7 @@ export class StoryRoom {
   private dialogueOrigin?: HTMLButtonElement;
   private lastReadingGuest?: StoryGuest['id'];
   private openAttempt = 0;
+  private readingDialogueSave?: Promise<void>;
   private speaker?: { guest: StoryGuest; sprite?: Element; idleArt: StoryPortraitVisual };
   private dialoguePortrait?: Element;
   private editorFocus?: EditorFocus;
@@ -177,12 +176,15 @@ export class StoryRoom {
         this.reading.hidden = false;
       }
       const presence = this.actions.resolveCafe ? await this.actions.resolveCafe() : undefined;
+      if (this.readingDialogueSave) await this.readingDialogueSave;
       if (!this.room.open || attempt !== this.openAttempt) return;
       this.presence = presence;
       const guest = presence?.characterId;
       const hostChanged = !!guest && !!this.lastReadingGuest && guest !== this.lastReadingGuest;
       this.readingMode = !!presence;
-      this.draw(this.story.room(presence), hostChanged);
+      const view = presence ? await this.story.enterReadingRoom(presence) : this.story.room();
+      if (!this.room.open || attempt !== this.openAttempt) return;
+      this.draw(view, hostChanged);
       this.lastReadingGuest = guest;
     } catch {
       if (!this.room.open || attempt !== this.openAttempt) return;
@@ -221,29 +223,21 @@ export class StoryRoom {
       control.append(sprite);
       this.scene.append(control);
     }
-    if (view.guildNote) {
-      const note = view.guildNote;
+    if (view.note) {
+      const note = view.note;
       const control = button('', 'story-room-note', () => this.readRoomNote(note, control));
       control.setAttribute('aria-label', note.label);
       control.title = note.label;
       place(control, note);
       this.scene.append(control);
     }
-    if (view.readingItem) {
-      this.showReadingItem(
-        view.readingItem,
-        view.guests[0]?.name,
-        this.presence?.itemOpened === true,
-      );
-    } else if (this.readingMode) this.showReadingEmpty(view.guests[0]?.name);
-    if (hostChanged) {
-      const name = view.guests[0]?.name;
-      this.addReadingNote(`这次在屋里的是${name ?? '另一位客人'}。`);
-    }
+    const guest = view.guests[0];
+    if (hostChanged && guest) this.addReadingNote(`这次在屋里的是${guest.name ?? '另一位客人'}。`);
   }
 
   private talk(guest: StoryGuest, control: HTMLButtonElement): void {
     this.closeDialogue(false);
+    this.reading.hidden = true;
     this.dialogueOrigin = control;
     this.speaker = {
       guest,
@@ -259,48 +253,6 @@ export class StoryRoom {
     } catch {
       this.showReadError();
     }
-  }
-
-  private showReadingItem(item: ReadingItem, guestName?: string, opened = false): void {
-    const who = guestName ?? '她';
-    const label = document.createElement('p');
-    label.className = 'story-reading-label';
-    label.textContent = opened ? `${who}记得你翻过那页` : `${who}指了指一页`;
-    const copy = document.createElement('p');
-    copy.className = 'story-reading-copy';
-    copy.textContent = opened
-      ? `${readingReasonCopy(item.reason)}你已经翻过它，也可以再看一眼。`
-      : readingReasonCopy(item.reason);
-    this.reading.append(label, copy);
-    if (this.actions.openNote) {
-      const status = document.createElement('p');
-      status.className = 'story-reading-status';
-      status.setAttribute('role', 'status');
-      const open = button(opened ? '再读一眼' : '去看看这一页', 'story-reading-open', () => {
-        try {
-          if (this.actions.openNote?.(item.pageId)) {
-            this.room.close();
-            return;
-          }
-        } catch {
-          // The host can reject a page that is no longer available.
-        }
-        status.textContent = '这一页暂时打不开了。';
-      });
-      this.reading.append(open, status);
-    }
-    this.reading.hidden = false;
-  }
-
-  private showReadingEmpty(guestName?: string): void {
-    const label = document.createElement('p');
-    label.className = 'story-reading-label';
-    label.textContent = guestName ? `${guestName}手边还没有推荐页` : '手边还没有推荐页';
-    const copy = document.createElement('p');
-    copy.className = 'story-reading-copy';
-    copy.textContent = '先坐一会儿也好。翻过几页笔记后，可以再来看看。';
-    this.reading.append(label, copy);
-    this.reading.hidden = false;
   }
 
   private addReadingNote(text: string): void {
@@ -390,6 +342,15 @@ export class StoryRoom {
     if (index + 1 < dialogue.lines.length) {
       actions.append(button('继续', '', () => this.showDialogue(dialogue, index + 1, returnTo)));
     } else {
+      if (this.readingMode && speaker?.guest.id === 'cafe-regular') {
+        this.readingDialogueSave = this.story.rememberReadingDialogue(dialogue).catch(() => {
+          if (!this.room.open || !this.dialogue.contains(line)) return;
+          const status = document.createElement('p');
+          status.setAttribute('role', 'status');
+          status.textContent = '这一段交谈暂时没能记下来。';
+          this.dialogue.append(status);
+        });
+      }
       for (const choice of dialogue.choices) {
         const control = button(choice.label, '', () => {
           if (!speaker) return;
@@ -407,7 +368,9 @@ export class StoryRoom {
         control.className = 'story-choice';
         actions.append(control);
       }
-      for (const [topicIndex, topic] of (dialogue.guildTopics ?? []).entries()) {
+      const topics = [...(dialogue.guildTopics ?? [])];
+      if (dialogue.writingTopic) topics.unshift(dialogue.writingTopic);
+      for (const [topicIndex, topic] of topics.entries()) {
         const back = () => {
           this.showDialogue(dialogue, index);
           this.dialogue

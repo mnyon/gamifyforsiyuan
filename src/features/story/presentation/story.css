@@ -393,21 +393,8 @@
 .story-reading p {
   margin: 0 0 6px;
 }
-.story-reading-label {
-  color: #ffdca7;
-  font-weight: 700;
-}
 .story-reading-copy {
   color: #e4d2bd;
-}
-.story-reading .story-reading-open {
-  margin-block-end: 4px;
-}
-.story-reading-status:empty {
-  display: none;
-}
-.story-reading-status {
-  color: #eac787;
 }
 .story-reading-change {
   color: #c7b6a2;

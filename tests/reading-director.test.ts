@@ -62,10 +62,10 @@ function harness(cast?: readonly ReadingCharacterId[]) {
   return {
     director: new ReadingDirector(store, reader, { now: () => now }, random, cast),
     state: () => state,
-    visit: (pageId: string, at: number) => {
+    visit: (pageId: string, at: number, source: 'open' | 'edit' = 'open') => {
       state = {
         ...state,
-        readingWindow: recordReadingVisit(state.readingWindow, { pageId, at, source: 'open' }, at),
+        readingWindow: recordReadingVisit(state.readingWindow, { pageId, at, source }, at),
       };
     },
   };
@@ -116,6 +116,16 @@ test('reading director limits map items to visible settlement pages and records 
   assert.deepEqual(Object.keys(state.map), ['cafe-regular']);
   const item = state.map['cafe-regular']?.item;
   assert.ok(item);
+  assert.equal((await test.director.resolveCafe())?.regularMapReadingOpened, undefined);
   await test.director.consumeMap('cafe-regular', item.pageId);
   assert.ok(test.state().presence.map['cafe-regular']?.consumedAt);
+  assert.equal((await test.director.resolveCafe())?.regularMapReadingOpened, true);
+});
+
+test('cafe offers writing conversation only after a recent edit', async () => {
+  const test = harness();
+  const now = new Date(2026, 11, 13, 10, 0).getTime();
+  assert.equal((await test.director.resolveCafe())?.hasRecentWriting, undefined);
+  test.visit('one', now, 'edit');
+  assert.equal((await test.director.resolveCafe())?.hasRecentWriting, true);
 });

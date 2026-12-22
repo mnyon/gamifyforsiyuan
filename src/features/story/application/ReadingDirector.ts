@@ -79,7 +79,17 @@ export class ReadingDirector {
         );
         presence = { ...presence, cafe: { ...cafe, itemOpened } };
       }
-      result = presence.cafe;
+      const regularMapReadingOpened =
+        presence.regularMapReadingOpened || presence.map['cafe-regular']?.consumedAt !== undefined;
+      if (regularMapReadingOpened && !presence.regularMapReadingOpened)
+        presence = { ...presence, regularMapReadingOpened: true };
+      result = presence.cafe && {
+        ...presence.cafe,
+        ...(regularMapReadingOpened && { regularMapReadingOpened }),
+        ...(activeReadingEntries(current.readingWindow, now).some(({ edits }) => edits > 0) && {
+          hasRecentWriting: true,
+        }),
+      };
       return { ...current, presence };
     });
     return result;

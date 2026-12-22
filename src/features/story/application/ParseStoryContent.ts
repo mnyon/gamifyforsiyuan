@@ -259,6 +259,25 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     cafe.readAcknowledgement !== undefined
       ? dialogueId(cafe.readAcknowledgement, 'cafe.readAcknowledgement')
       : undefined;
+  const writing =
+    cafe.writingTopic === undefined ? undefined : record(cafe.writingTopic, 'cafe.writingTopic');
+  const writingTopic = writing && {
+    label: text(writing.label, 'cafe.writingTopic.label'),
+    dialogue: dialogueId(writing.dialogue, 'cafe.writingTopic.dialogue'),
+  };
+  const note =
+    cafe.reunionNote === undefined ? undefined : record(cafe.reunionNote, 'cafe.reunionNote');
+  const reunionNote = note && {
+    ...roomNote(note, 'cafe.reunionNote'),
+    afterDialogue: dialogueId(note.afterDialogue, 'cafe.reunionNote.afterDialogue'),
+  };
+  if (
+    reunionNote &&
+    !reachableDialogues([reunionDialogue, ...Object.values(reunionByPeriod ?? {})], byId).has(
+      reunionNote.afterDialogue,
+    )
+  )
+    invalid('cafe.reunionNote.afterDialogue', '请选择重逢时能够听到的对话');
   checkForReportChoices(
     [
       firstDialogue,
@@ -266,6 +285,7 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       ...Object.values(reunionByPeriod ?? {}),
       ...(interruptDialogue ? [interruptDialogue] : []),
       ...(readAcknowledgement ? [readAcknowledgement] : []),
+      ...(writingTopic ? [writingTopic.dialogue] : []),
     ],
     '窗边常客的对话',
   );
@@ -382,6 +402,11 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       ...(reunionByPeriod && { reunionByPeriod }),
       ...(interruptDialogue && { interruptDialogue }),
       ...(readAcknowledgement && { readAcknowledgement }),
+      ...(cafe.firstMapReadingLine !== undefined && {
+        firstMapReadingLine: text(cafe.firstMapReadingLine, 'cafe.firstMapReadingLine'),
+      }),
+      ...(writingTopic && { writingTopic }),
+      ...(reunionNote && { reunionNote }),
       reunion: {
         afterDialogue: reunionTrigger,
         dialogue: reunionDialogue,

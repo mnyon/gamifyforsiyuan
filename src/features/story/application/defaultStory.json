@@ -10,6 +10,19 @@
     },
     "interruptDialogue": "cafe-interrupt",
     "readAcknowledgement": "cafe-read-ack",
+    "firstMapReadingLine": "我在「{title}」旁边站了一会儿。我有时会回去看很早以前写的东西，反倒最想看看开头。那时候，我还不知道后面会写成什么样。",
+    "writingTopic": {
+      "label": "我也写了一点",
+      "dialogue": "cafe-writing-the-first-line"
+    },
+    "reunionNote": {
+      "afterDialogue": "cafe-the-extra-cup",
+      "label": "读窗边的纸条",
+      "text": "你上次说，再等一盏灯。后来雨小了，我把窗边那盏灯留到了打烊。",
+      "x": 66,
+      "y": 62,
+      "width": 8
+    },
     "regular": {
       "label": "和窗边的常客交谈",
       "name": "少女",
@@ -497,7 +510,7 @@
       "lines": [
         {
           "id": "interrupt-wondering",
-          "text": "你来了。我刚还在想，你今天会不会翻开那页。",
+          "text": "你来了。窗边的位子还空着，想坐一会儿吗？",
           "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "surprised" }
         }
       ],
@@ -508,7 +521,23 @@
       "lines": [
         {
           "id": "read-ack-remaining",
-          "text": "那页你翻过了呀。剩下的部分，什么时候想看都可以。",
+          "text": "上回在地图上指给你看的那页，你也翻过了呀。我自己还留着一封没寄出去的信。每次想接着写，都先回去读一遍开头。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "smiling" }
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "cafe-writing-the-first-line",
+      "lines": [
+        {
+          "id": "three-openings",
+          "text": "我有封信，光开头就改了三次。每次都写得像有一件很大的事要说。",
+          "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "quiet" }
+        },
+        {
+          "id": "how-have-you-been",
+          "text": "其实我只是想问她，最近好吗。今天回去，我想就这么写。",
           "sprite": { "character": "cafe-regular", "pose": "bust", "expression": "smiling" }
         }
       ],

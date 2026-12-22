@@ -1,6 +1,6 @@
 import { mapVisitorIds } from '../domain/StoryProgress.js';
 import type { DayPeriod } from '../domain/ReadingSchedule.js';
-import type { ReadingCharacterId, ReadingItem } from '../domain/ReadingTypes.js';
+import type { ReadingCharacterId } from '../domain/ReadingTypes.js';
 
 export interface StoryPlacement {
   x: number;
@@ -104,6 +104,7 @@ export interface ReadingCharacterVisual {
   name: string;
   avatar: StoryVisual;
   label: string;
+  firstReadingLine?: string;
 }
 
 export type ReadingCharacterVisuals = Readonly<Record<ReadingCharacterId, ReadingCharacterVisual>>;
@@ -116,8 +117,7 @@ export interface StoryRoomView {
   background: StoryBackgroundVisual;
   props: readonly StoryLayer[];
   guests: readonly StoryGuest[];
-  guildNote?: StoryRoomNote;
-  readingItem?: ReadingItem;
+  note?: StoryRoomNote;
 }
 
 export interface StoryLine {
@@ -158,6 +158,8 @@ export interface StoryConversation extends StoryDialogue {
   followUpId?: string;
   agreement?: { pageId: string; text?: string };
   guildTopics?: readonly { label: string; dialogue: StoryDialogue }[];
+  writingTopic?: { label: string; dialogue: StoryDialogue };
+  rememberAfterLastLine?: string;
 }
 
 export interface MapInvitationCopy {
@@ -202,6 +204,9 @@ export interface StoryContent {
     interruptDialogue?: string;
     /** Optional single-beat dialogue appended after the recommended page was read. */
     readAcknowledgement?: string;
+    firstMapReadingLine?: string;
+    writingTopic?: { label: string; dialogue: string };
+    reunionNote?: StoryRoomNote & { afterDialogue: string };
     reunion: {
       afterDialogue: string;
       dialogue: string;

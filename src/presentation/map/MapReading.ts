@@ -75,7 +75,7 @@ export class MapReading {
         const anchor = current && anchors.get(current.item.pageId);
         if (!current || !settlement || !anchor || current.consumedAt !== undefined) continue;
         const bounds = placeMarker(anchor, current.item.pageId, MAP_STORY_MARKER_HEIGHT);
-        this.addMarker(svg, current, settlement, bounds);
+        this.addMarker(svg, current, settlement, bounds, !presence.regularMapReadingOpened);
       }
     } catch {
       // A failed reading lookup leaves the map usable.
@@ -91,6 +91,7 @@ export class MapReading {
     presence: MapPresence,
     settlement: SemanticSettlement,
     bounds: MapStoryMarkerBounds,
+    firstReading: boolean,
   ): void {
     const visual = this.characters[presence.characterId];
     const trigger = document.createElement('button');
@@ -100,7 +101,7 @@ export class MapReading {
     trigger.setAttribute('aria-label', trigger.title);
     trigger.append(storyVisual(visual.avatar, 'story-avatar-art'));
     const marker = this.addForeignObject(svg, bounds, trigger, () =>
-      this.openReadingCard(trigger, presence, settlement),
+      this.openReadingCard(trigger, presence, settlement, firstReading),
     );
     marker.setAttribute('data-reading-character', presence.characterId);
   }
@@ -137,6 +138,7 @@ export class MapReading {
     trigger: HTMLButtonElement,
     presence: MapPresence,
     settlement: SemanticSettlement,
+    firstReading: boolean,
   ): void {
     const visual = this.characters[presence.characterId];
     this.card.replaceChildren();
@@ -145,7 +147,10 @@ export class MapReading {
     speaker.textContent = visual.name;
     const line = document.createElement('p');
     line.setAttribute('role', 'status');
-    line.textContent = `我停在「${settlement.title || '这一页'}」旁边。`;
+    const title = settlement.title || '这一页';
+    line.textContent =
+      (firstReading && visual.firstReadingLine?.replaceAll('{title}', () => title)) ||
+      `我停在「${title}」旁边。`;
     const copy = document.createElement('p');
     copy.className = 'map-reading-copy';
     copy.textContent = readingReasonCopy(presence.item.reason);

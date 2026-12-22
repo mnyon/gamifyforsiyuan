@@ -74,7 +74,7 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
   const marker = page.getByRole('button', { name: /查看少女/ });
   await marker.click();
   const card = page.locator('.map-reading-card');
-  await card.getByText(/我停在/).waitFor();
+  await card.getByText(/反倒最想看看开头/).waitFor();
   assert.equal(await marker.getAttribute('aria-expanded'), 'true');
   assert.equal(
     await card.evaluate((element) => getComputedStyle(element).color),

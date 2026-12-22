@@ -108,8 +108,11 @@ npm run story:editor
   可以替换某时段的指向，或直接在源码 `cafe.reunionByPeriod` 调整。
 - **强情感打断招呼**：「咖啡屋 → 强情感打断招呼」选一段对话；玩家在当前时段浏览
   3 个强情感页面后强制进屋时会听到它。留空则回落普通招呼/重逢。
-- **已读回应**：「咖啡屋 → 已读回应」选一段（通常单句）对话；玩家打开过推荐页后，
-  它会接在当次重逢对话末尾。留空不追加。
+- **读与写**：「咖啡屋 → 已读回应」选择地图阅读后的承接对白。《开头那半句》使用
+  `cafe.firstMapReadingLine` 作为首次地图邀约，`{title}` 会换成页名。
+  最近编辑过笔记时，`cafe.writingTopic` 给玩家一个主动聊写作的入口。地图开场、
+  写作入口和空座位纸条 `cafe.reunionNote` 可在 [defaultStory.json](../src/features/story/application/defaultStory.json) 中修改。
+  已读回应和写作对白正文可在编辑器「对话」页修改。
 - **表情**：每句台词的「表情图」选代码立绘对象（姿势 `bust` + 六个表情之一）。
   `surprised` 适合打断招呼，`shy-blush` 适合 confession；其余时机由你按剧情安排，
   代码不会自动替换表情。

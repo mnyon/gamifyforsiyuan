@@ -120,6 +120,9 @@ function parsePresence(value: unknown): ReadingPresenceState {
       mapDayKey: nonEmptyString(presence.mapDayKey, '地图日期'),
     }),
     map: parseMap(presence.map),
+    ...(presence.regularMapReadingOpened !== undefined && {
+      regularMapReadingOpened: boolean(presence.regularMapReadingOpened, '窗边常客地图已读标记'),
+    }),
     ...(presence.emotionalSlotKey !== undefined && {
       emotionalSlotKey: nonEmptyString(presence.emotionalSlotKey, '情感时段'),
     }),

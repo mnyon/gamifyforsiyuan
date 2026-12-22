@@ -39,14 +39,14 @@ const presence = (
   forced: false,
 });
 
-test('cafe presence projects one host and one reading item', () => {
+test('cafe presence projects one host and leaves the reading invitation on the map', () => {
   const story = new Story(store(invited), DEFAULT_STORY_CONTENT);
   const room = story.room(presence('map-visitor'));
   assert.deepEqual(
     room.guests.map(({ id }) => id),
     ['map-visitor'],
   );
-  assert.equal(room.readingItem?.pageId, 'recommended');
+  assert.equal('readingItem' in room, false);
   assert.deepEqual(room.props, []);
 
   const girl = story.room(presence('cafe-regular'));
@@ -122,15 +122,55 @@ test('a forced emotional visit greets with the authored interrupt dialogue', () 
   assert.notEqual(calm?.id, 'cafe-interrupt');
 });
 
-test('reading the recommended page appends the authored acknowledgement', () => {
+test('opening the map invitation adds the authored reading scene until it has been seen', async () => {
   const story = new Story(store(reunited), DEFAULT_STORY_CONTENT);
-  const opened = story.talkReading('cafe-regular', {
+  const mapRead = {
+    ...presence('cafe-regular'),
+    regularMapReadingOpened: true,
+  };
+  const opened = story.talkReading('cafe-regular', mapRead);
+  assert.equal(opened?.lines.at(-1)?.id, 'read-ack-remaining');
+  const unopened = story.talkReading('cafe-regular', {
     ...presence('cafe-regular'),
     itemOpened: true,
   });
-  assert.equal(opened?.lines.at(-1)?.id, 'read-ack-remaining');
-  const unopened = story.talkReading('cafe-regular', presence('cafe-regular'));
   assert.ok(unopened?.lines.every(({ id }) => id !== 'read-ack-remaining'));
+  assert.ok(opened);
+  await story.rememberReadingDialogue(opened);
+  assert.ok(
+    story
+      .talkReading('cafe-regular', mapRead)
+      ?.lines.every(({ id }) => id !== 'read-ack-remaining'),
+  );
+});
+
+test('recent writing offers an optional topic that is remembered after the last line', async () => {
+  const story = new Story(store(invited), DEFAULT_STORY_CONTENT);
+  const girl = presence('cafe-regular');
+  assert.equal(story.talkReading('cafe-regular', girl)?.writingTopic, undefined);
+  const writing = { ...girl, hasRecentWriting: true };
+  const topic = story.talkReading('cafe-regular', writing)?.writingTopic;
+  assert.equal(topic?.dialogue.id, 'cafe-writing-the-first-line');
+  assert.ok(topic);
+  await story.rememberReadingDialogue(topic.dialogue);
+  assert.equal(story.talkReading('cafe-regular', writing)?.writingTopic, undefined);
+});
+
+test('finishing the reunion offers one visit with a note in place of the girl', async () => {
+  const story = new Story(store(reunited), DEFAULT_STORY_CONTENT, () => ({
+    guildCommissionCompleted: true,
+    guildCompletedTypes: [],
+  }));
+  const girl = presence('cafe-regular');
+  assert.equal((await story.enterReadingRoom(girl)).note, undefined);
+  const reunion = await story.choose('cafe-regular', 'cafe-reunion-dawn', 'stay-dawn');
+  await story.rememberReadingDialogue(reunion);
+  const emptyVisit = await story.enterReadingRoom(girl);
+  assert.deepEqual(emptyVisit.guests, []);
+  assert.equal(emptyVisit.note?.label, '读窗边的纸条');
+  const later = await story.enterReadingRoom(girl);
+  assert.equal(later.guests[0]?.id, 'cafe-regular');
+  assert.equal(later.note, undefined);
 });
 
 test('the window regular answers todo and tidy commissions in her own voice', () => {

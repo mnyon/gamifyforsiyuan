@@ -12,6 +12,8 @@ export interface CafePresence {
   forced: boolean;
   /** True when the recommended page was opened after this presence was frozen. */
   itemOpened?: boolean;
+  regularMapReadingOpened?: boolean;
+  hasRecentWriting?: boolean;
 }
 
 export interface MapPresence {
@@ -25,6 +27,7 @@ export interface ReadingPresenceState {
   cafe?: CafePresence;
   mapDayKey?: string;
   map: Partial<Record<ReadingCharacterId, MapPresence>>;
+  regularMapReadingOpened?: boolean;
   emotionalSlotKey?: string;
   emotionalPageIds: readonly string[];
   emotionalConsumedSlotKey?: string;
@@ -172,6 +175,7 @@ export function consumeMapPresence(
   if (current.consumedAt !== undefined) return state;
   return {
     ...state,
+    ...(characterId === 'cafe-regular' && { regularMapReadingOpened: true }),
     map: {
       ...state.map,
       [characterId]: { ...current, consumedAt: now },

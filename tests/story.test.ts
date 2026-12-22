@@ -57,17 +57,14 @@ test('the cafe offers the authored note after a guild commission without changin
   let guildCommissionCompleted = false;
   const facts = () => ({ guildCommissionCompleted, guildCompletedTypes: [] });
   const story = new Story(store, DEFAULT_STORY_CONTENT, facts);
-  assert.equal(story.room().guildNote, undefined);
+  assert.equal(story.room().note, undefined);
   guildCommissionCompleted = true;
-  assert.ok(story.room().guildNote?.text);
+  assert.ok(story.room().note?.text);
   assert.deepEqual(store.read(), initial);
 
   const olderContent = structuredClone(DEFAULT_STORY_CONTENT);
   delete olderContent.cafe.guildNote;
-  assert.equal(
-    new Story(store, parseStoryContent(olderContent), facts).room().guildNote,
-    undefined,
-  );
+  assert.equal(new Story(store, parseStoryContent(olderContent), facts).room().note, undefined);
   assert.throws(
     () =>
       parseStoryContent({
