@@ -366,11 +366,11 @@ async function verifyCafeReply(page: Page, remount: () => Promise<unknown>): Pro
   const useAI = room.getByRole('button', { name: '用思源 AI 回应' });
   const review = room.getByRole('group', { name: '确认发送给思源 AI' });
   const transcript = room.getByRole('region', { name: '来访记录' });
-  const attach = review.getByRole('checkbox', { name: '附上这次来访最近几句' });
+  const attach = review.getByRole('checkbox', { name: '附上少女记忆' });
   const send = review.getByRole('button', { name: '确认发送' });
   await input.fill('模拟服务不可用');
   await useAI.click();
-  assert.equal(await attach.isChecked(), false);
+  assert.equal(await attach.isChecked(), true);
   assert.equal(await transcript.getByText('模拟服务不可用').count(), 0);
   await send.click();
   await room
@@ -385,13 +385,16 @@ async function verifyCafeReply(page: Page, remount: () => Promise<unknown>): Pro
   await input.fill('我想读一首诗。');
   await useAI.click();
   await send.click();
-  await transcript.getByText('我听见你刚才那句了。').waitFor();
+  await transcript.getByText(/她记得这轮附带的 \d+ 句和 \d+ 条记忆。/).waitFor();
+
+  await room.getByRole('button', { name: '出门' }).click();
+  await remount();
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
   await input.fill('接着聊吧。');
   await useAI.click();
-  assert.equal(await attach.isChecked(), false);
-  await attach.check();
-  await review.getByText(/模拟服务不可用/).waitFor();
+  assert.equal(await attach.isChecked(), true);
+  await review.getByText(/【记忆】/).waitFor();
   await send.click();
-  await transcript.getByText('她记得这轮附带的 4 句。').waitFor();
+  await transcript.getByText(/她记得这轮附带的 \d+ 句和 \d+ 条记忆。/).waitFor();
   await room.getByRole('button', { name: '出门' }).click();
 }

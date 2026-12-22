@@ -75,14 +75,14 @@ export class CafeConversation {
     const hint = document.createElement('div');
     hint.id = 'cafe-conversation-input-hint';
     hint.className = 'cafe-conversation-hint';
-    hint.textContent = '「说出来」只保存在本机。想听她接着说，可以选一句回应。';
+    hint.textContent = '「说出来」会保存在思源工作空间。想听她接着说，可以选一句回应。';
     this.status.setAttribute('role', 'status');
     this.element.append(toolbar, this.transcript.element, this.actions, form);
     if (reply) {
       const review = new CafeReplyReview(
         reply,
         () => {
-          review.show(this.input.value, this.visit.entries(this.visits));
+          review.show(this.input.value, this.visits, this.visitId);
           this.updateControls();
         },
         () => this.requestReply(review),
@@ -136,7 +136,7 @@ export class CafeConversation {
   private requestReply(review: CafeReplyReview): void {
     this.perform(
       async () => {
-        const { text, reply } = await review.generate(this.visit.entries(this.visit.read()));
+        const { text, reply } = await review.generate(this.visit.read());
         await this.record([
           { kind: 'player', text },
           { kind: 'girl', text: reply },

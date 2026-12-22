@@ -70,6 +70,8 @@ import { Story } from '../features/story/application/Story.js';
 import { DEFAULT_STORY_CONTENT } from '../features/story/application/DefaultStoryContent.js';
 import { LocalStoryStore } from '../features/story/adapters/LocalStoryStore.js';
 import { LocalCafeJournal } from '../features/story/adapters/LocalCafeJournal.js';
+import { SiYuanCafeJournal } from '../features/story/adapters/SiYuanCafeJournal.js';
+import { SiYuanStoryStore } from '../features/story/adapters/SiYuanStoryStore.js';
 import { SiYuanCafeReply } from '../adapters/siyuan/SiYuanCafeReply.js';
 import { LocalReadingStateStore } from '../features/story/adapters/LocalReadingStateStore.js';
 import { ReadingFlow } from './readingFlow.js';
@@ -235,6 +237,40 @@ export default class GamifyForSiYuan extends Plugin {
       this.diagnosticFlow.start();
     }
     const cafeReply = this.testMode ? undefined : new SiYuanCafeReply();
+    const storyStore = this.testMode
+      ? new LocalStoryStore(
+          this.storeKey + ':test',
+          localStorage,
+          supportsWebLocks() ? navigator.locks : undefined,
+        )
+      : new SiYuanStoryStore(
+          this.name,
+          this.storeKey,
+          localStorage,
+          supportsWebLocks() ? navigator.locks : undefined,
+        );
+    const cafeJournal = this.testMode
+      ? new LocalCafeJournal(
+          this.storeKey + ':test',
+          localStorage,
+          supportsWebLocks() ? navigator.locks : undefined,
+        )
+      : new SiYuanCafeJournal(
+          this.name,
+          this.storeKey,
+          localStorage,
+          supportsWebLocks() ? navigator.locks : undefined,
+        );
+    if (storyStore instanceof SiYuanStoryStore) await storyStore.initialize();
+    if (cafeJournal instanceof SiYuanCafeJournal) await cafeJournal.initialize();
+    if (
+      cafeJournal instanceof SiYuanCafeJournal &&
+      cafeJournal.hasLocalConflict() &&
+      globalThis.confirm(
+        '发现本机旧咖啡屋记录和工作空间记录。确定导入本机记录吗？取消将保留工作空间记录。',
+      )
+    )
+      await cafeJournal.importLocalRecord();
     this.view = this.createView({
       css: PLUGIN_CSS,
       onConnect: async (value) => {
@@ -254,23 +290,11 @@ export default class GamifyForSiYuan extends Plugin {
       worldLayout: new SiYuanWorldLayoutStore(this.name),
       resolveCafe: () => this.readingDirector?.resolveCafe() ?? Promise.resolve(undefined),
       readingDirector: this.readingDirector,
-      story: new Story(
-        new LocalStoryStore(
-          this.testMode ? this.storeKey + ':test' : this.storeKey,
-          localStorage,
-          supportsWebLocks() ? navigator.locks : undefined,
-        ),
-        DEFAULT_STORY_CONTENT,
-        () => ({
-          guildCommissionCompleted: this.savedGuildCommissionCompleted,
-          guildCompletedTypes: this.savedGuildCompletedTypes,
-        }),
-      ),
-      cafeJournal: new LocalCafeJournal(
-        this.testMode ? this.storeKey + ':test' : this.storeKey,
-        localStorage,
-        supportsWebLocks() ? navigator.locks : undefined,
-      ),
+      story: new Story(storyStore, DEFAULT_STORY_CONTENT, () => ({
+        guildCommissionCompleted: this.savedGuildCommissionCompleted,
+        guildCompletedTypes: this.savedGuildCompletedTypes,
+      })),
+      cafeJournal,
       cafeReply: cafeReply ? (turn) => cafeReply.reply(turn) : undefined,
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),

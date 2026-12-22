@@ -261,9 +261,11 @@ try {
             lib.DEFAULT_STORY_CONTENT,
           ),
           cafeJournal: new lib.LocalCafeJournal(storyWorkspace, localStorage, navigator.locks),
-          cafeReply: async ({ text, scene }) => {
+          cafeReply: async ({ text, scene, memories }) => {
             if (text === '模拟服务不可用') throw new Error('Fictional provider failure');
-            return scene.length ? `她记得这轮附带的 ${scene.length} 句。` : '我听见你刚才那句了。';
+            return scene.length || memories.length
+              ? `她记得这轮附带的 ${scene.length} 句和 ${memories.length} 条记忆。`
+              : '我听见你刚才那句了。';
           },
           resolveCafe: () =>
             pendingCafeLoads

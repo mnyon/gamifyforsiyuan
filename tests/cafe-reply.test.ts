@@ -21,6 +21,7 @@ test('the editor model gets the current draft and only the expressly attached di
     const turn = {
       text: '我写了 {{input}}。',
       scene: [{ author: '少女' as const, text: '坐这边。' }],
+      memories: ['玩家选择过：再坐一会儿'],
     };
     assert.equal(await cafe.reply(turn), '好，我在听。');
     assert.equal(calls[1].path, endpoint);
@@ -34,7 +35,7 @@ test('the editor model gets the current draft and only the expressly attached di
 test('blank provider responses fail and unverified hosts receive no text', async () => {
   const supported = fixture('3.9.0', ' ');
   const unverified = fixture('3.8.1', 'unexpected');
-  const turn = { text: '今晚想独自坐一会儿。', scene: [] };
+  const turn = { text: '今晚想独自坐一会儿。', scene: [], memories: [] };
   await assert.rejects(() => supported.cafe.reply(turn), /没有返回对白/);
   await assert.rejects(() => unverified.cafe.reply(turn), /暂未通过/);
   assert.deepEqual(unverified.calls, [{ path: '/api/system/version', body: {} }]);
