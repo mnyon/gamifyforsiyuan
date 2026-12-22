@@ -12,3 +12,4 @@ export { newProgress, TodoProgress } from '../../../src/features/progress/domain
 export { Story } from '../../../src/features/story/application/Story.js';
 export { DEFAULT_STORY_CONTENT } from '../../../src/features/story/application/DefaultStoryContent.js';
 export { LocalStoryStore } from '../../../src/features/story/adapters/LocalStoryStore.js';
+export { LocalCafeJournal } from '../../../src/features/story/adapters/LocalCafeJournal.js';

@@ -260,6 +260,11 @@ try {
             new lib.LocalStoryStore(storyWorkspace, localStorage, navigator.locks),
             lib.DEFAULT_STORY_CONTENT,
           ),
+          cafeJournal: new lib.LocalCafeJournal(storyWorkspace, localStorage, navigator.locks),
+          cafeReply: async ({ text, scene }) => {
+            if (text === '模拟服务不可用') throw new Error('Fictional provider failure');
+            return scene.length ? `她记得这轮附带的 ${scene.length} 句。` : '我听见你刚才那句了。';
+          },
           resolveCafe: () =>
             pendingCafeLoads
               ? new Promise<CafePresence>((resolve) => pendingCafeLoads?.push(resolve))

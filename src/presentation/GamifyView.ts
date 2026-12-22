@@ -105,6 +105,8 @@ export class GamifyView {
     worldSeed,
     worldLayout,
     story,
+    cafeJournal,
+    cafeReply,
     resolveCafe,
     readingDirector,
     coinSkinPreferences,
@@ -187,6 +189,8 @@ export class GamifyView {
     );
     if (story) {
       this.storyRoom = new StoryRoom(this.root, story, {
+        cafeJournal,
+        cafeReply,
         onReport: () => this.mapPanel.refreshStory(),
         resolveCafe,
         talk: (guest, presence) => story.talkReading(guest, presence),

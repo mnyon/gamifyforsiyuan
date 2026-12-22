@@ -100,6 +100,8 @@ export interface ViewOptions {
   worldSeed?: WorldSeedStore;
   worldLayout?: SemanticLayoutStore;
   story?: import('../features/story/application/Story.js').Story;
+  cafeJournal?: import('../features/story/application/CafeJournal.js').CafeJournalStore;
+  cafeReply?: import('../features/story/application/CafeReply.js').CafeReply;
   resolveCafe?: () => Promise<CafePresence | undefined>;
   readingDirector?: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>;
   coinSkinPreferences: CoinSkinPreferences;

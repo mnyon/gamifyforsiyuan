@@ -69,6 +69,8 @@ import { ViewFlow } from './viewFlow.js';
 import { Story } from '../features/story/application/Story.js';
 import { DEFAULT_STORY_CONTENT } from '../features/story/application/DefaultStoryContent.js';
 import { LocalStoryStore } from '../features/story/adapters/LocalStoryStore.js';
+import { LocalCafeJournal } from '../features/story/adapters/LocalCafeJournal.js';
+import { SiYuanCafeReply } from '../adapters/siyuan/SiYuanCafeReply.js';
 import { LocalReadingStateStore } from '../features/story/adapters/LocalReadingStateStore.js';
 import { ReadingFlow } from './readingFlow.js';
 import { ReadingDirector } from '../features/story/application/ReadingDirector.js';
@@ -232,6 +234,7 @@ export default class GamifyForSiYuan extends Plugin {
       );
       this.diagnosticFlow.start();
     }
+    const cafeReply = this.testMode ? undefined : new SiYuanCafeReply();
     this.view = this.createView({
       css: PLUGIN_CSS,
       onConnect: async (value) => {
@@ -263,6 +266,12 @@ export default class GamifyForSiYuan extends Plugin {
           guildCompletedTypes: this.savedGuildCompletedTypes,
         }),
       ),
+      cafeJournal: new LocalCafeJournal(
+        this.testMode ? this.storeKey + ':test' : this.storeKey,
+        localStorage,
+        supportsWebLocks() ? navigator.locks : undefined,
+      ),
+      cafeReply: cafeReply ? (turn) => cafeReply.reply(turn) : undefined,
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),
       onExportDiagnostics: this.diagnostics ? () => this.exportDiagnostics() : undefined,
