@@ -226,6 +226,7 @@ try {
       let connectionAttempts = 0;
       let view: InstanceType<typeof lib.GamifyView> | undefined;
       let readingPresence: CafePresence | null = null;
+      let cafePages: Record<string, { title: string; text: string }> = {};
       let pendingCafeLoads: ((value: CafePresence) => void)[] | undefined;
       let readingMapMode = false;
       let failReadingConsumption = false;
@@ -252,19 +253,46 @@ try {
           };
         },
       };
-      const mount = (storyWorkspace: string) =>
-        new lib.GamifyView({
+      const mount = (storyWorkspace: string) => {
+        const cafeJournal = new lib.LocalCafeJournal(storyWorkspace, localStorage, navigator.locks);
+        const cafeMemory = new lib.LocalCafeMemory(storyWorkspace, localStorage, navigator.locks);
+        const cafeReactionLog = new lib.LocalCafeReactionLog(
+          storyWorkspace,
+          localStorage,
+          navigator.locks,
+        );
+        const cafePreferences = new lib.LocalCafePreferences(
+          storyWorkspace,
+          localStorage,
+          navigator.locks,
+        );
+        lib.createCafeExportApi({
+          journal: cafeJournal,
+          memory: cafeMemory,
+          traces: cafeReactionLog,
+          preferences: cafePreferences,
+          version: '0.11.0',
+          testMode: true,
+        });
+        return new lib.GamifyView({
           css: lib.PLUGIN_CSS,
           coinSkinPreferences: new lib.CoinSkinPreferences('gamify-for-siyuan', 'verify-map'),
           story: new lib.Story(
             new lib.LocalStoryStore(storyWorkspace, localStorage, navigator.locks),
             lib.DEFAULT_STORY_CONTENT,
           ),
-          cafeJournal: new lib.LocalCafeJournal(storyWorkspace, localStorage, navigator.locks),
-          cafeReply: async ({ text, scene }) => {
-            if (text === '模拟服务不可用') throw new Error('Fictional provider failure');
-            return scene.length ? `她记得这轮附带的 ${scene.length} 句。` : '我听见你刚才那句了。';
+          cafeJournal,
+          cafeMemory,
+          cafeReactionLog,
+          cafePreferences,
+          cafePageReader: {
+            read: async (pageIds: readonly string[]) =>
+              pageIds.flatMap((pageId) => {
+                const page = cafePages[pageId];
+                return page ? [{ pageId, title: page.title, text: page.text }] : [];
+              }),
           },
+          cafeReadingWindow: () => Object.keys(cafePages),
           resolveCafe: () =>
             pendingCafeLoads
               ? new Promise<CafePresence>((resolve) => pendingCafeLoads?.push(resolve))
@@ -313,6 +341,7 @@ try {
             },
           },
         });
+      };
       function openView(storyWorkspace = 'verify-map') {
         view?.destroy();
         view = mount(storyWorkspace);
@@ -327,6 +356,8 @@ try {
         __mapOpenedNotes: openedNotes,
         __allowMapNoteOpening: (allowed: boolean) => (canOpenNotes = allowed),
         __setReadingPresence: (value: CafePresence | null) => (readingPresence = value),
+        __setCafePages: (value: Record<string, { title: string; text: string }>) =>
+          (cafePages = value),
         __deferCafeLoads: (enabled: boolean) => (pendingCafeLoads = enabled ? [] : undefined),
         __pendingCafeLoadCount: () => pendingCafeLoads?.length ?? 0,
         __resolveCafeLoad: (index: number, value: CafePresence) =>

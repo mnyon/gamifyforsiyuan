@@ -98,27 +98,50 @@
   color: #faebd0;
   font: inherit;
 }
-.cafe-reply-review {
-  max-height: min(38dvh, 215px);
-  overflow: auto;
+.cafe-visibility {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
   padding: 8px;
   border: 1px solid #ae805b;
   background: #2b2229;
+  color: #dfcaba;
+  font-size: 0.9em;
 }
-.cafe-reply-review label {
-  display: block;
-  margin-bottom: 8px;
-}
-.cafe-reply-review label[hidden] {
+.cafe-visibility[hidden] {
   display: none;
 }
-.cafe-reply-draft,
-.cafe-reply-excerpt {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  padding: 4px 8px;
-  border-left: 2px solid #ae805b;
-  font: inherit;
+.cafe-visibility p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.cafe-reply-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #dfcaba;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+.cafe-entry-reaction {
+  flex-wrap: wrap;
+}
+.cafe-entry-emoji {
+  font-size: 1.35em;
+  line-height: 1.2;
+}
+.cafe-entry-trace {
+  flex-basis: 100%;
+  color: #dfcaba;
+  font-size: 0.82em;
+}
+.cafe-entry-trace summary {
+  cursor: pointer;
+}
+.cafe-entry-trace ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
 }
 .cafe-conversation button:disabled {
   opacity: 0.6;

@@ -101,7 +101,11 @@ export interface ViewOptions {
   worldLayout?: SemanticLayoutStore;
   story?: import('../features/story/application/Story.js').Story;
   cafeJournal?: import('../features/story/application/CafeJournal.js').CafeJournalStore;
-  cafeReply?: import('../features/story/application/CafeReply.js').CafeReply;
+  cafeMemory?: import('../features/story/application/CafeChatPorts.js').CafeMemoryStore;
+  cafeReactionLog?: import('../features/story/application/CafeChatPorts.js').CafeReactionLogStore;
+  cafePreferences?: import('../features/story/application/CafeChatPorts.js').CafePreferencesStore;
+  cafePageReader?: import('../features/story/application/CafeChatPorts.js').CafePageReader;
+  cafeReadingWindow?: () => readonly string[];
   resolveCafe?: () => Promise<CafePresence | undefined>;
   readingDirector?: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>;
   coinSkinPreferences: CoinSkinPreferences;

@@ -126,4 +126,10 @@ export class ReadingDirector {
       presence: consumeMapPresence(current.presence, characterId, pageId, now),
     }));
   }
+
+  /** Page IDs currently inside the local reading history, newest first. */
+  readingWindowPages(): readonly string[] {
+    const now = this.clock.now();
+    return activeReadingEntries(this.store.read().readingWindow, now).map(({ pageId }) => pageId);
+  }
 }

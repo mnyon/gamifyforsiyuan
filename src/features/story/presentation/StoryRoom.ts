@@ -1,6 +1,11 @@
 import type { Story } from '../application/Story.js';
 import type { CafeJournalStore } from '../application/CafeJournal.js';
-import type { CafeReply } from '../application/CafeReply.js';
+import type {
+  CafeMemoryStore,
+  CafePageReader,
+  CafePreferencesStore,
+  CafeReactionLogStore,
+} from '../application/CafeChatPorts.js';
 import type {
   StoryConversation,
   StoryGuest,
@@ -49,7 +54,11 @@ interface EditorFocus {
 
 interface StoryRoomActions {
   cafeJournal?: CafeJournalStore;
-  cafeReply?: CafeReply;
+  cafeMemory?: CafeMemoryStore;
+  cafeReactionLog?: CafeReactionLogStore;
+  cafePreferences?: CafePreferencesStore;
+  cafePageReader?: CafePageReader;
+  cafeReadingWindow?: () => readonly string[];
   onReport?: () => void;
   openNote?: (pageId: string) => boolean;
   resolveCafe?: () => Promise<CafePresence | undefined>;
@@ -193,7 +202,7 @@ export class StoryRoom {
       const guest = presence?.characterId;
       const hostChanged = !!guest && !!this.lastReadingGuest && guest !== this.lastReadingGuest;
       this.readingMode = !!presence;
-      const view = presence ? await this.story.enterReadingRoom(presence) : this.story.room();
+      const view = this.story.room(presence);
       if (!this.room.open || attempt !== this.openAttempt) return;
       this.draw(view, hostChanged);
       this.lastReadingGuest = guest;
@@ -224,8 +233,8 @@ export class StoryRoom {
         const label = guest.name ? `和${guest.name}聊聊` : guest.label;
         const control = button(label, '', () => this.talk(guest, control));
         this.guestActions.append(control);
-        if (guest.id === 'cafe-regular' && this.actions.cafeJournal)
-          this.openCafeConversation(guest, control, this.actions.cafeJournal);
+        if (guest.id === 'cafe-regular' && this.cafeReady())
+          this.openCafeConversation(guest, control);
         continue;
       }
       const sprite = storyVisual(storyLayerVisual(guest.art), 'story-guest-art');
@@ -250,8 +259,8 @@ export class StoryRoom {
   }
 
   private talk(guest: StoryGuest, control: HTMLButtonElement): void {
-    if (this.readingMode && guest.id === 'cafe-regular' && this.actions.cafeJournal) {
-      this.openCafeConversation(guest, control, this.actions.cafeJournal, true);
+    if (this.readingMode && guest.id === 'cafe-regular' && this.cafeReady()) {
+      this.openCafeConversation(guest, control, true);
       return;
     }
     this.closeDialogue(false);
@@ -273,28 +282,35 @@ export class StoryRoom {
     }
   }
 
-  private openCafeConversation(
-    guest: StoryGuest,
-    control: HTMLButtonElement,
-    journal: CafeJournalStore,
-    focus = false,
-  ): void {
+  private cafeReady(): boolean {
+    return !!(
+      this.actions.cafeJournal &&
+      this.actions.cafeMemory &&
+      this.actions.cafeReactionLog &&
+      this.actions.cafePreferences
+    );
+  }
+
+  private openCafeConversation(guest: StoryGuest, control: HTMLButtonElement, focus = false): void {
     const existing = this.cafeConversation;
-    const opening = existing ? undefined : this.actions.talk?.(guest.id, this.presence);
-    if (!existing && !opening) return;
     this.dialogueOrigin = control;
     const conversation =
       existing ??
       new CafeConversation(
-        journal,
-        this.story,
+        {
+          journal: this.actions.cafeJournal!,
+          memory: this.actions.cafeMemory!,
+          traces: this.actions.cafeReactionLog!,
+          preferences: this.actions.cafePreferences!,
+          pages: this.actions.cafePageReader,
+          readingWindow: this.actions.cafeReadingWindow,
+        },
         (sprite) => {
           if (this.dialogue.contains(conversation.element) && this.room.open)
             this.showSpeaker(guest, undefined, sprite);
         },
         () => this.closeDialogue(),
         this.cafeDraft,
-        this.actions.cafeReply,
       );
     this.cafeConversation = conversation;
     this.room.classList.add('story-room-conversing');
@@ -302,7 +318,11 @@ export class StoryRoom {
     this.dialogue.replaceChildren(conversation.element);
     this.dialogue.hidden = false;
     this.guestActions.hidden = true;
-    if (opening) conversation.start(opening, !this.presence?.forced);
+    if (!existing)
+      conversation.start({
+        regularMapReadingOpened: this.presence?.regularMapReadingOpened,
+        hasRecentWriting: this.presence?.hasRecentWriting,
+      });
     else conversation.restore(focus);
   }
 

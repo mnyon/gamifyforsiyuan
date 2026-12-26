@@ -81,6 +81,10 @@ progress.json 保持 version 1、原有字段与奖励规则。奖励收据允�
 编辑由 `readingFlow.ts` 记录，正文和情感词不进入进度文件。协会印记仍由故事配置
 投影为咖啡馆话题。
 
+正式阅读模式的少女咖啡屋使用本机记忆日志（`CafeMemory`）、本地统计表达
+（`CafeReaction`）和可选的模型端口；来访记录、记忆与反应轨迹只保存在当前设备，
+不写入 `progress.json`。`window.__gamifyCafe` 是仅 Console 可用的开发导出接口。
+
 旧故事约定只保留给剧情编辑器试玩。`story:*` 任务运行已退役，启动时由
 `retireStoryTaskRuns()` 从 `progress.json` 清理；故事存档升级为 v5，继续读取
 v1–v4 并保留已完成对话和旧页面记录。

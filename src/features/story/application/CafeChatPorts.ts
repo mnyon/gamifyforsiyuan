@@ -1,0 +1,52 @@
+import type { CafeMemoryEntry, CafePageExcerpt } from '../domain/CafeMemory.js';
+
+export interface CafeMemoryStore {
+  read(): readonly CafeMemoryEntry[];
+  update(
+    change: (entries: readonly CafeMemoryEntry[]) => readonly CafeMemoryEntry[],
+  ): Promise<void>;
+}
+
+export interface CafeReactionTrace {
+  id: string;
+  visitId: string;
+  entryId: string;
+  at: number;
+  text: string;
+  emotion: string;
+  emotionScore: number;
+  keywords: readonly string[];
+  matchedMemoryId?: string;
+  matchedPageId?: string;
+  similarity?: number;
+  expression: string;
+  emoji: string;
+  action?: string;
+}
+
+export interface CafeReactionLogStore {
+  read(): readonly CafeReactionTrace[];
+  append(trace: CafeReactionTrace): Promise<void>;
+  remove(entryIds: ReadonlySet<string>): Promise<void>;
+}
+
+export interface CafePreferences {
+  replyEnabled: boolean;
+  shareMemory: boolean;
+  shareReadingWindow: boolean;
+}
+
+export const defaultCafePreferences: CafePreferences = {
+  replyEnabled: true,
+  shareMemory: true,
+  shareReadingWindow: true,
+};
+
+export interface CafePreferencesStore {
+  read(): CafePreferences;
+  update(change: (current: CafePreferences) => CafePreferences): Promise<void>;
+}
+
+export interface CafePageReader {
+  read(pageIds: readonly string[]): Promise<readonly CafePageExcerpt[]>;
+}

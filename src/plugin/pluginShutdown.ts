@@ -2,6 +2,7 @@ import type { RewardAuditLog } from '../features/progress/adapters/RewardAuditLo
 import type { GamifyView } from '../presentation/GamifyView.js';
 import type { DiagnosticOperation } from './Diagnostics.js';
 import type { DiagnosticFlow } from './diagnosticFlow.js';
+import type { CafeExportApi } from './cafeExport.js';
 
 /** Host capabilities required by the ordered plugin shutdown transaction. */
 export interface PluginShutdownHost {
@@ -24,6 +25,7 @@ export interface PluginShutdownHost {
   persistenceInFlight?: Promise<void>;
   unloadPersistence?: Promise<void>;
   diagnosticFlow: Pick<DiagnosticFlow, 'dispose'>;
+  cafe?: { exportApi: Pick<CafeExportApi, 'dispose'> };
   audit?: Pick<RewardAuditLog, 'flush'>;
   view?: Pick<GamifyView, 'destroy' | 'cancelProgressRecovery'>;
   lockAbort?: AbortController;
@@ -73,6 +75,7 @@ export function beginPluginShutdown(host: PluginShutdownHost): void {
     }
   })().finally(() => {
     host.diagnosticFlow.dispose();
+    host.cafe?.exportApi.dispose();
     void host.audit?.flush().catch(() => {});
     host.view?.destroy();
     host.lockAbort?.abort();

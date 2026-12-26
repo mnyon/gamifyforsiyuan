@@ -1,4 +1,4 @@
-export type CafeEntryKind = 'girl' | 'player' | 'action';
+export type CafeEntryKind = 'girl' | 'player' | 'action' | 'reaction';
 
 export interface CafeEntry {
   id: string;
@@ -6,6 +6,7 @@ export interface CafeEntry {
   text: string;
   event?: string;
   recalls?: string;
+  expression?: string;
 }
 
 export interface CafeVisit {

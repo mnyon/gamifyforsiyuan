@@ -69,8 +69,7 @@ import { ViewFlow } from './viewFlow.js';
 import { Story } from '../features/story/application/Story.js';
 import { DEFAULT_STORY_CONTENT } from '../features/story/application/DefaultStoryContent.js';
 import { LocalStoryStore } from '../features/story/adapters/LocalStoryStore.js';
-import { LocalCafeJournal } from '../features/story/adapters/LocalCafeJournal.js';
-import { SiYuanCafeReply } from '../adapters/siyuan/SiYuanCafeReply.js';
+import { createCafeRuntime, type CafeRuntime } from './cafeRuntime.js';
 import { LocalReadingStateStore } from '../features/story/adapters/LocalReadingStateStore.js';
 import { ReadingFlow } from './readingFlow.js';
 import { ReadingDirector } from '../features/story/application/ReadingDirector.js';
@@ -108,6 +107,7 @@ export default class GamifyForSiYuan extends Plugin {
   readingFlow?: ReadingFlow;
   readingStore?: LocalReadingStateStore;
   readingDirector?: ReadingDirector;
+  cafe?: CafeRuntime;
   progressStorage?: ProgressStorage;
   progressWriter?: ProgressWriter;
   audit?: RewardAuditLog;
@@ -203,6 +203,20 @@ export default class GamifyForSiYuan extends Plugin {
       { next: () => Math.random() },
       productionReadingCharacterIds,
     );
+    const cafeKey = this.testMode ? this.storeKey + ':test' : this.storeKey;
+    const cafeLocks = supportsWebLocks() ? navigator.locks : undefined;
+    this.cafe = createCafeRuntime({
+      key: cafeKey,
+      locks: cafeLocks,
+      storage: localStorage,
+      version: PLUGIN_VERSION,
+      testMode: this.testMode,
+      readingWindow: () => this.readingDirector?.readingWindowPages() ?? [],
+      diagnostics: () =>
+        this.diagnostics
+          ? (JSON.parse(this.diagnostics.export(this.diagnosticFlow.context())) as unknown)
+          : undefined,
+    });
     this.readingFlow.start();
     this.localCredentials = new LocalCredentialsRepository(this.storeKey);
     this.credentials = this.localCredentials.read();
@@ -234,7 +248,6 @@ export default class GamifyForSiYuan extends Plugin {
       );
       this.diagnosticFlow.start();
     }
-    const cafeReply = this.testMode ? undefined : new SiYuanCafeReply();
     this.view = this.createView({
       css: PLUGIN_CSS,
       onConnect: async (value) => {
@@ -266,12 +279,7 @@ export default class GamifyForSiYuan extends Plugin {
           guildCompletedTypes: this.savedGuildCompletedTypes,
         }),
       ),
-      cafeJournal: new LocalCafeJournal(
-        this.testMode ? this.storeKey + ':test' : this.storeKey,
-        localStorage,
-        supportsWebLocks() ? navigator.locks : undefined,
-      ),
-      cafeReply: cafeReply ? (turn) => cafeReply.reply(turn) : undefined,
+      ...this.cafe.viewOptions,
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),
       onExportDiagnostics: this.diagnostics ? () => this.exportDiagnostics() : undefined,

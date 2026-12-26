@@ -8,12 +8,16 @@ function isCafeEntry(value: unknown): value is CafeEntry {
     typeof value.id === 'string' &&
     !!value.id &&
     'kind' in value &&
-    (value.kind === 'girl' || value.kind === 'player' || value.kind === 'action') &&
+    (value.kind === 'girl' ||
+      value.kind === 'player' ||
+      value.kind === 'action' ||
+      value.kind === 'reaction') &&
     'text' in value &&
     typeof value.text === 'string' &&
     !!value.text &&
     (!('event' in value) || typeof value.event === 'string') &&
-    (!('recalls' in value) || typeof value.recalls === 'string')
+    (!('recalls' in value) || typeof value.recalls === 'string') &&
+    (!('expression' in value) || typeof value.expression === 'string')
   );
 }
 
