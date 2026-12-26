@@ -127,6 +127,9 @@
 .cafe-entry-reaction {
   flex-wrap: wrap;
 }
+.cafe-entry-has-trace {
+  flex-wrap: wrap;
+}
 .cafe-entry-emoji {
   font-size: 1.35em;
   line-height: 1.2;

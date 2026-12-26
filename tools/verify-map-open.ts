@@ -227,6 +227,8 @@ try {
       let view: InstanceType<typeof lib.GamifyView> | undefined;
       let readingPresence: CafePresence | null = null;
       let cafePages: Record<string, { title: string; text: string }> = {};
+      let cafeModelMode: 'off' | 'ok' | 'fail' = 'off';
+      let cafeMapReasonEnabled = false;
       let pendingCafeLoads: ((value: CafePresence) => void)[] | undefined;
       let readingMapMode = false;
       let failReadingConsumption = false;
@@ -266,6 +268,22 @@ try {
           localStorage,
           navigator.locks,
         );
+        const cafePageReader = {
+          read: async (pageIds: readonly string[]) =>
+            pageIds.flatMap((pageId) => {
+              const page = cafePages[pageId];
+              return page ? [{ pageId, title: page.title, text: page.text }] : [];
+            }),
+        };
+        const cafeNarrator = cafeMapReasonEnabled
+          ? new lib.CafeMapNarrator({
+              memories: cafeMemory,
+              preferences: cafePreferences,
+              pages: cafePageReader,
+              lines: new lib.LocalCafeMapLines(storyWorkspace, localStorage, navigator.locks),
+              reason: async ({ title }) => `我在这页停了一会儿，因为「${title}」让我想起了雨。`,
+            })
+          : undefined;
         lib.createCafeExportApi({
           journal: cafeJournal,
           memory: cafeMemory,
@@ -285,14 +303,20 @@ try {
           cafeMemory,
           cafeReactionLog,
           cafePreferences,
-          cafePageReader: {
-            read: async (pageIds: readonly string[]) =>
-              pageIds.flatMap((pageId) => {
-                const page = cafePages[pageId];
-                return page ? [{ pageId, title: page.title, text: page.text }] : [];
-              }),
-          },
+          cafePageReader,
           cafeReadingWindow: () => Object.keys(cafePages),
+          cafeReply:
+            cafeModelMode === 'off'
+              ? undefined
+              : async (turn: { text: string }) => {
+                  if (cafeModelMode === 'fail') throw new Error('Fictional provider failure');
+                  return {
+                    reply: `我听见你说「${turn.text}」了。`,
+                    expression: 'smiling' as const,
+                    remember: '她记得你今天说过的话。',
+                  };
+                },
+          cafeNarrator,
           resolveCafe: () =>
             pendingCafeLoads
               ? new Promise<CafePresence>((resolve) => pendingCafeLoads?.push(resolve))
@@ -358,6 +382,8 @@ try {
         __setReadingPresence: (value: CafePresence | null) => (readingPresence = value),
         __setCafePages: (value: Record<string, { title: string; text: string }>) =>
           (cafePages = value),
+        __setCafeModel: (mode: 'off' | 'ok' | 'fail') => (cafeModelMode = mode),
+        __setCafeMapReason: (enabled: boolean) => (cafeMapReasonEnabled = enabled),
         __deferCafeLoads: (enabled: boolean) => (pendingCafeLoads = enabled ? [] : undefined),
         __pendingCafeLoadCount: () => pendingCafeLoads?.length ?? 0,
         __resolveCafeLoad: (index: number, value: CafePresence) =>

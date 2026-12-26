@@ -1,4 +1,5 @@
 import type { ReadingDirector } from '../../features/story/application/ReadingDirector.js';
+import type { CafeMapNarrator } from '../../features/story/application/CafeMapNarrator.js';
 import {
   readingCharacterIds,
   type ReadingCharacterId,
@@ -34,6 +35,7 @@ export class MapReading {
     private readonly characters: ReadingCharacterVisuals = defaultReadingCharacters,
     private readonly openNote: (pageId: string) => boolean,
     private readonly say?: (message: string) => void,
+    private readonly narrator?: Pick<CafeMapNarrator, 'lineFor'>,
   ) {
     this.card.className = 'map-story-card map-reading-card';
     this.card.hidden = true;
@@ -151,6 +153,21 @@ export class MapReading {
     line.textContent =
       (firstReading && visual.firstReadingLine?.replaceAll('{title}', () => title)) ||
       `我停在「${title}」旁边。`;
+    if (presence.characterId === 'cafe-regular' && this.narrator) {
+      void this.narrator
+        .lineFor({
+          characterId: presence.characterId,
+          pageId: presence.item.pageId,
+          selectedAt: presence.selectedAt,
+        })
+        .then(
+          (text) => {
+            if (text && this.activeTrigger === trigger && this.card.contains(line))
+              line.textContent = text;
+          },
+          () => {},
+        );
+    }
     const copy = document.createElement('p');
     copy.className = 'map-reading-copy';
     copy.textContent = readingReasonCopy(presence.item.reason);

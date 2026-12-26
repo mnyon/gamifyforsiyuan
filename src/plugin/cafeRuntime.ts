@@ -1,9 +1,12 @@
 import { SiYuanCafePageReader } from '../adapters/siyuan/SiYuanCafePageReader.js';
 import { SiYuanKernelClient } from '../adapters/siyuan/SiYuanKernelClient.js';
+import { SiYuanCafeReply } from '../adapters/siyuan/SiYuanCafeReply.js';
 import { LocalCafeJournal } from '../features/story/adapters/LocalCafeJournal.js';
+import { LocalCafeMapLines } from '../features/story/adapters/LocalCafeMapLines.js';
 import { LocalCafeMemory } from '../features/story/adapters/LocalCafeMemory.js';
 import { LocalCafePreferences } from '../features/story/adapters/LocalCafePreferences.js';
 import { LocalCafeReactionLog } from '../features/story/adapters/LocalCafeReactionLog.js';
+import { CafeMapNarrator } from '../features/story/application/CafeMapNarrator.js';
 import type { ViewOptions } from '../presentation/types.js';
 import { createCafeExportApi, type CafeExportApi } from './cafeExport.js';
 
@@ -12,6 +15,8 @@ export interface CafeRuntime {
   memory: LocalCafeMemory;
   reactionLog: LocalCafeReactionLog;
   preferences: LocalCafePreferences;
+  mapLines: LocalCafeMapLines;
+  narrator: CafeMapNarrator;
   exportApi: CafeExportApi;
   viewOptions: Pick<
     ViewOptions,
@@ -21,6 +26,8 @@ export interface CafeRuntime {
     | 'cafePreferences'
     | 'cafePageReader'
     | 'cafeReadingWindow'
+    | 'cafeReply'
+    | 'cafeNarrator'
   >;
 }
 
@@ -32,6 +39,7 @@ export interface CafeRuntimeOptions {
   testMode: boolean;
   readingWindow: () => readonly string[];
   diagnostics: () => unknown;
+  model?: boolean;
 }
 
 /** Builds the local cafe stores, their view ports and the console-only export API. */
@@ -40,6 +48,16 @@ export function createCafeRuntime(options: CafeRuntimeOptions): CafeRuntime {
   const memory = new LocalCafeMemory(options.key, options.storage, options.locks);
   const reactionLog = new LocalCafeReactionLog(options.key, options.storage, options.locks);
   const preferences = new LocalCafePreferences(options.key, options.storage, options.locks);
+  const mapLines = new LocalCafeMapLines(options.key, options.storage, options.locks);
+  const pageReader = new SiYuanCafePageReader(new SiYuanKernelClient());
+  const model = options.model === false ? undefined : new SiYuanCafeReply();
+  const narrator = new CafeMapNarrator({
+    memories: memory,
+    preferences,
+    pages: pageReader,
+    lines: mapLines,
+    reason: model ? (turn) => model.mapReason(turn) : undefined,
+  });
   const exportApi = createCafeExportApi(
     {
       journal,
@@ -56,14 +74,18 @@ export function createCafeRuntime(options: CafeRuntimeOptions): CafeRuntime {
     memory,
     reactionLog,
     preferences,
+    mapLines,
+    narrator,
     exportApi,
     viewOptions: {
       cafeJournal: journal,
       cafeMemory: memory,
       cafeReactionLog: reactionLog,
       cafePreferences: preferences,
-      cafePageReader: new SiYuanCafePageReader(new SiYuanKernelClient()),
+      cafePageReader: pageReader,
       cafeReadingWindow: options.readingWindow,
+      cafeReply: model ? (turn) => model.reply(turn) : undefined,
+      cafeNarrator: narrator,
     },
   };
 }

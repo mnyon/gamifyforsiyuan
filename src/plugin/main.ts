@@ -216,6 +216,7 @@ export default class GamifyForSiYuan extends Plugin {
         this.diagnostics
           ? (JSON.parse(this.diagnostics.export(this.diagnosticFlow.context())) as unknown)
           : undefined,
+      model: !this.testMode,
     });
     this.readingFlow.start();
     this.localCredentials = new LocalCredentialsRepository(this.storeKey);

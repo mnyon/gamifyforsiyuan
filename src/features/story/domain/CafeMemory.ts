@@ -192,3 +192,26 @@ export function recallCafeMemory(
       return entry ? [{ entry, similarity: match.similarity, shared: match.shared }] : [];
     });
 }
+
+/** Bounded context for the model: relevant matches first, then the most recent memories. */
+export function selectCafeMemories(
+  query: string,
+  entries: readonly CafeMemoryEntry[],
+  limit = 5,
+): readonly CafeMemoryEntry[] {
+  const matched = recallCafeMemory(query, entries, { limit, minSimilarity: 0.1 }).map(
+    ({ entry }) => entry,
+  );
+  const seen = new Set(matched.map(({ id }) => id));
+  const result = [...matched];
+  const recent = [...entries].sort(
+    (left, right) => right.createdAt - left.createdAt || right.importance - left.importance,
+  );
+  for (const entry of recent) {
+    if (result.length >= limit) break;
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    result.push(entry);
+  }
+  return result.slice(0, limit);
+}

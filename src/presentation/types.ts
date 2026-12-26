@@ -106,6 +106,11 @@ export interface ViewOptions {
   cafePreferences?: import('../features/story/application/CafeChatPorts.js').CafePreferencesStore;
   cafePageReader?: import('../features/story/application/CafeChatPorts.js').CafePageReader;
   cafeReadingWindow?: () => readonly string[];
+  cafeReply?: import('../features/story/application/CafeReply.js').CafeReply;
+  cafeNarrator?: Pick<
+    import('../features/story/application/CafeMapNarrator.js').CafeMapNarrator,
+    'lineFor'
+  >;
   resolveCafe?: () => Promise<CafePresence | undefined>;
   readingDirector?: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>;
   coinSkinPreferences: CoinSkinPreferences;

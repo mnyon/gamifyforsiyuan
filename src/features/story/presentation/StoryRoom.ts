@@ -6,6 +6,7 @@ import type {
   CafePreferencesStore,
   CafeReactionLogStore,
 } from '../application/CafeChatPorts.js';
+import type { CafeReply } from '../application/CafeReply.js';
 import type {
   StoryConversation,
   StoryGuest,
@@ -59,6 +60,7 @@ interface StoryRoomActions {
   cafePreferences?: CafePreferencesStore;
   cafePageReader?: CafePageReader;
   cafeReadingWindow?: () => readonly string[];
+  cafeReply?: CafeReply;
   onReport?: () => void;
   openNote?: (pageId: string) => boolean;
   resolveCafe?: () => Promise<CafePresence | undefined>;
@@ -304,6 +306,7 @@ export class StoryRoom {
           preferences: this.actions.cafePreferences!,
           pages: this.actions.cafePageReader,
           readingWindow: this.actions.cafeReadingWindow,
+          reply: this.actions.cafeReply,
         },
         (sprite) => {
           if (this.dialogue.contains(conversation.element) && this.room.open)

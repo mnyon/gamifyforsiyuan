@@ -32,8 +32,11 @@ export function describeCafeTrace(
     const page = pages.find((item) => item.pageId === trace.matchedPageId);
     lines.push(`页面：${page?.title ?? trace.matchedPageId}`);
   } else lines.push('记忆：没有命中');
+  lines.push(`来源：${trace.source === 'model' ? '思源 AI' : '本地统计'}`);
   lines.push(
-    `回应：${trace.expression} · ${trace.emoji}${trace.action ? ' · ' + trace.action : ''}`,
+    trace.source === 'model'
+      ? `回应：${trace.expression} · ${trace.reply ?? ''}${trace.action ? ' · ' + trace.action : ''}`
+      : `回应：${trace.expression} · ${trace.emoji}${trace.action ? ' · ' + trace.action : ''}`,
   );
   return lines;
 }

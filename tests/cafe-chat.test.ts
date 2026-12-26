@@ -12,6 +12,7 @@ import {
   type CafeReactionTrace,
 } from '../src/features/story/application/CafeChatPorts.js';
 import type { CafeMemoryEntry } from '../src/features/story/domain/CafeMemory.js';
+import type { CafeReplyTurn } from '../src/features/story/application/CafeReply.js';
 
 function stores(initial: Partial<CafePreferences> = {}) {
   let visits: readonly CafeVisit[] = [];
@@ -211,4 +212,80 @@ test('preferences persist through the chat service', async () => {
   const chat = openChat(state);
   await chat.savePreferences({ ...state.preferences, shareMemory: false });
   assert.equal(state.preferences.shareMemory, false);
+});
+
+test('a configured model reply replaces the local reaction and records its memory and trace', async () => {
+  const state = stores();
+  const turns: CafeReplyTurn[] = [];
+  const chat = openChat(state, {
+    reply: async (turn) => {
+      turns.push(turn);
+      return {
+        reply: '我听见你刚才那句了。',
+        expression: 'smiling',
+        action: '她放下杯子。',
+        remember: '玩家今天读了一首诗。',
+      };
+    },
+  });
+  await chat.start();
+  const result = await chat.say('今天读了一首诗。');
+  assert.equal(result.reaction?.reply, '我听见你刚才那句了。');
+  assert.equal(result.reaction?.expression, 'smiling');
+  assert.equal(result.modelFailed, undefined);
+  assert.deepEqual(
+    chat.currentEntries.slice(-3).map(({ kind }) => kind),
+    ['player', 'girl', 'action'],
+  );
+  assert.equal(
+    chat.currentEntries.find(({ kind }) => kind === 'girl')?.text,
+    '我听见你刚才那句了。',
+  );
+  assert.equal(state.traces.length, 1);
+  assert.equal(state.traces[0]?.source, 'model');
+  assert.equal(state.traces[0]?.reply, '我听见你刚才那句了。');
+  assert.ok(
+    state.memories.some(
+      ({ kind, text }) => kind === 'remembered' && text === '玩家今天读了一首诗。',
+    ),
+  );
+  assert.equal(turns[0]?.text, '今天读了一首诗。');
+  assert.equal(turns[0]?.moment, 'first-visit');
+  assert.equal(typeof turns[0]?.period, 'string');
+});
+
+test('a failing model falls back to the local statistical reaction', async () => {
+  const state = stores();
+  const chat = openChat(state, {
+    reply: async () => {
+      throw new Error('Fictional provider failure');
+    },
+  });
+  await chat.start();
+  const result = await chat.say('今天下雨了，有点累。');
+  assert.equal(result.modelFailed, true);
+  assert.equal(result.reaction?.emoji, '🌧️');
+  assert.equal(state.traces[0]?.source, 'local');
+  assert.ok(chat.currentEntries.some(({ kind, text }) => kind === 'reaction' && text === '🌧️'));
+});
+
+test('the model turn only carries memories and pages the player allows', async () => {
+  const state = stores({ shareMemory: false, shareReadingWindow: false });
+  const turns: CafeReplyTurn[] = [];
+  const pages: CafePageReader = {
+    read: async (pageIds) =>
+      pageIds.map((pageId) => ({ pageId, title: '雨天', text: '窗外下雨了。' })),
+  };
+  const chat = openChat(state, {
+    pages,
+    readingWindow: () => ['page-rain'],
+    reply: async (turn) => {
+      turns.push(turn);
+      return { reply: '嗯。', expression: 'quiet' };
+    },
+  });
+  await chat.start();
+  await chat.say('今天下雨了。');
+  assert.equal(turns[0]?.memories, undefined);
+  assert.equal(turns[0]?.pages, undefined);
 });

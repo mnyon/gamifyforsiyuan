@@ -6,6 +6,7 @@ import type { CafePresence } from '../src/features/story/domain/ReadingPresence.
 interface ReadingCafeWindow {
   __setReadingPresence(value: CafePresence | null): void;
   __setCafePages(value: Record<string, { title: string; text: string }>): void;
+  __setCafeModel(mode: 'off' | 'ok' | 'fail'): void;
   __remountMapView(workspace?: string): void;
   __deferCafeLoads(enabled: boolean): void;
   __pendingCafeLoadCount(): number;
@@ -300,6 +301,50 @@ export async function verifyReadingCafe(
   assert.equal(await steam.evaluate((node) => getComputedStyle(node).animationName), 'none');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await room.getByRole('button', { name: '出门' }).click();
+
+  await page.evaluate(() => (window as unknown as ReadingCafeWindow).__setCafeModel('ok'));
+  await remount('verify-reading-cafe-model');
+  await setPresence(presence('cafe-regular'));
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await room.getByText('她抬头看见了你，把杯子往旁边挪了挪。').waitFor();
+  await input.fill('今天读了一首诗。');
+  await room.getByRole('button', { name: '说出来' }).click();
+  await transcript
+    .locator('.cafe-entry-girl p')
+    .getByText('我听见你说「今天读了一首诗。」了。')
+    .waitFor();
+  await verifyCodePortrait(room, '少女', 'cafe-regular', 'smiling');
+  const modelTrace = transcript.locator('.cafe-entry-trace').first();
+  await modelTrace.locator('summary').click();
+  await modelTrace.getByText('来源：思源 AI').waitFor();
+  await modelTrace.getByText(/回应：smiling · 我听见你说/).waitFor();
+  const modelExport = await page.evaluate(
+    () =>
+      JSON.parse((window as unknown as ReadingCafeWindow).__gamifyCafe.export()) as {
+        memory: { kind: string; text: string }[];
+      },
+  );
+  assert.ok(
+    modelExport.memory.some(
+      ({ kind, text }) => kind === 'remembered' && text === '她记得你今天说过的话。',
+    ),
+  );
+  await room.getByRole('button', { name: '出门' }).click();
+
+  await page.evaluate(() => (window as unknown as ReadingCafeWindow).__setCafeModel('fail'));
+  await remount('verify-reading-cafe-model-fail');
+  await setPresence(presence('cafe-regular'));
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await room.getByText('她抬头看见了你，把杯子往旁边挪了挪。').waitFor();
+  await input.fill('今天下雨了，有点累。');
+  await room.getByRole('button', { name: '说出来' }).click();
+  await transcript.locator('.cafe-entry-emoji').getByText('🌧️', { exact: true }).waitFor();
+  await room
+    .getByRole('status')
+    .getByText(/模型暂时没有回应/)
+    .waitFor();
+  await room.getByRole('button', { name: '出门' }).click();
+  await page.evaluate(() => (window as unknown as ReadingCafeWindow).__setCafeModel('off'));
 
   await setPresence({ ...presence('cafe-regular'), item: null });
   await remount('verify-reading-cafe-empty');

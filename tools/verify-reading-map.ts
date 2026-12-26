@@ -8,6 +8,8 @@ interface ReadingMapWindow {
   __setReadingMapMode(enabled: boolean): void;
   __failReadingConsumption(enabled: boolean): void;
   __setReadingMapPresences(value: Partial<Record<string, MapPresence>>): void;
+  __setCafePages(value: Record<string, { title: string; text: string }>): void;
+  __setCafeMapReason(enabled: boolean): void;
   __remountMapView(workspace?: string): void;
   __mapOpenedNotes: string[];
 }
@@ -105,9 +107,42 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
   assert.equal(await stage.locator('.map-reading-avatar').count(), 2);
   assert.equal(await partner.getAttribute('aria-expanded'), 'true');
 
-  await page.evaluate(() => {
+  await page.evaluate((pageId) => {
     const host = window as unknown as ReadingMapWindow;
     host.__failReadingConsumption(false);
+    host.__setCafePages({
+      [pageId]: { title: '港口 1', text: '窗外下雨的时候，路灯被拉得很长。' },
+    });
+    host.__setCafeMapReason(true);
+    host.__setReadingMapMode(true);
+    host.__setReadingMapPresences({
+      'cafe-regular': {
+        characterId: 'cafe-regular',
+        item: {
+          id: 'map-reading-reason',
+          characterId: 'cafe-regular',
+          pageId,
+          reason: 'emotional',
+          score: 0.8,
+        },
+        selectedAt: 2,
+      },
+    });
+    host.__remountMapView('verify-reading-map-reason');
+  }, visiblePages[0]);
+  await page.locator('.map-toggle').click();
+  await stage.locator('.map-canvas > svg').waitFor({ state: 'visible' });
+  await page.waitForFunction(() => {
+    const root = document.querySelector('#gamify-for-siyuan-view')?.shadowRoot;
+    return root?.querySelectorAll('.map-reading-avatar').length === 1;
+  });
+  const reasonMarker = page.getByRole('button', { name: /查看少女/ });
+  await reasonMarker.click();
+  await card.getByText(/我在这页停了一会儿，因为「港口 1」让我想起了雨。/).waitFor();
+  await page.evaluate(() => {
+    const host = window as unknown as ReadingMapWindow;
+    host.__setCafeMapReason(false);
+    host.__setCafePages({});
     host.__setReadingMapMode(false);
     host.__setReadingMapPresences({});
   });

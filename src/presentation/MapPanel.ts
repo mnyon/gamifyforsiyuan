@@ -27,6 +27,7 @@ import { MapResultView } from './map/MapResultView.js';
 import { MapStory } from './map/MapStory.js';
 import { MapReading } from './map/MapReading.js';
 import type { ReadingDirector } from '../features/story/application/ReadingDirector.js';
+import type { CafeMapNarrator } from '../features/story/application/CafeMapNarrator.js';
 import { defaultReadingCharacters } from '../features/story/presentation/readingCopy.js';
 import type { Story } from '../features/story/application/Story.js';
 import type { MapDevApi, MapPanelToggle, MapSnapshot } from './map/types.js';
@@ -87,6 +88,7 @@ export class MapPanel {
     worldLayoutStore?: SemanticLayoutStore,
     story?: Story,
     readingDirector?: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>,
+    cafeNarrator?: Pick<CafeMapNarrator, 'lineFor'>,
   ) {
     this.cache = new MapCache(PERSISTENT_CACHE_TTL, cacheStore);
     this.worldSeed = new MapWorldSeed(worldSeedStore);
@@ -128,6 +130,7 @@ export class MapPanel {
           return true;
         },
         (message) => this.say(message),
+        cafeNarrator,
       );
     else if (story)
       this.storyMap = new MapStory(this.panel, story, (pageId) => {

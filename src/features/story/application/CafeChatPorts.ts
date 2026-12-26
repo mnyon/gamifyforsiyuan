@@ -1,4 +1,7 @@
 import type { CafeMemoryEntry, CafePageExcerpt } from '../domain/CafeMemory.js';
+import type { CafeReaction } from '../domain/CafeReaction.js';
+import type { CafeVisit, CafeJournalStore } from './CafeJournal.js';
+import type { CafeReply } from './CafeReply.js';
 
 export interface CafeMemoryStore {
   read(): readonly CafeMemoryEntry[];
@@ -13,6 +16,8 @@ export interface CafeReactionTrace {
   entryId: string;
   at: number;
   text: string;
+  source?: 'local' | 'model';
+  reply?: string;
   emotion: string;
   emotionScore: number;
   keywords: readonly string[];
@@ -49,4 +54,38 @@ export interface CafePreferencesStore {
 
 export interface CafePageReader {
   read(pageIds: readonly string[]): Promise<readonly CafePageExcerpt[]>;
+}
+
+export interface CafeMapLine {
+  key: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface CafeMapLineStore {
+  read(): readonly CafeMapLine[];
+  save(key: string, text: string): Promise<void>;
+}
+
+export interface CafeChatDeps {
+  journal: CafeJournalStore;
+  memory: CafeMemoryStore;
+  traces: CafeReactionLogStore;
+  preferences: CafePreferencesStore;
+  pages?: CafePageReader;
+  readingWindow?: () => readonly string[];
+  reply?: CafeReply;
+  now?: () => number;
+  newId: () => string;
+}
+
+export interface CafeChatContext {
+  regularMapReadingOpened?: boolean;
+  hasRecentWriting?: boolean;
+}
+
+export interface CafeSayResult {
+  visits: readonly CafeVisit[];
+  reaction?: CafeReaction;
+  modelFailed?: boolean;
 }

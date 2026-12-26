@@ -156,6 +156,8 @@ export class CafeConversation {
       this.input.value = '';
       this.transcript.update(this.visits, true, this.traceViews());
       if (result.reaction) this.showPortrait(reactionSprite(result.reaction.expression));
+      if (result.modelFailed)
+        this.status.textContent = '模型暂时没有回应，她先用自己的方式回应了你。';
       if (this.element.isConnected) this.input.focus({ preventScroll: true });
     }, '这句话暂时存不下来，已经留在输入框里。');
   }

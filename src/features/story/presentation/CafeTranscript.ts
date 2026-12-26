@@ -137,9 +137,10 @@ export class CafeTranscript {
       }
     }
     row.append(text);
-    if (entry.kind === 'reaction') {
+    if (entry.kind === 'reaction' || entry.kind === 'girl') {
       const trace = this.traces.find((item) => item.entryId === entry.id);
       if (trace) {
+        row.classList.add('cafe-entry-has-trace');
         const details = document.createElement('details');
         details.className = 'cafe-entry-trace';
         const summary = document.createElement('summary');

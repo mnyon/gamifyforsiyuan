@@ -230,8 +230,8 @@ window.__gamifyCafe.download({ diagnostics: true }); // 附带结构化诊断报
 - `preferences`：「请她回应」「她的记忆」「最近读写的页面」三个开关。
 - `counts`：来访、条目、记忆和反应轨迹数量。
 - `visits`：来访记录（玩家的话、少女的回应、动作和时刻事件）。
-- `memory`：结构化记忆条目。默认不含来源为 `reading` 的笔记片段，传 `{ notes: true }` 才包含。
-- `traces`：每轮反应轨迹（情绪分、关键词、命中的记忆或页面、选中的表情、emoji 和动作）。
+- `memory`：结构化记忆条目（含模型返回 `remember` 时保存的 `kind: remembered` 条目）。默认不含来源为 `reading` 的笔记片段，传 `{ notes: true }` 才包含。
+- `traces`：每轮反应轨迹（`source` 为 `local` 或 `model`、情绪分、关键词、命中的记忆或页面、选中的表情、emoji 或模型对白、动作）。
 - `diagnostics`：仅在 `{ diagnostics: true }` 时附带，内容与 `__gamifyDiagnostics.export()` 相同。
 
 导出只在开发者主动调用时生成，不会自动上传或定时写入；接口在生产构建中同样注册，但界面上没有任何入口。

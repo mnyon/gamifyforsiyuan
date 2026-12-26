@@ -1,4 +1,6 @@
 import {
+  cafeMemorySourceConversation,
+  cafeMemorySourceReadingWindow,
   forgetCafeMemory,
   memoryFromEntry,
   memoryFromPage,
@@ -10,46 +12,26 @@ import {
   cafeEmotionScore,
   reactToCafeMessage,
   resolveCafeOpening,
-  type CafeReaction,
 } from '../domain/CafeReaction.js';
 import { extractKeywords } from '../domain/TextStatistics.js';
-import {
-  CafeJournalVisit,
-  type CafeEntry,
-  type CafeJournalStore,
-  type CafeVisit,
-} from './CafeJournal.js';
+import { CafeJournalVisit, type CafeEntry, type CafeVisit } from './CafeJournal.js';
 import type {
+  CafeChatContext,
+  CafeChatDeps,
   CafeMemoryStore,
   CafePageReader,
   CafePreferences,
   CafePreferencesStore,
   CafeReactionLogStore,
   CafeReactionTrace,
+  CafeSayResult,
 } from './CafeChatPorts.js';
+import { buildCafeReplyTurn, type CafeModelReply } from './CafeReply.js';
+import { createCafeTrace } from './CafeChatTrace.js';
 
 type NewEntry = Omit<CafeEntry, 'id'>;
 
-export interface CafeChatDeps {
-  journal: CafeJournalStore;
-  memory: CafeMemoryStore;
-  traces: CafeReactionLogStore;
-  preferences: CafePreferencesStore;
-  pages?: CafePageReader;
-  readingWindow?: () => readonly string[];
-  now?: () => number;
-  newId: () => string;
-}
-
-export interface CafeChatContext {
-  regularMapReadingOpened?: boolean;
-  hasRecentWriting?: boolean;
-}
-
-export interface CafeSayResult {
-  visits: readonly CafeVisit[];
-  reaction?: CafeReaction;
-}
+export type { CafeChatContext, CafeChatDeps, CafeSayResult } from './CafeChatPorts.js';
 
 const maxReadingWindowPages = 8;
 const sitAction = '她把杯子挪近了些。你们一起听了一会儿窗外的雨。';
@@ -130,38 +112,91 @@ export class CafeChat {
   async say(text: string): Promise<CafeSayResult> {
     const now = this.now();
     const preferences = this.deps.preferences.read();
-    const memories = preferences.shareMemory ? this.deps.memory.read() : [];
+    const memories = preferences.shareMemory
+      ? this.deps.memory
+          .read()
+          .filter(
+            (entry) =>
+              preferences.shareReadingWindow || entry.source !== cafeMemorySourceReadingWindow,
+          )
+      : [];
     const pages = preferences.shareReadingWindow ? this.pages : [];
-    const reaction = preferences.replyEnabled
-      ? reactToCafeMessage({ text, now, memories, pages, currentVisitId: this.visitId })
-      : undefined;
-    const entries: NewEntry[] = [{ kind: 'player', text }];
-    if (reaction) {
-      entries.push({ kind: 'reaction', text: reaction.emoji, expression: reaction.expression });
-      if (reaction.action) entries.push({ kind: 'action', text: reaction.action });
+    const local = reactToCafeMessage({ text, now, memories, pages, currentVisitId: this.visitId });
+    const turn = buildCafeReplyTurn({
+      text,
+      now,
+      entries: this.currentEntries,
+      memories,
+      pages,
+    });
+    await this.record([{ kind: 'player', text }]);
+    if (!preferences.replyEnabled) return { visits: this.visits };
+    let modelReply: CafeModelReply | undefined;
+    let modelFailed = false;
+    if (this.deps.reply) {
+      try {
+        modelReply = await this.deps.reply(turn);
+      } catch {
+        modelFailed = true;
+      }
     }
+    if (modelReply) {
+      const entries: NewEntry[] = [
+        { kind: 'girl', text: modelReply.reply, expression: modelReply.expression },
+      ];
+      if (modelReply.action) entries.push({ kind: 'action', text: modelReply.action });
+      const recorded = await this.record(entries);
+      const girlEntry = recorded.find((entry) => entry.kind === 'girl');
+      if (modelReply.remember) await this.rememberNote(modelReply.remember, now, girlEntry?.id);
+      if (girlEntry)
+        await this.deps.traces.append(
+          createCafeTrace({
+            id: this.newId(),
+            visitId: this.visitId,
+            entryId: girlEntry.id,
+            at: now,
+            text,
+            local,
+            source: 'model',
+            expression: modelReply.expression,
+            emoji: '',
+            reply: modelReply.reply,
+            ...(modelReply.action && { action: modelReply.action }),
+          }),
+        );
+      return {
+        visits: this.visits,
+        reaction: {
+          ...local,
+          expression: modelReply.expression,
+          emoji: '',
+          reply: modelReply.reply,
+          ...(modelReply.action && { action: modelReply.action }),
+        },
+      };
+    }
+    const entries: NewEntry[] = [
+      { kind: 'reaction', text: local.emoji, expression: local.expression },
+    ];
+    if (local.action) entries.push({ kind: 'action', text: local.action });
     const recorded = await this.record(entries);
-    if (!reaction) return { visits: this.visits };
     const reactionEntry = recorded.find((entry) => entry.kind === 'reaction');
-    if (reactionEntry) {
-      await this.deps.traces.append({
-        id: this.newId(),
-        visitId: this.visitId,
-        entryId: reactionEntry.id,
-        at: now,
-        text,
-        emotion: reaction.emotion,
-        emotionScore: reaction.emotionScore,
-        keywords: reaction.keywords,
-        ...(reaction.matchedMemoryId && { matchedMemoryId: reaction.matchedMemoryId }),
-        ...(reaction.matchedPageId && { matchedPageId: reaction.matchedPageId }),
-        ...(reaction.similarity !== undefined && { similarity: reaction.similarity }),
-        expression: reaction.expression,
-        emoji: reaction.emoji,
-        ...(reaction.action && { action: reaction.action }),
-      });
-    }
-    return { visits: this.visits, reaction };
+    if (reactionEntry)
+      await this.deps.traces.append(
+        createCafeTrace({
+          id: this.newId(),
+          visitId: this.visitId,
+          entryId: reactionEntry.id,
+          at: now,
+          text,
+          local,
+          source: 'local',
+          expression: local.expression,
+          emoji: local.emoji,
+          ...(local.action && { action: local.action }),
+        }),
+      );
+    return { visits: this.visits, reaction: local, ...(modelFailed && { modelFailed: true }) };
   }
 
   async sitQuietly(): Promise<readonly CafeVisit[]> {
@@ -222,6 +257,21 @@ export class CafeChat {
       });
     });
     await this.deps.memory.update((current) => [...current, ...memories]);
+  }
+
+  private async rememberNote(text: string, now: number, entryId?: string): Promise<void> {
+    const entry: CafeMemoryEntry = {
+      id: this.newId(),
+      kind: 'remembered',
+      text,
+      source: cafeMemorySourceConversation,
+      tags: extractKeywords(text, [], 3),
+      importance: 0.5,
+      createdAt: now,
+      visitId: this.visitId,
+      ...(entryId && { entryId }),
+    };
+    await this.deps.memory.update((current) => [...current, entry]);
   }
 
   private async refreshPages(preferences: CafePreferences): Promise<void> {

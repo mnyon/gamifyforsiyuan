@@ -38,6 +38,7 @@ export interface CafeReaction {
   expression: CafeExpression;
   emoji: string;
   action?: string;
+  reply?: string;
   emotion: CafeEmotion;
   emotionScore: number;
   keywords: readonly string[];

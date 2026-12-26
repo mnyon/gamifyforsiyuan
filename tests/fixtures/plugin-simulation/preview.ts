@@ -16,4 +16,6 @@ export { LocalCafeJournal } from '../../../src/features/story/adapters/LocalCafe
 export { LocalCafeMemory } from '../../../src/features/story/adapters/LocalCafeMemory.js';
 export { LocalCafeReactionLog } from '../../../src/features/story/adapters/LocalCafeReactionLog.js';
 export { LocalCafePreferences } from '../../../src/features/story/adapters/LocalCafePreferences.js';
+export { LocalCafeMapLines } from '../../../src/features/story/adapters/LocalCafeMapLines.js';
+export { CafeMapNarrator } from '../../../src/features/story/application/CafeMapNarrator.js';
 export { createCafeExportApi } from '../../../src/plugin/cafeExport.js';
