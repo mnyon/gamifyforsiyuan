@@ -95,7 +95,6 @@ export class StoryRoom {
   private openAttempt = 0;
   private readingDialogueSave?: Promise<void>;
   private cafeConversation?: CafeConversation;
-  private cafeDraft = '';
   private speaker?: { guest: StoryGuest; sprite?: Element; idleArt: StoryPortraitVisual };
   private dialoguePortrait?: Element;
   private editorFocus?: EditorFocus;
@@ -198,7 +197,6 @@ export class StoryRoom {
       if (this.readingDialogueSave) await this.readingDialogueSave;
       if (previousCafe?.settled) await previousCafe.settled;
       if (!this.room.open || attempt !== this.openAttempt) return;
-      if (previousCafe) this.cafeDraft = previousCafe.draft;
       this.cafeConversation = undefined;
       this.presence = presence;
       const guest = presence?.characterId;
@@ -313,7 +311,6 @@ export class StoryRoom {
             this.showSpeaker(guest, undefined, sprite);
         },
         () => this.closeDialogue(),
-        this.cafeDraft,
       );
     this.cafeConversation = conversation;
     this.room.classList.add('story-room-conversing');

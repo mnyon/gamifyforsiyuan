@@ -6,6 +6,7 @@
  */
 import { required } from './elements.js';
 import { ConnectionSettings } from './ConnectionSettings.js';
+import { CafeSettings } from './CafeSettings.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { ProgressState } from '../features/progress/domain/types.js';
 import type {
@@ -72,6 +73,7 @@ export class GamifyView {
   flow: SilkWaves;
   private readonly coinSkinSettings: CoinSkinSettings;
   private readonly connectionSettings: ConnectionSettings;
+  private readonly cafeSettings?: CafeSettings;
   private readonly mapPanel: MapPanel;
   private readonly progressRecovery: ProgressRecoveryPanel;
   private readonly onOpenNote?: (pageId: string) => boolean | void;
@@ -163,6 +165,11 @@ export class GamifyView {
       onSound,
       onExportDiagnostics,
     });
+    this.cafeSettings =
+      cafeJournal && cafeMemory && cafeReactionLog && cafePreferences
+        ? new CafeSettings(cafeJournal, cafeMemory, cafeReactionLog, cafePreferences)
+        : undefined;
+    if (this.cafeSettings) required(this.root, 'form').append(this.cafeSettings.element);
     this.coinSkinSettings = new CoinSkinSettings(
       this.root,
       coinSkinPreferences,
@@ -261,7 +268,6 @@ export class GamifyView {
     // autofocus on mobile so the keyboard does not pop uninvited.
     if (show && !this.host.classList.contains('mobile')) this.connectionSettings.focusGuide();
   }
-
   requestProgressRecovery(recovery: ProgressRecovery): Promise<ProgressRecoveryChoice | null> {
     return this.progressRecovery.request(recovery);
   }
@@ -281,6 +287,7 @@ export class GamifyView {
   }
   private renderCardSection(appearanceOpen: boolean, mapOpen = this.mapPanel?.isOpen ?? false) {
     this.connectionSettings.setVisible(this.isSettings);
+    if (this.isSettings) this.cafeSettings?.refresh();
     required(this.root, '.settings-toggle').setAttribute('aria-expanded', String(this.isSettings));
     required(this.root, '.dashboard').hidden = this.isSettings || appearanceOpen || mapOpen;
     required(this.root, '.map-panel').hidden = !mapOpen;

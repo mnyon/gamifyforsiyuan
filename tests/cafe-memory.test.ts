@@ -173,6 +173,7 @@ test('local preferences default to on and fall back safely when corrupt', async 
     replyEnabled: true,
     shareMemory: true,
     shareReadingWindow: true,
+    developerTools: false,
   });
   await preferences.update((current) => ({ ...current, replyEnabled: false }));
   assert.equal(preferences.read().replyEnabled, false);

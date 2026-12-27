@@ -227,7 +227,6 @@ try {
       let view: InstanceType<typeof lib.GamifyView> | undefined;
       let readingPresence: CafePresence | null = null;
       let cafePages: Record<string, { title: string; text: string }> = {};
-      let cafeModelMode: 'off' | 'ok' | 'fail' = 'off';
       let cafeMapReasonEnabled = false;
       let pendingCafeLoads: ((value: CafePresence) => void)[] | undefined;
       let readingMapMode = false;
@@ -305,17 +304,6 @@ try {
           cafePreferences,
           cafePageReader,
           cafeReadingWindow: () => Object.keys(cafePages),
-          cafeReply:
-            cafeModelMode === 'off'
-              ? undefined
-              : async (turn: { text: string }) => {
-                  if (cafeModelMode === 'fail') throw new Error('Fictional provider failure');
-                  return {
-                    reply: `我听见你说「${turn.text}」了。`,
-                    expression: 'smiling' as const,
-                    remember: '她记得你今天说过的话。',
-                  };
-                },
           cafeNarrator,
           resolveCafe: () =>
             pendingCafeLoads
@@ -382,7 +370,6 @@ try {
         __setReadingPresence: (value: CafePresence | null) => (readingPresence = value),
         __setCafePages: (value: Record<string, { title: string; text: string }>) =>
           (cafePages = value),
-        __setCafeModel: (mode: 'off' | 'ok' | 'fail') => (cafeModelMode = mode),
         __setCafeMapReason: (enabled: boolean) => (cafeMapReasonEnabled = enabled),
         __deferCafeLoads: (enabled: boolean) => (pendingCafeLoads = enabled ? [] : undefined),
         __pendingCafeLoadCount: () => pendingCafeLoads?.length ?? 0,

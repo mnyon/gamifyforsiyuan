@@ -1,0 +1,76 @@
+.cafe-settings {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #ffffff20;
+}
+.settings .cafe-settings h2 {
+  margin: 0;
+}
+.settings .cafe-settings p {
+  margin: 0;
+}
+.settings .cafe-settings .sound {
+  margin: 0;
+  font-size: 11px;
+}
+.cafe-records {
+  display: grid;
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+  margin-top: 4px;
+}
+.cafe-records-empty {
+  color: var(--muted);
+  font-size: 11px;
+}
+.cafe-record-visit {
+  padding: 8px;
+  border: 1px solid #ffffff20;
+  border-radius: 6px;
+  background: #ffffff05;
+}
+.cafe-record-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.cafe-record-row {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+.cafe-record-row p {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.cafe-record-row button,
+.cafe-record-date button {
+  flex: none;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 10px;
+}
+.cafe-record-row button:hover,
+.cafe-record-date button:hover {
+  background: #ffffff10;
+}
+.cafe-settings .form-status {
+  margin-top: 0;
+}

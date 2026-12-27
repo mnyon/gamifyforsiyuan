@@ -149,9 +149,6 @@
   width: 100%;
   height: 100%;
 }
-.story-room-scene:has(.story-dialogue-portrait) :is(.story-room-background, .story-prop) {
-  filter: brightness(0.75);
-}
 .story-ambience {
   position: absolute;
   inset: 0;

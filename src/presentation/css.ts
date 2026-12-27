@@ -17,6 +17,7 @@ import guild from '../features/task/presentation/guild.css';
 import recovery from './styles.recovery.css';
 import story from '../features/story/presentation/story.css';
 import cafeConversation from '../features/story/presentation/cafe-conversation.css';
+import cafeSettings from './cafe-settings.css';
 import mobile from './mobile.css';
 
 /** Load shared styles before feature styles and apply mobile overrides last. */
@@ -39,6 +40,7 @@ export const PLUGIN_CSS = [
   guild,
   story,
   cafeConversation,
+  cafeSettings,
   recovery,
   mobile,
 ].join('\n');

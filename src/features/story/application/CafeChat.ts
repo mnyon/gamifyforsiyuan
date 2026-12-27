@@ -1,7 +1,6 @@
 import {
   cafeMemorySourceConversation,
   cafeMemorySourceReadingWindow,
-  forgetCafeMemory,
   memoryFromEntry,
   memoryFromPage,
   upsertPageMemories,
@@ -28,6 +27,7 @@ import type {
 } from './CafeChatPorts.js';
 import { buildCafeReplyTurn, type CafeModelReply } from './CafeReply.js';
 import { createCafeTrace } from './CafeChatTrace.js';
+import { forgetCafeJournal } from './CafeJournalAdmin.js';
 
 type NewEntry = Omit<CafeEntry, 'id'>;
 
@@ -205,20 +205,7 @@ export class CafeChat {
   }
 
   async forget(visitId: string, entryId?: string): Promise<readonly CafeVisit[]> {
-    const before = this.deps.journal.read();
-    this.visits = await this.visit.forget(visitId, entryId);
-    const remaining = new Set(
-      this.visits.flatMap((visit) => visit.entries.map((entry) => entry.id)),
-    );
-    const removed = new Set(
-      before
-        .flatMap((visit) => visit.entries.map((entry) => entry.id))
-        .filter((id) => !remaining.has(id)),
-    );
-    if (removed.size) {
-      await this.deps.memory.update((entries) => forgetCafeMemory(entries, removed));
-      await this.deps.traces.remove(removed);
-    }
+    this.visits = await forgetCafeJournal(this.deps, visitId, entryId);
     return this.visits;
   }
 

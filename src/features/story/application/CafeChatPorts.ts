@@ -39,12 +39,14 @@ export interface CafePreferences {
   replyEnabled: boolean;
   shareMemory: boolean;
   shareReadingWindow: boolean;
+  developerTools: boolean;
 }
 
 export const defaultCafePreferences: CafePreferences = {
   replyEnabled: true,
   shareMemory: true,
   shareReadingWindow: true,
+  developerTools: false,
 };
 
 export interface CafePreferencesStore {

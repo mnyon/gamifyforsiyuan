@@ -227,7 +227,7 @@ window.__gamifyCafe.download({ diagnostics: true }); // 附带结构化诊断报
 导出文件为 `version: 1`，包含：
 
 - `plugin`：插件版本和生产/测试构建。
-- `preferences`：「请她回应」「她的记忆」「最近读写的页面」三个开关。
+- `preferences`：「请她回应」「她的记忆」「最近读写的页面」「显示开发工具」四个开关；连接设置的「咖啡屋记录」区也读写这组偏好。
 - `counts`：来访、条目、记忆和反应轨迹数量。
 - `visits`：来访记录（玩家的话、少女的回应、动作和时刻事件）。
 - `memory`：结构化记忆条目（含模型返回 `remember` 时保存的 `kind: remembered` 条目）。默认不含来源为 `reading` 的笔记片段，传 `{ notes: true }` 才包含。

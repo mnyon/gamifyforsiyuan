@@ -20,6 +20,10 @@ function parsePreferences(value: unknown): CafePreferences | undefined {
     replyEnabled: value.replyEnabled,
     shareMemory: value.shareMemory,
     shareReadingWindow: value.shareReadingWindow,
+    developerTools:
+      'developerTools' in value && typeof value.developerTools === 'boolean'
+        ? value.developerTools
+        : false,
   };
 }
 

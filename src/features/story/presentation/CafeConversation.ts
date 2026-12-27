@@ -3,31 +3,44 @@ import { CafeChat, type CafeChatContext, type CafeChatDeps } from '../applicatio
 import type { CafeVisit } from '../application/CafeJournal.js';
 import type { CafePreferences } from '../application/CafeChatPorts.js';
 import type { StoryPortraitVisual } from '../application/StoryContent.js';
-import { cafeButton, CafeTranscript, type CafeTranscriptTrace } from './CafeTranscript.js';
+import { cafeRecallImportance } from '../domain/CafeReaction.js';
+import {
+  cafeButton,
+  CafeEchoStream,
+  type CafeEchoMemory,
+  type CafeEchoTrace,
+} from './CafeEchoStream.js';
 import { describeCafeTrace } from './CafeTraceCopy.js';
 
 function reactionSprite(expression: string): StoryPortraitVisual {
   return { character: 'cafe-regular', pose: 'bust', expression };
 }
 
+function shorten(text: string, limit: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > limit ? clean.slice(0, limit) + '…' : clean;
+}
+
+const quietStatus = '雨声很轻，她安静地坐着。';
+const idleStatus = '她合上书，正在看雨。';
+
 export type CafeConversationDeps = Omit<CafeChatDeps, 'newId'> & { newId?: () => string };
 
-/** Holds one cafe visit: free conversation, local reactions, memory and visibility settings. */
+/** Her corner: status, echo stream and low-pressure controls for one cafe visit. */
 export class CafeConversation {
   readonly element = document.createElement('div');
   private readonly chat: CafeChat;
-  private readonly actions = document.createElement('div');
-  private readonly input = document.createElement('textarea');
-  private readonly send = document.createElement('button');
-  private readonly replyToggle = document.createElement('input');
+  private readonly statusMain = document.createElement('span');
+  private readonly statusExtra = document.createElement('span');
   private readonly visibility = document.createElement('div');
   private readonly visibilityButton: HTMLButtonElement;
   private readonly memoryToggle = document.createElement('input');
   private readonly windowToggle = document.createElement('input');
-  private readonly status = document.createElement('div');
-  private readonly hint = document.createElement('div');
-  private readonly transcript: CafeTranscript;
+  private readonly preview = document.createElement('div');
+  private readonly echo: CafeEchoStream;
+  private readonly actions = document.createElement('div');
   private readonly sit = cafeButton('安静坐一会儿', () => this.sitQuietly());
+  private readonly status = document.createElement('div');
   private visits: readonly CafeVisit[] = [];
   private pending?: Promise<void>;
   private choseSilence = false;
@@ -37,32 +50,40 @@ export class CafeConversation {
     deps: CafeConversationDeps,
     private readonly showPortrait: (sprite?: StoryPortraitVisual) => void,
     onCollapse: () => void,
-    draft: string,
   ) {
     this.chat = new CafeChat({ ...deps, newId: deps.newId ?? createUuid }, createUuid());
     this.preferences = deps.preferences.read();
     this.element.className = 'cafe-conversation';
-    this.transcript = new CafeTranscript(this.chat.visitId, (visitId, entryId) => {
-      this.perform(async () => {
-        this.visits = await this.chat.forget(visitId, entryId);
-        this.transcript.update(this.visits, false, this.traceViews());
-      }, '记录暂时无法删除。');
-    });
-    const toolbar = document.createElement('div');
-    toolbar.className = 'cafe-conversation-toolbar';
+    const header = document.createElement('header');
+    header.className = 'cafe-corner-header';
+    const title = document.createElement('span');
+    title.className = 'cafe-corner-title';
+    title.textContent = '她的角落';
+    const tools = document.createElement('div');
+    tools.className = 'cafe-corner-tools';
     this.visibilityButton = cafeButton('她能看到什么', () => this.toggleVisibility());
+    this.visibilityButton.className = 'cafe-text-button';
     this.visibilityButton.setAttribute('aria-expanded', 'false');
     this.visibilityButton.setAttribute('aria-controls', 'cafe-visibility');
-    toolbar.append(
-      this.transcript.managementControl,
-      this.visibilityButton,
-      cafeButton('收起对话', onCollapse),
-    );
+    const collapse = cafeButton('收起她的角落', onCollapse);
+    collapse.className = 'cafe-text-button';
+    tools.append(this.visibilityButton, collapse);
+    header.append(title, tools);
+
+    const statusLine = document.createElement('p');
+    statusLine.className = 'cafe-status';
+    statusLine.setAttribute('aria-live', 'polite');
+    this.statusMain.className = 'cafe-status-main';
+    this.statusExtra.className = 'cafe-status-extra';
+    this.statusExtra.hidden = true;
+    statusLine.append(this.statusMain, this.statusExtra);
+
     this.visibility.id = 'cafe-visibility';
     this.visibility.className = 'cafe-visibility';
     this.visibility.hidden = true;
     const note = document.createElement('p');
-    note.textContent = '本轮输入总会带上。';
+    note.className = 'cafe-visibility-note';
+    note.textContent = '这些内容只保存在本机，以后接入模型时也按这个范围发送。';
     const memoryLabel = document.createElement('label');
     this.memoryToggle.type = 'checkbox';
     this.memoryToggle.onchange = () =>
@@ -79,51 +100,26 @@ export class CafeConversation {
         () => (this.windowToggle.checked = this.preferences.shareReadingWindow),
       );
     windowLabel.append(this.windowToggle, ' 最近读写的页面');
-    this.visibility.append(note, memoryLabel, windowLabel);
-    this.actions.className = 'story-dialogue-actions';
+    this.preview.className = 'cafe-visibility-preview';
+    this.visibility.append(note, memoryLabel, windowLabel, this.preview);
+
+    this.echo = new CafeEchoStream(this.chat.visitId);
+    this.actions.className = 'cafe-actions';
+    this.sit.className = 'cafe-sit';
     this.actions.append(this.sit);
-    const form = document.createElement('form');
-    form.className = 'cafe-conversation-compose';
-    this.input.rows = 2;
-    this.input.value = draft;
-    this.input.placeholder = '想说点什么？';
-    this.input.setAttribute('aria-label', '对少女说');
-    this.input.setAttribute('aria-describedby', 'cafe-conversation-input-hint');
-    this.input.oninput = () => this.updateControls();
-    this.send.type = 'submit';
-    this.send.textContent = '说出来';
-    const replyLabel = document.createElement('label');
-    replyLabel.className = 'cafe-reply-toggle';
-    this.replyToggle.type = 'checkbox';
-    this.replyToggle.onchange = () =>
-      this.savePreferences(
-        { ...this.preferences, replyEnabled: this.replyToggle.checked },
-        () => (this.replyToggle.checked = this.preferences.replyEnabled),
-      );
-    replyLabel.append(this.replyToggle, ' 请她回应');
-    form.append(this.input, this.send, replyLabel);
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      this.say();
-    };
-    this.hint.id = 'cafe-conversation-input-hint';
-    this.hint.className = 'cafe-conversation-hint';
+    this.status.className = 'cafe-conversation-status';
     this.status.setAttribute('role', 'status');
     this.element.append(
-      toolbar,
+      header,
+      statusLine,
       this.visibility,
-      this.transcript.element,
+      this.echo.element,
       this.actions,
-      form,
-      this.hint,
       this.status,
     );
     this.syncPreferences();
+    this.updateStatus();
     this.updateControls();
-  }
-
-  get draft(): string {
-    return this.input.value;
   }
 
   get settled(): Promise<void> | undefined {
@@ -133,47 +129,127 @@ export class CafeConversation {
   start(context: CafeChatContext = {}): void {
     this.perform(async () => {
       this.visits = await this.chat.start(context);
-      this.transcript.update(this.visits, true, this.traceViews());
+      this.render(true);
       this.showLatestPortrait();
     }, '咖啡屋暂时没能打开这次来访。');
   }
 
   restore(focus = false): void {
     this.showLatestPortrait();
-    this.transcript.update(this.visits, true, this.traceViews());
-    if (focus)
-      (this.actions.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? this.input).focus({
-        preventScroll: true,
-      });
-  }
-
-  private say(): void {
-    const text = this.input.value;
-    if (!text.trim() || this.pending) return;
-    this.perform(async () => {
-      const result = await this.chat.say(text);
-      this.visits = result.visits;
-      this.input.value = '';
-      this.transcript.update(this.visits, true, this.traceViews());
-      if (result.reaction) this.showPortrait(reactionSprite(result.reaction.expression));
-      if (result.modelFailed)
-        this.status.textContent = '模型暂时没有回应，她先用自己的方式回应了你。';
-      if (this.element.isConnected) this.input.focus({ preventScroll: true });
-    }, '这句话暂时存不下来，已经留在输入框里。');
+    this.render(true);
+    if (focus) this.echo.focus();
   }
 
   private sitQuietly(): void {
     this.perform(async () => {
       this.visits = await this.chat.sitQuietly();
       this.choseSilence = true;
-      this.transcript.update(this.visits, true, this.traceViews());
-      if (this.element.isConnected) this.transcript.element.focus({ preventScroll: true });
+      this.render(true);
+      if (this.element.isConnected) this.echo.focus();
     });
+  }
+
+  private render(followLatest: boolean): void {
+    this.echo.update(this.visits, followLatest, this.traceViews(), this.memoryEcho());
+    this.updateStatus();
+    if (!this.visibility.hidden) this.updateVisibilityPreview();
+    this.updateControls();
+  }
+
+  private updateStatus(): void {
+    const pages = this.chat.pageList();
+    this.statusMain.textContent = this.choseSilence
+      ? quietStatus
+      : pages.length
+        ? `她正看着《${pages[0].title}》`
+        : idleStatus;
+    const prior = this.visits.filter(
+      (visit) => visit.id !== this.chat.visitId && visit.entries.length > 0,
+    );
+    const last = prior.length ? Math.max(...prior.map(({ startedAt }) => startedAt)) : undefined;
+    const days = last === undefined ? 0 : Math.floor((Date.now() - last) / 86_400_000);
+    this.statusExtra.hidden = days < 1;
+    this.statusExtra.textContent = days >= 1 ? `她等了你${days}天。` : '';
+  }
+
+  private memoryEcho(): CafeEchoMemory | undefined {
+    const entries = this.chat.currentEntries;
+    const recallIndex = entries.findIndex((entry) => entry.event === 'moment:recall');
+    if (recallIndex === -1) return undefined;
+    const memory = [...this.chat.memoryList()]
+      .filter(
+        (entry) =>
+          entry.visitId !== this.chat.visitId &&
+          entry.importance >= cafeRecallImportance &&
+          (entry.kind === 'player-word' || entry.kind === 'note'),
+      )
+      .sort(
+        (left, right) => right.createdAt - left.createdAt || right.importance - left.importance,
+      )[0];
+    if (!memory) return undefined;
+    const anchor = entries[recallIndex + 1] ?? entries[recallIndex];
+    if (memory.kind === 'note' || memory.pageId) {
+      const title =
+        (memory.pageId
+          ? this.chat.pageList().find((page) => page.pageId === memory.pageId)?.title
+          : undefined) ??
+        memory.text.split('：')[0] ??
+        memory.text;
+      return { afterEntryId: anchor.id, text: `《${title}》` };
+    }
+    return { afterEntryId: anchor.id, text: `「${shorten(memory.text, 60)}」` };
+  }
+
+  private traceViews(): readonly CafeEchoTrace[] {
+    const memories = this.chat.memoryList();
+    const pages = this.chat.pageList();
+    return this.chat.traceList().map((trace) => ({
+      entryId: trace.entryId,
+      lines: describeCafeTrace(trace, memories, pages),
+    }));
   }
 
   private toggleVisibility(): void {
     this.visibility.hidden = !this.visibility.hidden;
     this.visibilityButton.setAttribute('aria-expanded', String(!this.visibility.hidden));
+    if (!this.visibility.hidden) this.updateVisibilityPreview();
+  }
+
+  private updateVisibilityPreview(): void {
+    this.preview.replaceChildren();
+    const memoryBlock = this.block('她的记忆');
+    if (!this.preferences.shareMemory) memoryBlock.append(this.line('已关闭。'));
+    else {
+      const memories = [...this.chat.memoryList()].sort((a, b) => b.createdAt - a.createdAt);
+      memoryBlock.append(this.line(`共 ${memories.length} 条`));
+      for (const entry of memories.slice(0, 2))
+        memoryBlock.append(this.line(shorten(entry.text, 36)));
+    }
+    const pageBlock = this.block('最近读写的页面');
+    const pages = this.chat.pageList();
+    if (!this.preferences.shareReadingWindow) pageBlock.append(this.line('已关闭。'));
+    else if (!pages.length) pageBlock.append(this.line('她现在没有看到页面。'));
+    else
+      for (const page of pages.slice(0, 3))
+        pageBlock.append(
+          this.line(`《${page.title}》${page.text ? '：' + shorten(page.text, 36) : ''}`),
+        );
+    this.preview.append(memoryBlock, pageBlock);
+  }
+
+  private block(title: string): HTMLElement {
+    const block = document.createElement('div');
+    block.className = 'cafe-visibility-block';
+    const heading = document.createElement('strong');
+    heading.textContent = title;
+    block.append(heading);
+    return block;
+  }
+
+  private line(text: string): HTMLElement {
+    const line = document.createElement('p');
+    line.textContent = text;
+    return line;
   }
 
   private savePreferences(next: CafePreferences, revert: () => void): void {
@@ -192,12 +268,14 @@ export class CafeConversation {
   }
 
   private syncPreferences(): void {
-    this.replyToggle.checked = this.preferences.replyEnabled;
     this.memoryToggle.checked = this.preferences.shareMemory;
     this.windowToggle.checked = this.preferences.shareReadingWindow;
-    this.hint.textContent = this.preferences.replyEnabled
-      ? '「说出来」只保存在本机。她会用自己的方式回应你；「她能看到什么」可以调整她能看到的内容。'
-      : '「说出来」只保存在本机。打开「请她回应」，她会用自己的方式回应你。';
+    this.visibilityButton.hidden = !this.preferences.developerTools;
+    if (!this.preferences.developerTools) {
+      this.visibility.hidden = true;
+      this.visibilityButton.setAttribute('aria-expanded', 'false');
+    }
+    if (!this.visibility.hidden) this.updateVisibilityPreview();
   }
 
   private showLatestPortrait(): void {
@@ -205,21 +283,11 @@ export class CafeConversation {
     this.showPortrait(last?.expression ? reactionSprite(last.expression) : undefined);
   }
 
-  private traceViews(): readonly CafeTranscriptTrace[] {
-    const memories = this.chat.memoryList();
-    const pages = this.chat.pageList();
-    return this.chat.traceList().map((trace) => ({
-      entryId: trace.entryId,
-      lines: describeCafeTrace(trace, memories, pages),
-    }));
-  }
-
   private perform(
     work: () => Promise<void>,
     error: string | (() => string) = '刚才的交谈暂时存不下来，可以重试。',
   ): void {
     if (this.pending) return;
-    const refocus = this.actions.matches(':focus-within');
     this.status.textContent = '';
     this.pending = Promise.resolve()
       .then(work)
@@ -229,26 +297,17 @@ export class CafeConversation {
       .finally(() => {
         this.pending = undefined;
         this.updateControls();
-        if (refocus && this.element.isConnected && !this.element.matches(':focus-within'))
-          (
-            this.actions.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? this.input
-          ).focus({
-            preventScroll: true,
-          });
       });
     this.updateControls();
   }
 
   private updateControls(): void {
     const busy = !!this.pending;
-    this.transcript.setBusy(busy);
-    for (const button of this.actions.querySelectorAll('button')) button.disabled = busy;
     this.sit.hidden = this.choseSilence;
-    this.send.disabled = busy || !this.input.value.trim();
-    this.input.readOnly = busy;
-    this.replyToggle.disabled = busy;
+    this.sit.disabled = busy || this.choseSilence;
+    this.actions.hidden = this.choseSilence;
+    this.visibilityButton.disabled = busy;
     this.memoryToggle.disabled = busy;
     this.windowToggle.disabled = busy;
-    this.visibilityButton.disabled = busy;
   }
 }
