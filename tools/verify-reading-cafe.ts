@@ -199,10 +199,8 @@ export async function verifyReadingCafe(
     path: path.join(previewDirectory, 'story-cafe-reading-girl-narrow.png'),
   });
   await page.setViewportSize(wideViewport);
-  await room.getByRole('button', { name: '安静坐一会儿' }).click();
-  await echo.getByText(/你们一起听了一会儿窗外的雨/).waitFor();
-  assert.equal(await room.getByRole('button', { name: '安静坐一会儿' }).isVisible(), false);
-  assert.equal(await room.locator('.cafe-status-main').textContent(), '雨声很轻，她安静地坐着。');
+  assert.equal(await room.getByRole('button', { name: '安静坐一会儿' }).count(), 0);
+  assert.equal(await room.locator('.cafe-actions').count(), 0);
   await page.keyboard.press('Escape');
   assert.equal(await room.isVisible(), false);
   await page.getByRole('button', { name: '进入咖啡屋' }).click();

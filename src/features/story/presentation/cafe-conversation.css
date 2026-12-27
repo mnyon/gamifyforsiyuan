@@ -249,30 +249,6 @@
   margin: 4px 0 0;
   padding-left: 16px;
 }
-.cafe-actions {
-  display: flex;
-}
-.cafe-actions[hidden] {
-  display: none;
-}
-.cafe-conversation .cafe-actions .cafe-sit {
-  flex: 1;
-  padding: 9px 14px;
-  border: 1px solid rgba(232, 188, 130, 0.5);
-  border-radius: 2px;
-  background: rgba(232, 188, 130, 0.12);
-  color: #f6dfb8;
-  font-family: var(--cafe-serif);
-  font-size: 0.95em;
-  letter-spacing: 0.12em;
-}
-.cafe-conversation .cafe-actions .cafe-sit:hover {
-  background: rgba(232, 188, 130, 0.22);
-}
-.cafe-conversation .cafe-actions .cafe-sit:focus-visible {
-  outline: 2px solid #f2cc99;
-  outline-offset: 2px;
-}
 .cafe-conversation-status {
   color: #e5c9a0;
   font-family: var(--cafe-sans);

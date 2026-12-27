@@ -21,7 +21,6 @@ function shorten(text: string, limit: number): string {
   return clean.length > limit ? clean.slice(0, limit) + '…' : clean;
 }
 
-const quietStatus = '雨声很轻，她安静地坐着。';
 const idleStatus = '她合上书，正在看雨。';
 
 export type CafeConversationDeps = Omit<CafeChatDeps, 'newId'> & { newId?: () => string };
@@ -38,12 +37,9 @@ export class CafeConversation {
   private readonly windowToggle = document.createElement('input');
   private readonly preview = document.createElement('div');
   private readonly echo: CafeEchoStream;
-  private readonly actions = document.createElement('div');
-  private readonly sit = cafeButton('安静坐一会儿', () => this.sitQuietly());
   private readonly status = document.createElement('div');
   private visits: readonly CafeVisit[] = [];
   private pending?: Promise<void>;
-  private choseSilence = false;
   private preferences: CafePreferences;
 
   constructor(
@@ -101,19 +97,9 @@ export class CafeConversation {
     this.visibility.append(note, memoryLabel, windowLabel, this.preview);
 
     this.echo = new CafeEchoStream(this.chat.visitId);
-    this.actions.className = 'cafe-actions';
-    this.sit.className = 'cafe-sit';
-    this.actions.append(this.sit);
     this.status.className = 'cafe-conversation-status';
     this.status.setAttribute('role', 'status');
-    this.element.append(
-      header,
-      statusLine,
-      this.visibility,
-      this.echo.element,
-      this.actions,
-      this.status,
-    );
+    this.element.append(header, statusLine, this.visibility, this.echo.element, this.status);
     this.syncPreferences();
     this.updateStatus();
     this.updateControls();
@@ -137,15 +123,6 @@ export class CafeConversation {
     if (focus) this.echo.focus();
   }
 
-  private sitQuietly(): void {
-    this.perform(async () => {
-      this.visits = await this.chat.sitQuietly();
-      this.choseSilence = true;
-      this.render(true);
-      if (this.element.isConnected) this.echo.focus();
-    });
-  }
-
   private render(followLatest: boolean): void {
     this.echo.update(this.visits, followLatest, this.traceViews(), this.memoryEcho());
     this.updateStatus();
@@ -155,11 +132,7 @@ export class CafeConversation {
 
   private updateStatus(): void {
     const pages = this.chat.pageList();
-    this.statusMain.textContent = this.choseSilence
-      ? quietStatus
-      : pages.length
-        ? `她正看着《${pages[0].title}》`
-        : idleStatus;
+    this.statusMain.textContent = pages.length ? `她正看着《${pages[0].title}》` : idleStatus;
     const prior = this.visits.filter(
       (visit) => visit.id !== this.chat.visitId && visit.entries.length > 0,
     );
@@ -300,9 +273,6 @@ export class CafeConversation {
 
   private updateControls(): void {
     const busy = !!this.pending;
-    this.sit.hidden = this.choseSilence;
-    this.sit.disabled = busy || this.choseSilence;
-    this.actions.hidden = this.choseSilence;
     this.visibilityButton.disabled = busy;
     this.memoryToggle.disabled = busy;
     this.windowToggle.disabled = busy;
