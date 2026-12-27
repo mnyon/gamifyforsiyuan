@@ -49,7 +49,6 @@ export class CafeConversation {
   constructor(
     deps: CafeConversationDeps,
     private readonly showPortrait: (sprite?: StoryPortraitVisual) => void,
-    onCollapse: () => void,
   ) {
     this.chat = new CafeChat({ ...deps, newId: deps.newId ?? createUuid }, createUuid());
     this.preferences = deps.preferences.read();
@@ -65,9 +64,7 @@ export class CafeConversation {
     this.visibilityButton.className = 'cafe-text-button';
     this.visibilityButton.setAttribute('aria-expanded', 'false');
     this.visibilityButton.setAttribute('aria-controls', 'cafe-visibility');
-    const collapse = cafeButton('收起她的角落', onCollapse);
-    collapse.className = 'cafe-text-button';
-    tools.append(this.visibilityButton, collapse);
+    tools.append(this.visibilityButton);
     header.append(title, tools);
 
     const statusLine = document.createElement('p');

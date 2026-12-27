@@ -10,7 +10,6 @@ import type { CafeReply } from '../application/CafeReply.js';
 import type {
   StoryConversation,
   StoryGuest,
-  StoryPlacement,
   StoryPortraitVisual,
   StoryRoomNote,
   StoryRoomView,
@@ -21,37 +20,15 @@ import { backgroundAmbience } from './CafeAmbience.js';
 import { CafeConversation } from './CafeConversation.js';
 import { storyBackground, storyVisual, updateStoryVisual } from './StoryArt.js';
 import { storyLampIcon } from './StoryLamp.js';
-
-function place(element: HTMLElement | SVGElement, layer: StoryPlacement): void {
-  element.style.left = layer.x + '%';
-  element.style.top = layer.y + '%';
-  element.style.width = layer.width + '%';
-}
-
-function button(label: string, className: string, run: () => void): HTMLButtonElement {
-  const control = document.createElement('button');
-  control.type = 'button';
-  control.className = className;
-  control.textContent = label;
-  control.onclick = run;
-  return control;
-}
-
-/** Keep the dialogue portrait announced the same way for PNG and code SVG. */
-function labelPortrait(portrait: Element, label: string): void {
-  if (portrait instanceof HTMLImageElement) {
-    portrait.alt = label;
-    return;
-  }
-  portrait.setAttribute('role', 'img');
-  portrait.setAttribute('aria-label', label);
-  portrait.removeAttribute('aria-hidden');
-}
-
-interface EditorFocus {
-  element: HTMLElement;
-  range?: Range;
-}
+import {
+  captureEditorFocus,
+  labelPortrait,
+  place,
+  reflectStoryLamp,
+  setRoomSidebar,
+  storyRoomButton as button,
+  type EditorFocus,
+} from './StoryRoomDom.js';
 
 interface StoryRoomActions {
   cafeJournal?: CafeJournalStore;
@@ -65,18 +42,6 @@ interface StoryRoomActions {
   openNote?: (pageId: string) => boolean;
   resolveCafe?: () => Promise<CafePresence | undefined>;
   talk?: (guest: StoryGuest['id'], presence?: CafePresence) => StoryConversation | undefined;
-}
-
-function captureEditorFocus(): EditorFocus | undefined {
-  const element = document.activeElement;
-  if (!(element instanceof HTMLElement) || !element.closest('.protyle-wysiwyg')) return undefined;
-  const selection = document.getSelection();
-  const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
-  return {
-    element,
-    range:
-      range && element.contains(range.commonAncestorContainer) ? range.cloneRange() : undefined,
-  };
 }
 
 /** The wall light opens a modal room. A conversation has its own local cursor. */
@@ -105,7 +70,10 @@ export class StoryRoom {
     private readonly story: Story,
     private readonly actions: StoryRoomActions = {},
   ) {
-    this.lamp = button('', 'story-lamp', () => this.open());
+    this.lamp = button('', 'story-lamp', () => {
+      if (this.room.open) this.room.close();
+      else void this.open();
+    });
     this.lamp.innerHTML =
       storyLampIcon('story-desktop-lamp', 'story-lamp-icon') +
       '<span class="story-lamp-label">进入咖啡屋</span>';
@@ -134,7 +102,7 @@ export class StoryRoom {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      if (!this.dialogue.hidden) this.closeDialogue();
+      if (!this.dialogue.hidden && !this.cafeConversation) this.closeDialogue();
       else this.room.close();
     };
     this.room.onclose = () => {
@@ -151,6 +119,8 @@ export class StoryRoom {
         this.editorFocus = undefined;
       }
       this.closeDialogue(false);
+      this.room.classList.remove('story-room-sidebar');
+      reflectStoryLamp(this.lamp, false);
       this.guestActions.replaceChildren();
       this.reading.hidden = true;
       this.reading.replaceChildren();
@@ -179,7 +149,14 @@ export class StoryRoom {
     const attempt = ++this.openAttempt;
     const previousCafe = this.cafeConversation;
     this.editorFocus ??= captureEditorFocus();
-    this.room.showModal();
+    if (this.actions.resolveCafe && this.cafeReady()) {
+      this.room.classList.add('story-room-sidebar');
+      this.room.show();
+    } else {
+      this.room.classList.remove('story-room-sidebar');
+      this.room.showModal();
+    }
+    reflectStoryLamp(this.lamp, true);
     this.closeRoom.focus({ preventScroll: true });
     this.scene.replaceChildren();
     this.guestActions.replaceChildren();
@@ -199,6 +176,7 @@ export class StoryRoom {
       if (!this.room.open || attempt !== this.openAttempt) return;
       this.cafeConversation = undefined;
       this.presence = presence;
+      setRoomSidebar(this.room, presence?.characterId === 'cafe-regular' && this.cafeReady());
       const guest = presence?.characterId;
       const hostChanged = !!guest && !!this.lastReadingGuest && guest !== this.lastReadingGuest;
       this.readingMode = !!presence;
@@ -310,10 +288,9 @@ export class StoryRoom {
           if (this.dialogue.contains(conversation.element) && this.room.open)
             this.showSpeaker(guest, undefined, sprite);
         },
-        () => this.closeDialogue(),
       );
     this.cafeConversation = conversation;
-    this.room.classList.add('story-room-conversing');
+    this.room.classList.add('story-room-conversing', 'story-room-sidebar');
     this.dialogue.setAttribute('aria-label', '和少女交谈');
     this.dialogue.replaceChildren(conversation.element);
     this.dialogue.hidden = false;
@@ -360,6 +337,7 @@ export class StoryRoom {
 
   private closeDialogue(restoreFocus = true): void {
     this.room.classList.remove('story-room-conversing');
+    this.cafeConversation = undefined;
     this.dialogue.hidden = true;
     this.dialogue.replaceChildren();
     this.dialoguePortrait?.remove();

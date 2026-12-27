@@ -153,7 +153,7 @@ export async function verifyReadingCafe(
   assert.equal(await sheepGreeting.evaluate((button) => button.matches(':focus')), true);
   await room.getByRole('button', { name: '出门' }).click();
 
-  // Her corner: layout, status, echo stream, quiet mode and collapse.
+  // Her corner: narrow non-modal sidebar, status, echo stream, quiet mode and closing.
   await setPresence(presence('cafe-regular'));
   await remount('verify-reading-cafe-girl');
   await page.getByRole('button', { name: '去咖啡屋' }).click();
@@ -167,11 +167,21 @@ export async function verifyReadingCafe(
   assert.equal(await room.getByRole('button', { name: '说出来' }).count(), 0);
   assert.equal(await room.getByRole('checkbox', { name: '请她回应' }).count(), 0);
   assert.equal(await room.getByRole('button', { name: '她能看到什么' }).count(), 0);
-  assert.equal(await room.getByRole('button', { name: '收起她的角落' }).count(), 1);
+  assert.equal(await room.getByRole('button', { name: '收起她的角落' }).count(), 0);
+  assert.equal(await room.getByRole('button', { name: '收起对话' }).count(), 0);
+  assert.equal(await room.getByRole('button', { name: '和少女聊聊' }).count(), 0);
+  const wideViewport = page.viewportSize();
+  assert.ok(wideViewport);
+  const panelBox = await room.boundingBox();
   const sceneBox = await room.locator('.story-room-scene').boundingBox();
   const cornerBox = await room.locator('.story-dialogue').boundingBox();
-  assert.ok(sceneBox && cornerBox);
-  assert.ok(sceneBox.width > cornerBox.width * 1.5);
+  assert.ok(panelBox && sceneBox && cornerBox);
+  assert.ok(panelBox.width >= 340 && panelBox.width <= 400);
+  assert.ok(panelBox.x > wideViewport.width * 0.5);
+  assert.ok(Math.abs(sceneBox.width - cornerBox.width) < 2);
+  assert.ok(sceneBox.height >= 140 && sceneBox.height <= 200);
+  assert.ok(sceneBox.y < cornerBox.y && cornerBox.height > sceneBox.height);
+  assert.equal(await room.evaluate((node) => (node as HTMLDialogElement).matches(':modal')), false);
   assert.match(
     await room
       .locator('.story-dialogue-portrait')
@@ -182,8 +192,6 @@ export async function verifyReadingCafe(
     await room.locator('.story-room-background').evaluate((node) => getComputedStyle(node).filter),
     'none',
   );
-  const wideViewport = page.viewportSize();
-  assert.ok(wideViewport);
   await page.setViewportSize({ width: 320, height: 720 });
   const conversation = room.locator('.cafe-conversation');
   assert.equal(await conversation.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
@@ -195,11 +203,12 @@ export async function verifyReadingCafe(
   await echo.getByText(/你们一起听了一会儿窗外的雨/).waitFor();
   assert.equal(await room.getByRole('button', { name: '安静坐一会儿' }).isVisible(), false);
   assert.equal(await room.locator('.cafe-status-main').textContent(), '雨声很轻，她安静地坐着。');
-  await room.getByRole('button', { name: '收起她的角落' }).click();
-  assert.equal(await room.locator('.cafe-conversation').count(), 0);
-  await room.getByRole('button', { name: '和少女聊聊' }).click();
-  assert.equal(await echo.getByText(/你们一起听了一会儿窗外的雨/).count(), 1);
-  await room.getByRole('button', { name: '出门' }).click();
+  await page.keyboard.press('Escape');
+  assert.equal(await room.isVisible(), false);
+  await page.getByRole('button', { name: '进入咖啡屋' }).click();
+  await echo.getByText('她朝你笑了笑。').waitFor();
+  await page.getByRole('button', { name: '收起咖啡屋' }).click();
+  assert.equal(await room.isVisible(), false);
 
   // Later visit moments: opened page, recent writing and reunion.
   await remount('verify-reading-cafe-girl');
