@@ -13,6 +13,10 @@ import {
 } from '../src/features/story/application/CafeChatPorts.js';
 import type { CafeMemoryEntry } from '../src/features/story/domain/CafeMemory.js';
 import type { CafeReplyTurn } from '../src/features/story/application/CafeReply.js';
+import type {
+  CafeNoticeState,
+  CafeNoticeStore,
+} from '../src/features/story/application/CafeChatPorts.js';
 
 function stores(initial: Partial<CafePreferences> = {}) {
   let visits: readonly CafeVisit[] = [];
@@ -288,4 +292,48 @@ test('the model turn only carries memories and pages the player allows', async (
   await chat.say('今天下雨了。');
   assert.equal(turns[0]?.memories, undefined);
   assert.equal(turns[0]?.pages, undefined);
+});
+
+test('a pending notice opens the visit at the top and replaces the recent-writing moment', async () => {
+  const state = stores();
+  let notice: CafeNoticeState = {
+    progress: { deleted: 0, count: 1 },
+    pending: {
+      id: 'notice-1',
+      text: '你把《雨天》里的那一段改了又改。我都看见了。',
+      expression: 'looking-room',
+      createdAt: 1,
+      pageId: 'page-rain',
+    },
+  };
+  const noticeStore: CafeNoticeStore = {
+    read: () => notice,
+    update: async (change) => {
+      notice = change(notice);
+    },
+  };
+  const chat = openChat(state, { notice: noticeStore });
+  await chat.start({ hasRecentWriting: true });
+  assert.deepEqual(
+    chat.currentEntries.map(({ kind }) => kind),
+    ['girl', 'reaction', 'action'],
+  );
+  assert.equal(chat.currentEntries[0]?.text, '你把《雨天》里的那一段改了又改。我都看见了。');
+  assert.equal(chat.currentEntries[0]?.expression, 'looking-room');
+  assert.equal(chat.currentEntries[1]?.event, 'moment:first-visit');
+  assert.equal(notice.pending, undefined);
+});
+
+test('a live notice appends her line to the current visit and writes a memory', async () => {
+  const state = stores();
+  const chat = openChat(state);
+  await chat.start();
+  const visits = await chat.receiveNotice('你把刚才那一段改了又改。我都看见了。', 'looking-room');
+  assert.equal(visits.at(-1)?.entries.at(-1)?.kind, 'girl');
+  assert.equal(chat.currentEntries.at(-1)?.text, '你把刚才那一段改了又改。我都看见了。');
+  assert.ok(
+    state.memories.some(
+      ({ kind, text }) => kind === 'girl-word' && text === '你把刚才那一段改了又改。我都看见了。',
+    ),
+  );
 });

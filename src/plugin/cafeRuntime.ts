@@ -4,9 +4,12 @@ import { SiYuanCafeReply } from '../adapters/siyuan/SiYuanCafeReply.js';
 import { LocalCafeJournal } from '../features/story/adapters/LocalCafeJournal.js';
 import { LocalCafeMapLines } from '../features/story/adapters/LocalCafeMapLines.js';
 import { LocalCafeMemory } from '../features/story/adapters/LocalCafeMemory.js';
+import { LocalCafeNotice } from '../features/story/adapters/LocalCafeNotice.js';
 import { LocalCafePreferences } from '../features/story/adapters/LocalCafePreferences.js';
 import { LocalCafeReactionLog } from '../features/story/adapters/LocalCafeReactionLog.js';
 import { CafeMapNarrator } from '../features/story/application/CafeMapNarrator.js';
+import { CafeNoticeTracker } from '../features/story/application/CafeNotice.js';
+import { createUuid } from '../features/progress/domain/uuid.js';
 import type { ViewOptions } from '../presentation/types.js';
 import { createCafeExportApi, type CafeExportApi } from './cafeExport.js';
 
@@ -16,6 +19,8 @@ export interface CafeRuntime {
   reactionLog: LocalCafeReactionLog;
   preferences: LocalCafePreferences;
   mapLines: LocalCafeMapLines;
+  notice: LocalCafeNotice;
+  noticeTracker: CafeNoticeTracker;
   narrator: CafeMapNarrator;
   exportApi: CafeExportApi;
   viewOptions: Pick<
@@ -28,6 +33,7 @@ export interface CafeRuntime {
     | 'cafeReadingWindow'
     | 'cafeReply'
     | 'cafeNarrator'
+    | 'cafeNotice'
   >;
 }
 
@@ -49,6 +55,8 @@ export function createCafeRuntime(options: CafeRuntimeOptions): CafeRuntime {
   const reactionLog = new LocalCafeReactionLog(options.key, options.storage, options.locks);
   const preferences = new LocalCafePreferences(options.key, options.storage, options.locks);
   const mapLines = new LocalCafeMapLines(options.key, options.storage, options.locks);
+  const notice = new LocalCafeNotice(options.key, options.storage, options.locks);
+  const noticeTracker = new CafeNoticeTracker({ store: notice, newId: createUuid });
   const pageReader = new SiYuanCafePageReader(new SiYuanKernelClient());
   const model = options.model === false ? undefined : new SiYuanCafeReply();
   const narrator = new CafeMapNarrator({
@@ -75,6 +83,8 @@ export function createCafeRuntime(options: CafeRuntimeOptions): CafeRuntime {
     reactionLog,
     preferences,
     mapLines,
+    notice,
+    noticeTracker,
     narrator,
     exportApi,
     viewOptions: {
@@ -86,6 +96,7 @@ export function createCafeRuntime(options: CafeRuntimeOptions): CafeRuntime {
       cafeReadingWindow: options.readingWindow,
       cafeReply: model ? (turn) => model.reply(turn) : undefined,
       cafeNarrator: narrator,
+      cafeNotice: notice,
     },
   };
 }

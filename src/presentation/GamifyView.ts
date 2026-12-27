@@ -7,6 +7,7 @@
 import { required } from './elements.js';
 import { ConnectionSettings } from './ConnectionSettings.js';
 import { CafeSettings } from './CafeSettings.js';
+import { CafeNoticeUi } from './CafeNoticeView.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type { ProgressState } from '../features/progress/domain/types.js';
 import type {
@@ -74,6 +75,7 @@ export class GamifyView {
   private readonly coinSkinSettings: CoinSkinSettings;
   private readonly connectionSettings: ConnectionSettings;
   private readonly cafeSettings?: CafeSettings;
+  cafeNoticeUi?: CafeNoticeUi;
   private readonly mapPanel: MapPanel;
   private readonly progressRecovery: ProgressRecoveryPanel;
   private readonly onOpenNote?: (pageId: string) => boolean | void;
@@ -115,6 +117,7 @@ export class GamifyView {
     cafeReadingWindow,
     cafeReply,
     cafeNarrator,
+    cafeNotice,
     resolveCafe,
     readingDirector,
     coinSkinPreferences,
@@ -210,6 +213,8 @@ export class GamifyView {
         cafePageReader,
         cafeReadingWindow,
         cafeReply,
+        cafeNotice,
+        onCafeNoticeChange: () => this.cafeNoticeUi?.refresh(),
         onReport: () => this.mapPanel.refreshStory(),
         resolveCafe,
         talk: (guest, presence) => story.talkReading(guest, presence),
@@ -219,9 +224,7 @@ export class GamifyView {
           return true;
         },
       });
-      const cafe = required(this.root, '.cafe-entry');
-      cafe.hidden = false;
-      cafe.onclick = () => void this.storyRoom?.open();
+      this.cafeNoticeUi = new CafeNoticeUi(cafeNotice, this.root, this.storyRoom);
     }
     this.adventure = new AdventureView(this, {
       onLoad: onAdventureLoad,

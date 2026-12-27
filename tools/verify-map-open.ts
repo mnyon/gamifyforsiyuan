@@ -267,6 +267,7 @@ try {
           localStorage,
           navigator.locks,
         );
+        const cafeNotice = new lib.LocalCafeNotice(storyWorkspace, localStorage, navigator.locks);
         const cafePageReader = {
           read: async (pageIds: readonly string[]) =>
             pageIds.flatMap((pageId) => {
@@ -302,6 +303,7 @@ try {
           cafeMemory,
           cafeReactionLog,
           cafePreferences,
+          cafeNotice,
           cafePageReader,
           cafeReadingWindow: () => Object.keys(cafePages),
           cafeNarrator,
@@ -371,6 +373,9 @@ try {
         __setCafePages: (value: Record<string, { title: string; text: string }>) =>
           (cafePages = value),
         __setCafeMapReason: (enabled: boolean) => (cafeMapReasonEnabled = enabled),
+        __deliverCafeNotice: (text: string, expression = 'looking-room') =>
+          view?.cafeNoticeUi?.deliver({ text, expression }),
+        __refreshCafeNotice: () => view?.cafeNoticeUi?.refresh(),
         __deferCafeLoads: (enabled: boolean) => (pendingCafeLoads = enabled ? [] : undefined),
         __pendingCafeLoadCount: () => pendingCafeLoads?.length ?? 0,
         __resolveCafeLoad: (index: number, value: CafePresence) =>

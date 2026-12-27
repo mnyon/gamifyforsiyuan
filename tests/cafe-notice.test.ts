@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { LocalCafeNotice } from '../src/features/story/adapters/LocalCafeNotice.js';
+import {
+  CafeNoticeTracker,
+  cafeNoticeCooldownMs,
+  cafeNoticeDeletedThreshold,
+  cafeNoticeLine,
+} from '../src/features/story/application/CafeNotice.js';
+import type {
+  CafeMemoryStore,
+  CafeNoticeState,
+  CafeNoticeStore,
+} from '../src/features/story/application/CafeChatPorts.js';
+import type { ReadingStateStore } from '../src/features/story/application/ReadingPorts.js';
+import { emptyReadingState } from '../src/features/story/domain/ReadingState.js';
+import { CafeNoticeFlow } from '../src/plugin/cafeNoticeFlow.js';
+
+function memoryStorage() {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  };
+}
+
+function noticeStore(initial?: CafeNoticeState) {
+  let state: CafeNoticeState = initial ?? { progress: { deleted: 0, count: 0 } };
+  const store: CafeNoticeStore = {
+    read: () => state,
+    update: async (change) => {
+      state = change(state);
+    },
+  };
+  return {
+    store,
+    get state() {
+      return state;
+    },
+  };
+}
+
+function trackerWith(state = noticeStore(), now = () => 1000, newId = () => 'notice-1') {
+  const tracker = new CafeNoticeTracker({ store: state.store, newId, now });
+  return { tracker, state };
+}
+
+test('notice lines use the page title when known and rotate deterministically', () => {
+  assert.match(cafeNoticeLine('雨天', 1), /《雨天》/);
+  assert.equal(cafeNoticeLine('雨天', 1), cafeNoticeLine('雨天', 3));
+  assert.notEqual(cafeNoticeLine('雨天', 1), cafeNoticeLine('雨天', 2));
+  assert.match(cafeNoticeLine(undefined, 1), /刚才那一段/);
+});
+
+test('deleted characters only count on the designated page and trigger at the threshold', async () => {
+  const state = noticeStore();
+  const tracker = new CafeNoticeTracker({
+    store: state.store,
+    newId: () => 'notice-1',
+    now: () => 1000,
+  });
+  await tracker.recordDeleted({ pageId: 'other', designatedPageId: 'page-a', deleted: 500 });
+  await tracker.recordDeleted({ pageId: 'page-a', designatedPageId: 'page-a', deleted: 0 });
+  assert.equal(state.state.progress.deleted, 0);
+  assert.equal(
+    await tracker.recordDeleted({
+      pageId: 'page-a',
+      designatedPageId: 'page-a',
+      deleted: 60,
+      title: '雨天',
+    }),
+    undefined,
+  );
+  assert.equal(state.state.progress.deleted, 60);
+  assert.equal(
+    await tracker.recordDeleted({
+      pageId: 'page-a',
+      designatedPageId: 'page-a',
+      deleted: 50,
+      title: '雨天',
+    }),
+    undefined,
+  );
+  assert.equal(state.state.progress.deleted, 110);
+  const triggered = await tracker.recordDeleted({
+    pageId: 'page-a',
+    designatedPageId: 'page-a',
+    deleted: 10,
+    title: '雨天',
+  });
+  assert.equal(state.state.progress.deleted, 0);
+  assert.equal(state.state.progress.count, 1);
+  assert.equal(state.state.progress.lastTriggeredAt, 1000);
+  assert.deepEqual(triggered, {
+    id: 'notice-1',
+    text: '你把《雨天》里的那一段改了又改。我都看见了。',
+    expression: 'looking-room',
+    createdAt: 1000,
+    pageId: 'page-a',
+  });
+  assert.equal(triggered?.text.length, '你把《雨天》里的那一段改了又改。我都看见了。'.length);
+  assert.ok(cafeNoticeDeletedThreshold >= 100);
+});
+
+test('cooldown holds new notices back and a later trigger refreshes the single pending line', async () => {
+  let now = 1000;
+  let next = 0;
+  const state = noticeStore();
+  const tracker = new CafeNoticeTracker({
+    store: state.store,
+    newId: () => 'notice-' + ++next,
+    now: () => now,
+  });
+  const input = { pageId: 'page-a', designatedPageId: 'page-a', deleted: 120, title: '雨天' };
+  assert.equal((await tracker.recordDeleted(input))?.id, 'notice-1');
+  now += cafeNoticeCooldownMs - 1;
+  assert.equal(await tracker.recordDeleted(input), undefined);
+  assert.equal(state.state.pending?.id, 'notice-1');
+  now += 1;
+  const refreshed = await tracker.recordDeleted(input);
+  assert.equal(refreshed?.id, 'notice-2');
+  assert.equal(state.state.pending?.id, 'notice-2');
+  assert.equal(state.state.progress.count, 2);
+  assert.notEqual(refreshed?.text, '你把《雨天》里的那一段改了又改。我都看见了。');
+  await tracker.clearPending('notice-2');
+  assert.equal(state.state.pending, undefined);
+});
+
+test('changing the designated page resets progress but keeps the cooldown', async () => {
+  let now = 1000;
+  const state = noticeStore();
+  const tracker = new CafeNoticeTracker({ store: state.store, newId: () => 'n', now: () => now });
+  await tracker.recordDeleted({ pageId: 'page-a', designatedPageId: 'page-a', deleted: 80 });
+  await tracker.recordDeleted({ pageId: 'page-b', designatedPageId: 'page-b', deleted: 80 });
+  assert.equal(state.state.progress.pageId, 'page-b');
+  assert.equal(state.state.progress.deleted, 80);
+  now += 10;
+  const triggered = await tracker.recordDeleted({
+    pageId: 'page-b',
+    designatedPageId: 'page-b',
+    deleted: 40,
+  });
+  assert.equal(triggered?.id, 'n');
+  now += 20;
+  await tracker.recordDeleted({ pageId: 'page-c', designatedPageId: 'page-c', deleted: 120 });
+  assert.equal(state.state.progress.pageId, 'page-c');
+  assert.equal(state.state.progress.deleted, 120);
+  assert.equal(state.state.progress.count, 1);
+});
+
+test('pending notices can be consumed exactly once', async () => {
+  const state = noticeStore();
+  const tracker = new CafeNoticeTracker({ store: state.store, newId: () => 'n', now: () => 1 });
+  await tracker.recordDeleted({ pageId: 'page-a', deleted: 120 });
+  assert.equal(tracker.pending?.id, 'n');
+  assert.equal((await tracker.consumePending())?.id, 'n');
+  assert.equal(await tracker.consumePending(), undefined);
+  assert.equal(tracker.pending, undefined);
+});
+
+test('local notice store defaults safely and rejects corrupt data', () => {
+  const storage = memoryStorage();
+  const store = new LocalCafeNotice('workspace', storage);
+  assert.deepEqual(store.read(), { progress: { deleted: 0, count: 0 } });
+  storage.data.set(
+    'workspace:cafe-notice',
+    JSON.stringify({
+      version: 1,
+      progress: { pageId: 'page-a', deleted: 10, count: 1 },
+      pending: { id: 'n', text: '她把书翻开了。', expression: 'looking-room', createdAt: 2 },
+    }),
+  );
+  assert.deepEqual(store.read().pending?.text, '她把书翻开了。');
+  storage.data.set('workspace:cafe-notice', JSON.stringify({ version: 2, progress: {} }));
+  assert.throws(() => store.read(), /咖啡屋提示格式不正确/);
+  storage.data.set(
+    'workspace:cafe-notice',
+    JSON.stringify({ version: 1, progress: { deleted: -1, count: 0 } }),
+  );
+  assert.throws(() => store.read(), /咖啡屋提示格式不正确/);
+});
+
+test('edit flow uses the map invitation page, title memory and live delivery', async () => {
+  const state = emptyReadingState();
+  state.presence.map['cafe-regular'] = {
+    characterId: 'cafe-regular',
+    item: {
+      id: 'item-1',
+      characterId: 'cafe-regular',
+      pageId: 'page-a',
+      reason: 'emotional',
+      score: 0.8,
+    },
+    selectedAt: 1,
+  };
+  const readingStore: ReadingStateStore = {
+    read: () => state,
+    update: async (change) => {
+      change(state);
+    },
+  };
+  const memory: Pick<CafeMemoryStore, 'read'> = {
+    read: () => [
+      {
+        id: 'm1',
+        kind: 'note',
+        text: '雨天：窗外下雨的时候，路灯被拉得很长。',
+        source: 'reading',
+        tags: ['下雨'],
+        importance: 0.4,
+        createdAt: 1,
+        pageId: 'page-a',
+      },
+    ],
+  };
+  const notices = noticeStore();
+  const tracker = new CafeNoticeTracker({
+    store: notices.store,
+    newId: () => 'notice-1',
+    cooldownMs: 0,
+  });
+  let deliverResult = true;
+  const delivered: unknown[] = [];
+  let refreshed = 0;
+  const host = {
+    now: () => 1,
+    report: (error: unknown) => assert.fail(String(error)),
+    view: {
+      cafeNoticeUi: {
+        deliver: async (pending: { text: string }) => {
+          delivered.push(pending.text);
+          return deliverResult;
+        },
+        refresh: () => {
+          refreshed++;
+        },
+      },
+    },
+  };
+  const flow = new CafeNoticeFlow(host, readingStore, tracker, memory);
+  flow.recordEdits('page-b', [{ id: 'block-b', inserted: 0, deleted: 120 }]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(delivered.length, 0);
+
+  flow.recordEdits('page-a', [{ id: 'block-a', inserted: 5, deleted: 120 }]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(delivered.length, 1);
+  assert.match(String(delivered[0]), /《雨天》/);
+  assert.equal(notices.state.pending, undefined);
+  assert.equal(refreshed, 1);
+
+  deliverResult = false;
+  flow.recordEdits('page-a', [{ id: 'block-a', inserted: 0, deleted: 120 }]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(delivered.length, 2);
+  assert.ok(notices.state.pending);
+  assert.equal(refreshed, 2);
+});

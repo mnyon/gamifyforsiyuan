@@ -65,8 +65,9 @@ export class ReadingFlow {
       .catch((error) => this.host.report(error));
   }
 
-  recordEdit(): void {
+  recordEdit(): string {
     if (this.lastPageId) this.recordPage(this.lastPageId, 'edit');
+    return this.lastPageId;
   }
 
   private record(event: ReadingProtyleEvent): void {

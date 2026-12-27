@@ -6,6 +6,7 @@ import type { CafePresence } from '../src/features/story/domain/ReadingPresence.
 interface ReadingCafeWindow {
   __setReadingPresence(value: CafePresence | null): void;
   __setCafePages(value: Record<string, { title: string; text: string }>): void;
+  __deliverCafeNotice(text: string, expression?: string): Promise<boolean> | undefined;
   __remountMapView(workspace?: string): void;
   __deferCafeLoads(enabled: boolean): void;
   __pendingCafeLoadCount(): number;
@@ -106,7 +107,8 @@ export async function verifyReadingCafe(
   const lampLabel = lamp.locator('.story-lamp-label');
   await page.waitForTimeout(300);
   assert.equal(await lampLabel.evaluate((label) => getComputedStyle(label).opacity), '1');
-  assert.equal(await lampGlow.evaluate((glow) => getComputedStyle(glow).opacity), '1');
+  assert.equal(await lampGlow.evaluate((glow) => getComputedStyle(glow).opacity), '0');
+  assert.equal(await lamp.evaluate((node) => node.classList.contains('story-lamp--notice')), false);
   assert.equal(await lamp.evaluate(lampTransform), 'none');
   await lamp.screenshot({ path: path.join(previewDirectory, 'story-lamp-lit.png') });
   await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-entry.png') });
@@ -398,6 +400,76 @@ export async function verifyReadingCafe(
   assert.equal((await summary()).visits, beforeVisitDelete.visits - 1);
   await page.getByRole('button', { name: '连接设置' }).click();
   await page.evaluate(() => (window as unknown as ReadingCafeWindow).__setCafePages({}));
+
+  // Pending notice lights the lamp and entry button; opening her corner reads it once.
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'verify-reading-cafe-notice:cafe-notice',
+      JSON.stringify({
+        version: 1,
+        progress: { pageId: 'page-rain', deleted: 0, count: 1 },
+        pending: {
+          id: 'notice-1',
+          text: '你把《雨天》里的那一段改了又改。我都看见了。',
+          expression: 'looking-room',
+          createdAt: Date.now(),
+          pageId: 'page-rain',
+        },
+      }),
+    );
+  });
+  await remount('verify-reading-cafe-notice');
+  await setPresence(presence('cafe-regular'));
+  const noticeLamp = page.getByRole('button', { name: '她有事想说' });
+  await noticeLamp.waitFor();
+  assert.equal(
+    await noticeLamp.evaluate((node) => node.classList.contains('story-lamp--notice')),
+    true,
+  );
+  assert.ok(
+    Number(
+      await noticeLamp
+        .locator('.story-lamp__glow')
+        .evaluate((node) => getComputedStyle(node).opacity),
+    ) > 0.5,
+  );
+  assert.equal(
+    await page
+      .locator('.cafe-entry')
+      .evaluate((node) => node.classList.contains('cafe-entry--notice')),
+    true,
+  );
+  await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-notice.png') });
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await room.getByText('你把《雨天》里的那一段改了又改。我都看见了。').waitFor();
+  assert.equal(
+    await room.locator('.cafe-echo-girl').first().textContent(),
+    '你把《雨天》里的那一段改了又改。我都看见了。',
+  );
+  await room.getByRole('button', { name: '出门' }).click();
+  assert.equal(
+    await page
+      .locator('.cafe-entry')
+      .evaluate((node) => node.classList.contains('cafe-entry--notice')),
+    false,
+  );
+  assert.equal(await page.getByRole('button', { name: '进入咖啡屋' }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: '她有事想说' }).count(), 0);
+
+  // A live notice appends to the open echo stream.
+  await remount('verify-reading-cafe-notice-live');
+  const liveEcho = room.locator('.cafe-echo');
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await liveEcho.getByText('她抬头看见了你，把杯子往旁边挪了挪。').waitFor();
+  const delivered = await page.evaluate(() =>
+    (window as unknown as ReadingCafeWindow).__deliverCafeNotice(
+      '你把刚才那一段改了又改。我都看见了。',
+    ),
+  );
+  assert.equal(delivered, true);
+  await liveEcho.getByText('你把刚才那一段改了又改。我都看见了。').waitFor();
+  await verifyCodePortrait(room, '少女', 'cafe-regular', 'looking-room');
+  await room.getByRole('button', { name: '出门' }).click();
 
   await remount('verify-reading-cafe-ambience');
   await setPresence(presence('cafe-regular'));

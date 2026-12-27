@@ -69,6 +69,31 @@ export interface CafeMapLineStore {
   save(key: string, text: string): Promise<void>;
 }
 
+export interface CafeNoticePending {
+  id: string;
+  text: string;
+  expression: string;
+  createdAt: number;
+  pageId?: string;
+}
+
+export interface CafeNoticeProgress {
+  pageId?: string;
+  deleted: number;
+  lastTriggeredAt?: number;
+  count: number;
+}
+
+export interface CafeNoticeState {
+  progress: CafeNoticeProgress;
+  pending?: CafeNoticePending;
+}
+
+export interface CafeNoticeStore {
+  read(): CafeNoticeState;
+  update(change: (current: CafeNoticeState) => CafeNoticeState): Promise<void>;
+}
+
 export interface CafeChatDeps {
   journal: CafeJournalStore;
   memory: CafeMemoryStore;
@@ -77,6 +102,7 @@ export interface CafeChatDeps {
   pages?: CafePageReader;
   readingWindow?: () => readonly string[];
   reply?: CafeReply;
+  notice?: CafeNoticeStore;
   now?: () => number;
   newId: () => string;
 }

@@ -14,6 +14,7 @@ export { DEFAULT_STORY_CONTENT } from '../../../src/features/story/application/D
 export { LocalStoryStore } from '../../../src/features/story/adapters/LocalStoryStore.js';
 export { LocalCafeJournal } from '../../../src/features/story/adapters/LocalCafeJournal.js';
 export { LocalCafeMemory } from '../../../src/features/story/adapters/LocalCafeMemory.js';
+export { LocalCafeNotice } from '../../../src/features/story/adapters/LocalCafeNotice.js';
 export { LocalCafeReactionLog } from '../../../src/features/story/adapters/LocalCafeReactionLog.js';
 export { LocalCafePreferences } from '../../../src/features/story/adapters/LocalCafePreferences.js';
 export { LocalCafeMapLines } from '../../../src/features/story/adapters/LocalCafeMapLines.js';

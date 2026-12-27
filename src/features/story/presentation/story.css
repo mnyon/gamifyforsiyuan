@@ -39,17 +39,26 @@
   opacity: 0;
   transition: opacity 220ms ease;
 }
-.story-lamp:hover .story-lamp__glow,
-.story-lamp:focus-visible .story-lamp__glow,
-.story-lamp:hover .story-lamp__cone,
-.story-lamp:focus-visible .story-lamp__cone,
-.story-lamp:hover .story-lamp__glass,
-.story-lamp:focus-visible .story-lamp__glass {
+.story-lamp--notice .story-lamp__glow,
+.story-lamp--notice .story-lamp__cone,
+.story-lamp--notice .story-lamp__glass {
   opacity: 1;
 }
-.story-lamp:hover .story-lamp__filament,
-.story-lamp:focus-visible .story-lamp__filament {
-  opacity: 0.7;
+.story-lamp--notice .story-lamp__filament {
+  opacity: 0.8;
+}
+.story-lamp--notice {
+  filter: hue-rotate(300deg) saturate(1.5) brightness(1.06) drop-shadow(0 0 14px #f6aac4b0);
+}
+.story-lamp--notice .story-lamp__glow {
+  animation: story-lamp-glow 3.4s ease-in-out infinite;
+}
+.story-lamp--notice .story-lamp__cone {
+  animation: story-lamp-cone 4.2s ease-in-out infinite;
+}
+.story-lamp--notice .story-lamp-label {
+  border-color: #f6aac4;
+  color: #ffd9e6;
 }
 .story-lamp-label {
   position: absolute;
@@ -70,10 +79,6 @@
   transition:
     opacity 150ms ease,
     transform 150ms ease;
-}
-.story-lamp:hover,
-.story-lamp:focus-visible {
-  filter: drop-shadow(0 5px 14px #ffbd6980);
 }
 .story-lamp:hover .story-lamp-label,
 .story-lamp:focus-visible .story-lamp-label {
@@ -105,7 +110,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .story-lamp__glow,
-  .story-lamp__cone {
+  .story-lamp__cone,
+  .story-lamp--notice .story-lamp__glow,
+  .story-lamp--notice .story-lamp__cone {
     animation: none;
   }
   .story-lamp,

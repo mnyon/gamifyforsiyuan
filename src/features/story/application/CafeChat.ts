@@ -24,6 +24,7 @@ import type {
   CafeReactionLogStore,
   CafeReactionTrace,
   CafeSayResult,
+  CafeNoticePending,
 } from './CafeChatPorts.js';
 import { buildCafeReplyTurn, type CafeModelReply } from './CafeReply.js';
 import { createCafeTrace } from './CafeChatTrace.js';
@@ -79,6 +80,7 @@ export class CafeChat {
     const now = this.now();
     const preferences = this.deps.preferences.read();
     await this.refreshPages(preferences);
+    const pending = await this.consumeNotice();
     const priorVisits = this.deps.journal
       .read()
       .filter((visit) => visit.id !== this.visitId && visit.entries.length > 0);
@@ -91,10 +93,12 @@ export class CafeChat {
         : undefined,
       memories,
       regularMapReadingOpened: context.regularMapReadingOpened,
-      hasRecentWriting: context.hasRecentWriting,
+      hasRecentWriting: pending ? false : context.hasRecentWriting,
     });
+    if (pending)
+      await this.record([{ kind: 'girl', text: pending.text, expression: pending.expression }]);
     if (!opening) {
-      this.visits = this.deps.journal.read();
+      if (!pending) this.visits = this.deps.journal.read();
       return this.visits;
     }
     await this.record([
@@ -199,6 +203,11 @@ export class CafeChat {
     return { visits: this.visits, reaction: local, ...(modelFailed && { modelFailed: true }) };
   }
 
+  async receiveNotice(text: string, expression: string): Promise<readonly CafeVisit[]> {
+    await this.record([{ kind: 'girl', text, expression }]);
+    return this.visits;
+  }
+
   async sitQuietly(): Promise<readonly CafeVisit[]> {
     await this.record([{ kind: 'action', text: sitAction }]);
     return this.visits;
@@ -282,5 +291,20 @@ export class CafeChat {
     );
     if (incoming.length)
       await this.deps.memory.update((current) => upsertPageMemories(current, incoming));
+  }
+
+  private async consumeNotice(): Promise<CafeNoticePending | undefined> {
+    const store = this.deps.notice;
+    if (!store) return undefined;
+    try {
+      let pending: CafeNoticePending | undefined;
+      await store.update((current) => {
+        pending = current.pending;
+        return current.pending ? { progress: current.progress } : current;
+      });
+      return pending;
+    } catch {
+      return undefined;
+    }
   }
 }

@@ -111,6 +111,7 @@ export interface ViewOptions {
     import('../features/story/application/CafeMapNarrator.js').CafeMapNarrator,
     'lineFor'
   >;
+  cafeNotice?: import('../features/story/application/CafeChatPorts.js').CafeNoticeStore;
   resolveCafe?: () => Promise<CafePresence | undefined>;
   readingDirector?: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>;
   coinSkinPreferences: CoinSkinPreferences;

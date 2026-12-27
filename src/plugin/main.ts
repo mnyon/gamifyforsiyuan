@@ -29,6 +29,7 @@ import {
   frontendKind,
   isMobileFrontend,
   supportsWebLocks,
+  storageAvailable,
   applyMobileTaskQuirk,
   openSiYuanBlock,
 } from './platform.js';
@@ -70,6 +71,7 @@ import { Story } from '../features/story/application/Story.js';
 import { DEFAULT_STORY_CONTENT } from '../features/story/application/DefaultStoryContent.js';
 import { LocalStoryStore } from '../features/story/adapters/LocalStoryStore.js';
 import { createCafeRuntime, type CafeRuntime } from './cafeRuntime.js';
+import { attachCafeNotice, type CafeNoticeFlow } from './cafeNoticeFlow.js';
 import { LocalReadingStateStore } from '../features/story/adapters/LocalReadingStateStore.js';
 import { ReadingFlow } from './readingFlow.js';
 import { ReadingDirector } from '../features/story/application/ReadingDirector.js';
@@ -108,6 +110,7 @@ export default class GamifyForSiYuan extends Plugin {
   readingStore?: LocalReadingStateStore;
   readingDirector?: ReadingDirector;
   cafe?: CafeRuntime;
+  cafeNoticeFlow?: CafeNoticeFlow;
   progressStorage?: ProgressStorage;
   progressWriter?: ProgressWriter;
   audit?: RewardAuditLog;
@@ -218,19 +221,14 @@ export default class GamifyForSiYuan extends Plugin {
           : undefined,
       model: !this.testMode,
     });
+    this.cafeNoticeFlow = attachCafeNotice(this, this.readingStore!, this.cafe);
     this.readingFlow.start();
     this.localCredentials = new LocalCredentialsRepository(this.storeKey);
     this.credentials = this.localCredentials.read();
     this.isMobile = isMobileFrontend();
     const platform = this.isMobile ? 'mobile' : 'desktop';
     if (!this.testMode) {
-      let localStorageAvailable = true;
-      try {
-        localStorage.setItem(this.storeKey + ':diagnostics-probe', '1');
-        localStorage.removeItem(this.storeKey + ':diagnostics-probe');
-      } catch {
-        localStorageAvailable = false;
-      }
+      const localStorageAvailable = storageAvailable(this.storeKey + ':diagnostics-probe');
       this.diagnostics = new Diagnostics(
         localStorage,
         this.storeKey + ':diagnostics:' + platform,
@@ -423,8 +421,8 @@ export default class GamifyForSiYuan extends Plugin {
     this.credentialsRepository().write(this.credentials);
   }
   recordEdits(edits: BlockEdit[], now: number) {
-    this.readingFlow?.recordEdit();
     this.progressFlow.recordEdits(edits, now);
+    this.cafeNoticeFlow?.recordEdits(this.readingFlow?.recordEdit(), edits);
   }
   // --- Adventurers Guild --------------------------------------------------
   // --- Connection and Habitica session -----------------------------------

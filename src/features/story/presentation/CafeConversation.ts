@@ -45,6 +45,7 @@ export class CafeConversation {
   constructor(
     deps: CafeConversationDeps,
     private readonly showPortrait: (sprite?: StoryPortraitVisual) => void,
+    private readonly onStarted?: () => void,
   ) {
     this.chat = new CafeChat({ ...deps, newId: deps.newId ?? createUuid }, createUuid());
     this.preferences = deps.preferences.read();
@@ -114,7 +115,21 @@ export class CafeConversation {
       this.visits = await this.chat.start(context);
       this.render(true);
       this.showLatestPortrait();
+      this.onStarted?.();
     }, '咖啡屋暂时没能打开这次来访。');
+  }
+
+  async receiveNotice(text: string, expression: string): Promise<boolean> {
+    if (this.pending) await this.pending;
+    if (!this.element.isConnected) return false;
+    try {
+      this.visits = await this.chat.receiveNotice(text, expression);
+      this.render(true);
+      this.showPortrait(reactionSprite(expression));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   restore(focus = false): void {

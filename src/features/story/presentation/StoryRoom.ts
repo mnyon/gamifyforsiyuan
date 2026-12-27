@@ -2,6 +2,7 @@ import type { Story } from '../application/Story.js';
 import type { CafeJournalStore } from '../application/CafeJournal.js';
 import type {
   CafeMemoryStore,
+  CafeNoticeStore,
   CafePageReader,
   CafePreferencesStore,
   CafeReactionLogStore,
@@ -38,6 +39,8 @@ interface StoryRoomActions {
   cafePageReader?: CafePageReader;
   cafeReadingWindow?: () => readonly string[];
   cafeReply?: CafeReply;
+  cafeNotice?: CafeNoticeStore;
+  onCafeNoticeChange?: () => void;
   onReport?: () => void;
   openNote?: (pageId: string) => boolean;
   resolveCafe?: () => Promise<CafePresence | undefined>;
@@ -60,6 +63,7 @@ export class StoryRoom {
   private openAttempt = 0;
   private readingDialogueSave?: Promise<void>;
   private cafeConversation?: CafeConversation;
+  private cafeNoticeUnread = false;
   private speaker?: { guest: StoryGuest; sprite?: Element; idleArt: StoryPortraitVisual };
   private dialoguePortrait?: Element;
   private editorFocus?: EditorFocus;
@@ -120,7 +124,8 @@ export class StoryRoom {
       }
       this.closeDialogue(false);
       this.room.classList.remove('story-room-sidebar');
-      reflectStoryLamp(this.lamp, false);
+      reflectStoryLamp(this.lamp, false, false);
+      this.actions.onCafeNoticeChange?.();
       this.guestActions.replaceChildren();
       this.reading.hidden = true;
       this.reading.replaceChildren();
@@ -156,7 +161,7 @@ export class StoryRoom {
       this.room.classList.remove('story-room-sidebar');
       this.room.showModal();
     }
-    reflectStoryLamp(this.lamp, true);
+    reflectStoryLamp(this.lamp, true, this.cafeNoticeUnread);
     this.closeRoom.focus({ preventScroll: true });
     this.scene.replaceChildren();
     this.guestActions.replaceChildren();
@@ -283,11 +288,13 @@ export class StoryRoom {
           pages: this.actions.cafePageReader,
           readingWindow: this.actions.cafeReadingWindow,
           reply: this.actions.cafeReply,
+          notice: this.actions.cafeNotice,
         },
         (sprite) => {
           if (this.dialogue.contains(conversation.element) && this.room.open)
             this.showSpeaker(guest, undefined, sprite);
         },
+        () => this.actions.onCafeNoticeChange?.(),
       );
     this.cafeConversation = conversation;
     this.room.classList.add('story-room-conversing', 'story-room-sidebar');
@@ -301,6 +308,19 @@ export class StoryRoom {
         hasRecentWriting: this.presence?.hasRecentWriting,
       });
     else conversation.restore(focus);
+  }
+
+  /** Append a notice live when her corner is visible; otherwise ask the host to queue it. */
+  async deliverCafeNotice(pending: { text: string; expression: string }): Promise<boolean> {
+    const conversation = this.cafeConversation;
+    if (!this.room.open || !conversation || !this.dialogue.contains(conversation.element))
+      return false;
+    return conversation.receiveNotice(pending.text, pending.expression);
+  }
+
+  setCafeNotice(unread: boolean): void {
+    this.cafeNoticeUnread = unread;
+    reflectStoryLamp(this.lamp, this.room.open, unread);
   }
 
   private addReadingNote(text: string): void {

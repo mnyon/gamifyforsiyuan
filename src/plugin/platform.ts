@@ -46,6 +46,17 @@ export function supportsWebLocks(): boolean {
   return !!navigator.locks;
 }
 
+/** Probe whether local storage accepts writes (diagnostics keep an in-memory fallback). */
+export function storageAvailable(key: string): boolean {
+  try {
+    localStorage.setItem(key, '1');
+    localStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** SiYuan may leave its presentation class behind after unchecking a task on
  * a mobile WebView. Follow the explicit blank marker without editing notes. */
 export const MOBILE_TASK_QUIRK_CSS =
