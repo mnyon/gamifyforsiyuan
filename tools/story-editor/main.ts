@@ -24,7 +24,7 @@ const validateButton = required<HTMLButtonElement>('#validate');
 const exportButton = required<HTMLButtonElement>('#export-draft');
 const art = required<HTMLElement>('#room-art');
 const preset = required<HTMLSelectElement>('#preset');
-const playtest = new Playtest(required('#room'), required('#map-preview'));
+const playtest = new Playtest(required('#room'));
 const token = new URLSearchParams(location.search).get('token') ?? '';
 let draft: StoryContent;
 let assets: string[];
@@ -57,29 +57,12 @@ function validated(): StoryContent {
   return parseStoryContent(draft, new Set(assets));
 }
 
-function showMap(): void {
-  try {
-    playtest.showMap(validated());
-  } catch {
-    playtest.showMap();
-  }
-}
-
 function changed(): void {
   changes++;
   saveButton.disabled = saving;
   message('草稿有未保存的修改。');
   renderRoomArt();
-  refreshPresetOptions();
   routes?.refresh();
-  if (required<HTMLDetailsElement>('.playtest details').open) showMap();
-}
-
-function refreshPresetOptions(): void {
-  const selectedPreset = preset.value;
-  const presets = playtestPresets(draft);
-  preset.replaceChildren(...Array.from(presets, ([key, { label }]) => new Option(label, key)));
-  preset.value = presets.has(selectedPreset) ? selectedPreset : 'fresh';
 }
 
 function render(): void {
@@ -188,9 +171,8 @@ async function main(): Promise<void> {
   const source = await request<{ content: StoryContent; assets: string[]; revision: string }>();
   ({ content: draft, assets, revision } = source);
   renderRoomArt();
-  refreshPresetOptions();
+  preset.replaceChildren(...Array.from(playtestPresets, ([key, label]) => new Option(label, key)));
   render();
-  showMap();
   required('main').hidden = false;
   validateButton.disabled = false;
   exportButton.disabled = false;
@@ -212,7 +194,6 @@ async function main(): Promise<void> {
     }
   };
   saveButton.onclick = () => void save();
-  required<HTMLDetailsElement>('.playtest details').ontoggle = showMap;
   required('#preview').onclick = () => {
     try {
       const guildCompletedTypes = storyGuildCompletions.filter(

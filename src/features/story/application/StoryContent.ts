@@ -1,4 +1,3 @@
-import { mapVisitorIds } from '../domain/StoryProgress.js';
 import type { DayPeriod } from '../domain/ReadingSchedule.js';
 import type { ReadingCharacterId } from '../domain/ReadingTypes.js';
 
@@ -82,7 +81,7 @@ export interface StoryRoomFacts {
 
 export const storyGuildCompletions = ['todo', 'write', 'tidy'] as const;
 export type StoryGuildCompletion = (typeof storyGuildCompletions)[number];
-export const storyGuestIds = ['cafe-regular', ...mapVisitorIds] as const;
+export const storyGuestIds = ['cafe-regular'] as const;
 
 interface StoryGuildTopic {
   guest: StoryGuest['id'];
@@ -128,7 +127,7 @@ export interface StoryLine {
   sprite?: StoryPortraitVisual;
 }
 
-export const storyChoiceKinds = ['open-dialogue', 'remember-dialogue', 'report-tidying'] as const;
+export const storyChoiceKinds = ['open-dialogue', 'remember-dialogue'] as const;
 export type StoryChoiceKind = (typeof storyChoiceKinds)[number];
 
 export interface StoryChoice {
@@ -147,51 +146,17 @@ export interface StoryDialogue {
 export function reachableDialogues(
   roots: readonly string[],
   byId: ReadonlyMap<string, StoryDialogue>,
-  beforeReport = false,
 ): ReadonlySet<string> {
   const reachable = new Set(roots);
   for (const key of reachable)
-    for (const choice of byId.get(key)?.choices ?? [])
-      if (!beforeReport || choice.kind !== 'report-tidying') reachable.add(choice.target);
+    for (const choice of byId.get(key)?.choices ?? []) reachable.add(choice.target);
   return reachable;
 }
 
 export interface StoryConversation extends StoryDialogue {
-  followUpId?: string;
-  agreement?: { pageId: string; text?: string };
   guildTopics?: readonly { label: string; dialogue: StoryDialogue }[];
   writingTopic?: { label: string; dialogue: StoryDialogue };
   rememberAfterLastLine?: string;
-}
-
-export interface MapInvitationCopy {
-  nearby: string;
-  recalled: string;
-  confirmed: string;
-  agreement?: string;
-  completed?: string;
-  revisit?: string;
-}
-
-export interface StoryFollowUp {
-  id: string;
-  map: MapInvitationCopy & { agreement: string; completed: string };
-  dialogues: { available: string; invited: string; reported: string };
-}
-
-export interface MapVisitorContent {
-  guest: StoryCharacter;
-  map: MapInvitationCopy & {
-    avatar: StoryVisual;
-    label: string;
-  };
-  dialogues: {
-    beforeStartingPage?: string;
-    reading?: string;
-    invited: string;
-    reported: string;
-  };
-  followUps?: StoryFollowUp[];
 }
 
 export interface StoryContent {
@@ -218,7 +183,5 @@ export interface StoryContent {
     guildNote?: StoryRoomNote;
     guildTopics?: Partial<Record<StoryGuildCompletion, StoryGuildTopic[]>>;
   };
-  sheep: MapVisitorContent;
-  partner: MapVisitorContent;
   dialogues: StoryDialogue[];
 }

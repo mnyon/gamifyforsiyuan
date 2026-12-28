@@ -13,12 +13,12 @@ function run(overrides: Partial<TaskRun>): TaskRun {
   return {
     accountId: null,
     id: 'run',
-    definitionId: 'story:trail-partner:first',
+    definitionId: 'note-task:first',
     startedAt: 100,
     observedAt: 100,
     objective: {
       kind: 'page-block-delta',
-      pageId: 'story-page',
+      pageId: 'note-page',
       direction: 'decrease',
       count: 1,
       baseline: 3,
@@ -31,7 +31,7 @@ function run(overrides: Partial<TaskRun>): TaskRun {
 }
 
 test('one page observation advances every matching task source', () => {
-  const story = run({});
+  const note = run({});
   const guild = run({
     id: 'guild-run',
     definitionId: 'guild-task',
@@ -46,7 +46,7 @@ test('one page observation advances every matching task source', () => {
   });
   const state = stageTaskUpdate(
     stageTaskUpdate(newProgress() as TaskRewardProgress, { key: 'guild', run: guild }),
-    { key: 'story:trail-partner:first', run: story },
+    { key: 'note-task:first', run: note },
   );
   const flow = new TaskRunFlow(
     { testMode: false, engine: new TodoProgress(state) },
@@ -58,14 +58,14 @@ test('one page observation advances every matching task source', () => {
         kind: 'page-stats',
         at: 101,
         stats: new Map([
-          ['story-page', { characters: 90, blocks: 2 }],
+          ['note-page', { characters: 90, blocks: 2 }],
           ['guild-page', { characters: 95, blocks: 4 }],
         ]),
       },
     ],
     0,
   );
-  assert.equal(state.taskRuns?.['story:trail-partner:first']?.completion?.completedAt, 101);
+  assert.equal(state.taskRuns?.['note-task:first']?.completion?.completedAt, 101);
   assert.equal(state.taskRuns?.guild?.objective.kind, 'page-text-delta');
   assert.equal(
     state.taskRuns?.guild?.objective.kind === 'page-text-delta' &&

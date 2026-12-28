@@ -41,8 +41,6 @@ interface StoryRoomActions {
   cafeReply?: CafeReply;
   cafeNotice?: CafeNoticeStore;
   onCafeNoticeChange?: () => void;
-  onReport?: () => void;
-  openNote?: (pageId: string) => boolean;
   resolveCafe?: () => Promise<CafePresence | undefined>;
   talk?: (guest: StoryGuest['id'], presence?: CafePresence) => StoryConversation | undefined;
 }
@@ -67,7 +65,6 @@ export class StoryRoom {
   private speaker?: { guest: StoryGuest; sprite?: Element; idleArt: StoryPortraitVisual };
   private dialoguePortrait?: Element;
   private editorFocus?: EditorFocus;
-  private noteToOpen?: { pageId: string; control: HTMLButtonElement; status: HTMLElement };
 
   constructor(
     root: ShadowRoot,
@@ -111,17 +108,6 @@ export class StoryRoom {
     };
     this.room.onclose = () => {
       if (this.room.open) return;
-      const note = this.noteToOpen;
-      this.noteToOpen = undefined;
-      if (note) {
-        if (!this.openStartingPage(note.pageId)) {
-          this.room.showModal();
-          note.status.textContent = '暂时无法打开这篇笔记。';
-          note.control.focus({ preventScroll: true });
-          return;
-        }
-        this.editorFocus = undefined;
-      }
       this.closeDialogue(false);
       this.room.classList.remove('story-room-sidebar');
       reflectStoryLamp(this.lamp, false, false);
@@ -143,14 +129,13 @@ export class StoryRoom {
   }
 
   destroy(): void {
-    this.noteToOpen = undefined;
     if (this.room.open) this.room.close();
     this.room.remove();
     this.lamp.remove();
   }
 
   async open(): Promise<void> {
-    if (this.room.open || this.noteToOpen) return;
+    if (this.room.open) return;
     const attempt = ++this.openAttempt;
     const previousCafe = this.cafeConversation;
     this.editorFocus ??= captureEditorFocus();
@@ -430,10 +415,10 @@ export class StoryRoom {
             return;
           }
           const pendingControls = actions.querySelectorAll<HTMLButtonElement>(
-            '.story-choice, .story-starting-note, .story-guild-topic',
+            '.story-choice, .story-guild-topic',
           );
           for (const option of pendingControls) option.disabled = true;
-          void this.answer(speaker.guest.id, dialogue, choice, control, line, pendingControls);
+          void this.answer(dialogue, choice, control, line, pendingControls);
         });
         control.className = 'story-choice';
         actions.append(control);
@@ -455,24 +440,7 @@ export class StoryRoom {
       }
     }
     this.dialogue.replaceChildren(line);
-    if (dialogue.agreement?.text) {
-      const agreement = document.createElement('p');
-      agreement.className = 'story-agreement';
-      agreement.textContent = dialogue.agreement.text;
-      this.dialogue.append(agreement);
-    }
     this.dialogue.append(actions);
-    const pageId = dialogue.agreement?.pageId;
-    if (pageId && this.actions.openNote) {
-      const status = document.createElement('div');
-      status.setAttribute('role', 'status');
-      const openNote = button('打开起点笔记', 'story-starting-note', () => {
-        this.noteToOpen = { pageId, control: openNote, status };
-        this.room.close();
-      });
-      actions.append(openNote);
-      actions.after(status);
-    }
     if (returnTo) actions.append(button('返回交谈', '', returnTo));
     actions.append(button('收起对话', '', () => this.closeDialogue()));
     if (speaker?.guest.name) {
@@ -485,16 +453,7 @@ export class StoryRoom {
     actions.querySelector('button')?.focus({ preventScroll: true });
   }
 
-  private openStartingPage(pageId: string): boolean {
-    try {
-      return this.actions.openNote?.(pageId) ?? false;
-    } catch {
-      return false;
-    }
-  }
-
   private async answer(
-    guest: StoryGuest['id'],
     dialogue: StoryConversation,
     choice: StoryConversation['choices'][number],
     control: HTMLButtonElement,
@@ -502,7 +461,7 @@ export class StoryRoom {
     pendingControls: NodeListOf<HTMLButtonElement>,
   ): Promise<void> {
     try {
-      const response = await this.story.choose(guest, dialogue.id, choice.id, dialogue.followUpId);
+      const response = await this.story.choose(dialogue.id, choice.id);
       if (this.room.open && this.dialogue.contains(control)) this.showDialogue(response, 0);
     } catch (error) {
       line.textContent =
@@ -512,6 +471,5 @@ export class StoryRoom {
       for (const option of pendingControls) option.disabled = false;
       return;
     }
-    if (choice.kind === 'report-tidying') this.actions.onReport?.();
   }
 }

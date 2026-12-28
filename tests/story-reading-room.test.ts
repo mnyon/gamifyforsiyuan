@@ -15,12 +15,7 @@ function store(initial: StoryProgress) {
   };
 }
 
-const invited: StoryProgress = {
-  encounters: {
-    'map-visitor': { anchorPageId: 'anchor', pageId: 'page', reported: false },
-  },
-  completedConversations: [],
-};
+const initial: StoryProgress = { completedConversations: [] };
 
 const presence = (
   characterId: CafePresence['characterId'],
@@ -40,55 +35,35 @@ const presence = (
 });
 
 test('cafe presence projects one host and leaves the reading invitation on the map', () => {
-  const story = new Story(store(invited), DEFAULT_STORY_CONTENT);
-  const room = story.room(presence('map-visitor'));
-  assert.deepEqual(
-    room.guests.map(({ id }) => id),
-    ['map-visitor'],
-  );
-  assert.equal('readingItem' in room, false);
-  assert.deepEqual(room.props, []);
-
+  const story = new Story(store(initial), DEFAULT_STORY_CONTENT);
   const girl = story.room(presence('cafe-regular'));
+  assert.equal('readingItem' in girl, false);
+  assert.deepEqual(girl.props, []);
   assert.deepEqual(
     girl.guests.map(({ id }) => id),
     ['cafe-regular'],
   );
 });
 
-test('reading-mode cafe dialogue never exposes legacy report choices', () => {
-  const story = new Story(store(invited), DEFAULT_STORY_CONTENT);
-  const map = story.talk('map-visitor');
-  assert.ok(map?.choices.some(({ kind }) => kind === 'report-tidying'));
-
-  const reading = story.talkReading('map-visitor');
-  assert.equal(reading?.id, 'reading-sheep-by-the-table');
-  assert.deepEqual(reading?.choices, []);
-  assert.equal(reading?.agreement, undefined);
-});
-
 test('reading character visuals come from authored story content', () => {
-  const story = new Story(store(invited), DEFAULT_STORY_CONTENT);
+  const story = new Story(store(initial), DEFAULT_STORY_CONTENT);
   const visuals = story.readingCharacters();
   assert.equal(visuals['cafe-regular'].name, '少女');
   assert.deepEqual(visuals['cafe-regular'].avatar, {
     character: 'cafe-regular',
     view: 'avatar',
   });
-  assert.equal(visuals['map-visitor'].name, '羊女士');
-  assert.equal(visuals['map-visitor'].avatar, 'story-sheep-avatar.png');
-  assert.equal(visuals['trail-partner'].label, '查看旅伴');
 });
 
-test('cafe without a resolved presence keeps the legacy multi-guest projection', () => {
-  const story = new Story(store(invited), DEFAULT_STORY_CONTENT);
+test('cafe without a resolved presence still shows the window regular', () => {
+  const story = new Story(store(initial), DEFAULT_STORY_CONTENT);
   assert.deepEqual(
     story.room().guests.map(({ id }) => id),
-    ['cafe-regular', 'map-visitor', 'trail-partner'],
+    ['cafe-regular'],
   );
 });
 
-const reunited: StoryProgress = { ...invited, completedConversations: ['cafe-rain'] };
+const reunited: StoryProgress = { ...initial, completedConversations: ['cafe-rain'] };
 
 test('the reunion greeting follows the frozen day period and falls back at night', () => {
   const story = new Story(store(reunited), DEFAULT_STORY_CONTENT);
@@ -151,7 +126,7 @@ test('opening the map invitation adds the authored reading scene until it has be
 });
 
 test('recent writing offers an optional topic that is remembered after the last line', async () => {
-  const story = new Story(store(invited), DEFAULT_STORY_CONTENT);
+  const story = new Story(store(initial), DEFAULT_STORY_CONTENT);
   const girl = presence('cafe-regular');
   assert.equal(story.talkReading('cafe-regular', girl)?.writingTopic, undefined);
   const writing = { ...girl, hasRecentWriting: true };
@@ -169,7 +144,7 @@ test('finishing the reunion offers one narration-only visit in place of the girl
   }));
   const girl = presence('cafe-regular');
   assert.equal((await story.enterReadingRoom(girl)).note, undefined);
-  const reunion = await story.choose('cafe-regular', 'cafe-reunion-dawn', 'stay-dawn');
+  const reunion = await story.choose('cafe-reunion-dawn', 'stay-dawn');
   await story.rememberReadingDialogue(reunion);
   const emptyVisit = await story.enterReadingRoom(girl);
   assert.deepEqual(emptyVisit.guests, []);

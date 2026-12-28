@@ -39,7 +39,8 @@ export type TaskRewardProgress = ProgressState &
   };
 
 export const guildTaskKey = 'guild';
-const taskRunKeyPattern = /^[a-z][a-z0-9:-]{0,80}$/;
+// Retired story task sources must not be loaded as active task runs.
+const taskRunKeyPattern = /^(?!story:)[a-z][a-z0-9:-]{0,80}$/;
 
 export function taskRunFor(
   state: Pick<TaskRewardProgress, 'taskRun' | 'taskRuns'>,

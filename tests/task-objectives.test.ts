@@ -274,10 +274,10 @@ test('task runs from different sources coexist in one progress document', () => 
     rewards: [{ kind: 'habitica-score', count: 1 }],
     editEventIds: [],
   };
-  const story: TaskRun = {
+  const note: TaskRun = {
     accountId: null,
-    id: 'story-run',
-    definitionId: 'story:trail-partner:first',
+    id: 'note-run',
+    definitionId: 'note-task:first',
     startedAt: 101,
     observedAt: 101,
     objective: {
@@ -292,12 +292,13 @@ test('task runs from different sources coexist in one progress document', () => 
     editEventIds: [],
   };
   const next = stageTaskUpdate(stageTaskUpdate(base, { key: 'guild', run: guild }), {
-    key: 'story:trail-partner:first',
-    run: story,
+    key: 'note-task:first',
+    run: note,
   });
   assert.equal(next.taskRuns?.guild?.id, 'guild-run');
-  assert.equal(next.taskRuns?.['story:trail-partner:first']?.id, 'story-run');
+  assert.equal(next.taskRuns?.['note-task:first']?.id, 'note-run');
   assert.equal(next.taskRun, undefined);
   const restored = parseProgress(JSON.parse(JSON.stringify(next)));
-  assert.equal(restored.taskRuns?.['story:trail-partner:first']?.id, 'story-run');
+  assert.equal(restored.taskRuns?.['note-task:first']?.id, 'note-run');
+  assert.throws(() => parseProgress({ ...base, taskRuns: { 'story:retired': note } }), /taskRuns/);
 });

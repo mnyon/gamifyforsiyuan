@@ -12,28 +12,12 @@ import {
   type CafePresence,
   type ReadingPresenceState,
 } from '../domain/ReadingPresence.js';
-import { buildReadingCandidates, type ReadingCandidates } from '../domain/ReadingSelection.js';
+import { buildReadingItems } from '../domain/ReadingSelection.js';
 import { isStrongEmotionalSignal } from '../domain/ReadingSignal.js';
 import { periodAt } from '../domain/ReadingSchedule.js';
 import type { NoteSignal } from '../domain/ReadingSignal.js';
 import { activeReadingEntries, pagesVisitedSince } from '../domain/ReadingWindow.js';
 import type { ReadingCharacterId } from '../domain/ReadingTypes.js';
-import { readingCharacterIds } from '../domain/ReadingTypes.js';
-
-function visibleCandidates(
-  candidates: ReadingCandidates,
-  pageIds: readonly string[] | undefined,
-  cast: readonly ReadingCharacterId[],
-): ReadingCandidates {
-  const allowed = pageIds ? new Set(pageIds) : undefined;
-  const restrict = (id: ReadingCharacterId) =>
-    cast.includes(id) ? candidates[id].filter((item) => !allowed || allowed.has(item.pageId)) : [];
-  return {
-    'cafe-regular': restrict('cafe-regular'),
-    'map-visitor': restrict('map-visitor'),
-    'trail-partner': restrict('trail-partner'),
-  };
-}
 
 /** Coordinates bounded note signals with frozen cafe and map presence. */
 export class ReadingDirector {
@@ -42,7 +26,6 @@ export class ReadingDirector {
     private readonly signals: ReadingSignalReader,
     private readonly clock: ReadingClock,
     private readonly random: ReadingRandom,
-    private readonly cast: readonly ReadingCharacterId[] = readingCharacterIds,
   ) {}
 
   async resolveCafe(): Promise<CafePresence | undefined> {
@@ -51,7 +34,7 @@ export class ReadingDirector {
     const { slotKey, startsAt } = periodAt(now);
     const entries = activeReadingEntries(snapshot.readingWindow, now);
     const signals = await this.signals.read(entries.map(({ pageId }) => pageId));
-    const candidates = visibleCandidates(buildReadingCandidates(signals), undefined, this.cast);
+    const candidates = buildReadingItems(signals);
     const strong = new Set(
       signals
         .filter(
@@ -65,13 +48,7 @@ export class ReadingDirector {
     await this.store.update((current) => {
       let presence: ReadingPresenceState = current.presence;
       for (const pageId of strong) presence = noteEmotionalPage(presence, pageId, slotKey, true);
-      presence = resolveCafePresence(
-        presence,
-        candidates,
-        now,
-        () => this.random.next(),
-        this.cast,
-      );
+      presence = resolveCafePresence(presence, candidates, now, () => this.random.next());
       const cafe = presence.cafe;
       if (cafe?.item) {
         const itemOpened = pagesVisitedSince(snapshot.readingWindow, cafe.selectedAt).includes(
@@ -102,7 +79,10 @@ export class ReadingDirector {
     const signals: readonly NoteSignal[] = await this.signals.read(
       entries.map(({ pageId }) => pageId),
     );
-    const candidates = visibleCandidates(buildReadingCandidates(signals), pageIds, this.cast);
+    const visible = pageIds && new Set(pageIds);
+    const candidates = buildReadingItems(signals).filter(
+      ({ pageId }) => !visible || visible.has(pageId),
+    );
     let result = snapshot.presence;
     await this.store.update((current) => {
       const presence = resolveMapPresence(
@@ -111,7 +91,6 @@ export class ReadingDirector {
         now,
         current.readingWindow,
         () => this.random.next(),
-        this.cast,
       );
       result = presence;
       return { ...current, presence };

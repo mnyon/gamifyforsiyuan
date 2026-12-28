@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
-import type { MapPresence } from '../src/features/story/domain/ReadingPresence.js';
-import type { ReadingCharacterId } from '../src/features/story/domain/ReadingTypes.js';
+import type { ReadingPresenceState } from '../src/features/story/domain/ReadingPresence.js';
 
 interface ReadingMapWindow {
-  __setReadingMapMode(enabled: boolean): void;
+  __allowMapNoteOpening(allowed: boolean): void;
   __failReadingConsumption(enabled: boolean): void;
-  __setReadingMapPresences(value: Partial<Record<string, MapPresence>>): void;
+  __setReadingMapPresences(value: ReadingPresenceState['map']): void;
   __setCafePages(value: Record<string, { title: string; text: string }>): void;
   __setCafeMapReason(enabled: boolean): void;
   __remountMapView(workspace?: string): void;
@@ -19,47 +18,35 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
   const stage = panel.locator('.map-stage');
   await page.locator('.map-toggle').click();
   await stage.locator('.map-canvas > svg').waitFor({ state: 'visible' });
-  const visiblePages = (await stage
+  const pageId = await stage
     .locator('.map-hit[data-page-id]:not(.map-site)')
-    .evaluateAll((nodes) => [
-      ...new Set(nodes.map((node) => node.getAttribute('data-page-id')).filter(Boolean)),
-    ])) as string[];
-  assert.ok(visiblePages.length >= 3, 'The fictional map exposes at least three settlements');
+    .first()
+    .getAttribute('data-page-id');
+  assert.ok(pageId, 'The fictional map exposes a settlement for the invitation');
   await panel.locator('[data-close]').click();
 
-  const characterIds: ReadingCharacterId[] = ['cafe-regular', 'map-visitor', 'trail-partner'];
-  const presences = Object.fromEntries(
-    characterIds.map((characterId, index) => [
-      characterId,
-      {
-        characterId,
+  await page.evaluate((pageId) => {
+    const host = window as unknown as ReadingMapWindow;
+    host.__setReadingMapPresences({
+      'cafe-regular': {
+        characterId: 'cafe-regular',
         item: {
-          id: 'map-reading-' + index,
-          characterId,
-          pageId: visiblePages[index],
-          reason: index === 0 ? 'emotional' : index === 1 ? 'sparse' : 'long-note',
+          id: 'map-reading-invitation',
+          characterId: 'cafe-regular',
+          pageId,
+          reason: 'emotional',
           score: 0.8,
         },
         selectedAt: 1,
-      } satisfies MapPresence,
-    ]),
-  );
-  await page.evaluate(
-    ({ value }) => {
-      const host = window as unknown as ReadingMapWindow;
-      host.__setReadingMapPresences(value);
-      host.__setReadingMapMode(true);
-      host.__remountMapView('verify-reading-map');
-    },
-    { value: presences },
-  );
+      },
+    });
+    host.__remountMapView('verify-reading-map');
+  }, pageId);
   await page.locator('.map-toggle').click();
   await stage.locator('.map-canvas > svg').waitFor({ state: 'visible' });
-  await page.waitForFunction(() => {
-    const root = document.querySelector('#gamify-for-siyuan-view')?.shadowRoot;
-    return root?.querySelectorAll('.map-reading-avatar').length === 3;
-  });
-  assert.equal(await stage.locator('.map-reading-avatar').count(), 3);
+  const marker = stage.getByRole('button', { name: /查看少女/ });
+  await marker.waitFor();
+  assert.equal(await stage.locator('.map-reading-avatar').count(), 1);
   await panel.screenshot({ path: path.join(previewDirectory, 'story-map-reading-markers.png') });
   const fullscreen = panel.locator('[data-fullscreen]');
   await fullscreen.click();
@@ -73,7 +60,6 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
   });
   await fullscreen.click();
 
-  const marker = page.getByRole('button', { name: /查看少女/ });
   await marker.click();
   const card = page.locator('.map-reading-card');
   await card.getByText(/反倒最想看看开头/).waitFor();
@@ -87,34 +73,42 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
   assert.equal(await card.getByRole('button', { name: '去读这一页' }).count(), 1);
   await card.screenshot({ path: path.join(previewDirectory, 'story-map-reading.png') });
 
-  await card.getByRole('button', { name: '去读这一页' }).click();
-  await page.waitForFunction(
-    (pageId) => (window as unknown as ReadingMapWindow).__mapOpenedNotes.at(-1) === pageId,
-    visiblePages[0],
-  );
-  await page.waitForFunction(() => {
-    const root = document.querySelector('#gamify-for-siyuan-view')?.shadowRoot;
-    return root?.querySelectorAll('.map-reading-avatar').length === 2;
-  });
-  assert.equal(await stage.locator('.map-reading-avatar').count(), 2);
-  await panel.getByText('已记下这次阅读邀约。').waitFor();
+  const readPage = card.getByRole('button', { name: '去读这一页' });
+  const openedNotes = () =>
+    page.evaluate(() => (window as unknown as ReadingMapWindow).__mapOpenedNotes);
+  const beforeOpen = (await openedNotes()).length;
+  await page.evaluate(() => (window as unknown as ReadingMapWindow).__allowMapNoteOpening(false));
+  await readPage.click();
+  await card.getByText('这一页暂时打不开了。').waitFor();
+  assert.equal((await openedNotes()).length, beforeOpen);
+  assert.equal(await marker.getAttribute('aria-expanded'), 'true');
 
-  await page.evaluate(() => (window as unknown as ReadingMapWindow).__failReadingConsumption(true));
-  const partner = page.getByRole('button', { name: /查看旅伴/ });
-  await partner.click();
-  await card.getByRole('button', { name: '去读这一页' }).click();
+  await page.evaluate(() => {
+    const host = window as unknown as ReadingMapWindow;
+    host.__allowMapNoteOpening(true);
+    host.__failReadingConsumption(true);
+  });
+  await readPage.click();
   await card.getByText('已打开笔记。这次邀约暂时没能记下来。').waitFor();
-  assert.equal(await stage.locator('.map-reading-avatar').count(), 2);
-  assert.equal(await partner.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual((await openedNotes()).slice(beforeOpen), [pageId]);
+  assert.equal(await stage.locator('.map-reading-avatar').count(), 1);
+  assert.equal(await marker.getAttribute('aria-expanded'), 'true');
+
+  await page.evaluate(() =>
+    (window as unknown as ReadingMapWindow).__failReadingConsumption(false),
+  );
+  await readPage.click();
+  await marker.waitFor({ state: 'detached' });
+  assert.equal(await stage.locator('.map-reading-avatar').count(), 0);
+  assert.deepEqual((await openedNotes()).slice(beforeOpen), [pageId, pageId]);
+  await panel.getByText('已记下这次阅读邀约。').waitFor();
 
   await page.evaluate((pageId) => {
     const host = window as unknown as ReadingMapWindow;
-    host.__failReadingConsumption(false);
     host.__setCafePages({
       [pageId]: { title: '港口 1', text: '窗外下雨的时候，路灯被拉得很长。' },
     });
     host.__setCafeMapReason(true);
-    host.__setReadingMapMode(true);
     host.__setReadingMapPresences({
       'cafe-regular': {
         characterId: 'cafe-regular',
@@ -129,21 +123,15 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
       },
     });
     host.__remountMapView('verify-reading-map-reason');
-  }, visiblePages[0]);
+  }, pageId);
   await page.locator('.map-toggle').click();
   await stage.locator('.map-canvas > svg').waitFor({ state: 'visible' });
-  await page.waitForFunction(() => {
-    const root = document.querySelector('#gamify-for-siyuan-view')?.shadowRoot;
-    return root?.querySelectorAll('.map-reading-avatar').length === 1;
-  });
-  const reasonMarker = page.getByRole('button', { name: /查看少女/ });
-  await reasonMarker.click();
+  await marker.click();
   await card.getByText(/我在这页停了一会儿，因为「港口 1」让我想起了雨。/).waitFor();
   await page.evaluate(() => {
     const host = window as unknown as ReadingMapWindow;
     host.__setCafeMapReason(false);
     host.__setCafePages({});
-    host.__setReadingMapMode(false);
     host.__setReadingMapPresences({});
   });
   await panel.locator('[data-close]').click();

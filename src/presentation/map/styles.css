@@ -419,7 +419,7 @@ details[open] > .map-control {
   background: var(--map-control-paper);
   border-color: var(--map-control-line);
 }
-.map-panel .map-story-card :is(.story-speaker, .story-agreement, .map-reading-copy) {
+.map-panel .map-story-card :is(.story-speaker, .map-reading-copy) {
   color: inherit;
 }
 .map-panel .map-story-card .map-control {

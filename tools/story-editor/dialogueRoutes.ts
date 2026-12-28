@@ -1,12 +1,11 @@
 import { Story } from '../../src/features/story/application/Story.js';
 import {
-  storyGuestIds,
   storyGuildCompletions,
   type StoryContent,
   type StoryGuildCompletion,
 } from '../../src/features/story/application/StoryContent.js';
 import { action, element } from './form.js';
-import { playtestLocations, playtestPresets, playtestProgress } from './playtestPresets.js';
+import { playtestPresets, playtestProgress } from './playtestPresets.js';
 
 interface PreviewStart {
   preset: string;
@@ -18,50 +17,35 @@ interface Entrance extends PreviewStart {
   instructions: string[];
 }
 
-/** Derive greetings from the same fixtures and stages used by the café preview. */
+/** Derive greetings from the same progress used by the café preview. */
 function entrances(content: StoryContent): Entrance[] {
-  const guests = {
-    'cafe-regular': content.cafe.regular,
-    'map-visitor': content.sheep.guest,
-    'trail-partner': content.partner.guest,
-  };
+  const label = content.cafe.regular.label;
   const result = new Map<string, Entrance>();
-  for (const [preset] of playtestPresets(content)) {
-    if (preset === 'all') continue;
+  for (const preset of playtestPresets.keys()) {
     try {
-      const progress = playtestProgress(content, playtestLocations, preset);
+      const progress = playtestProgress(content, preset);
       const story = new Story({ read: () => progress, update: async () => {} }, content);
-      for (const guest of storyGuestIds) {
-        let greeting: string | undefined;
-        try {
-          greeting = story.talk(guest)?.id;
-        } catch {
-          // A draft can temporarily point at a missing greeting.
-          continue;
-        }
-        if (!greeting) continue;
-        const key = `${guest}:${greeting}`;
-        const instructions = [guests[guest].label];
-        if (!result.has(key)) result.set(key, { preset, dialogue: greeting, instructions });
-        for (const completion of storyGuildCompletions) {
-          const topic = content.cafe.guildTopics?.[completion]?.find(
-            (entry) => entry.guest === guest,
-          );
-          const topicKey = `${completion}:${guest}`;
-          if (!topic || result.has(topicKey)) continue;
-          result.set(topicKey, {
-            preset,
-            completion,
-            dialogue: topic.dialogue,
-            instructions: [...instructions, topic.label || '未命名话题'],
-          });
-        }
-      }
+      const greeting = story.talk('cafe-regular')?.id;
+      if (greeting && !result.has(greeting))
+        result.set(greeting, { preset, dialogue: greeting, instructions: [label] });
     } catch {
-      // An incomplete follow-up may not have a usable preview stage yet.
+      // A draft can temporarily point at a missing greeting.
     }
   }
-  return [...result.values()];
+  const greetings = [...result.values()];
+  const start = greetings[0];
+  if (!start) return greetings;
+  return [
+    ...greetings,
+    ...storyGuildCompletions.flatMap((completion) =>
+      (content.cafe.guildTopics?.[completion] ?? []).map((topic) => ({
+        preset: start.preset,
+        completion,
+        dialogue: topic.dialogue,
+        instructions: [label, topic.label || '未命名话题'],
+      })),
+    ),
+  ];
 }
 
 function pathsTo(content: StoryContent, target: string): ReadonlyMap<string, string[]> {
@@ -96,12 +80,11 @@ export function dialogueRoutePanel(
     if (!panel.open) return;
     body.replaceChildren();
     const paths = pathsTo(content, dialogue);
-    const presets = playtestPresets(content);
     const routes = element('ul');
     for (const entrance of entrances(content)) {
       const path = paths.get(entrance.dialogue);
       if (!path) continue;
-      const heading = [presets.get(entrance.preset)?.label];
+      const heading = [playtestPresets.get(entrance.preset)];
       if (entrance.completion) heading.push(completionNames[entrance.completion]);
       const row = element('li', '', 'item');
       row.append(

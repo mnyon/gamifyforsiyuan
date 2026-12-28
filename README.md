@@ -36,11 +36,9 @@ Eligible Habitica characters can also spend gold to open the Enchanted Armoire. 
 
 ## Find a note worth revisiting
 
-When you feel like a break, use the note map to follow links back to another page. Or stop by the café and see which of your recently read notes a traveler suggests revisiting.
+When you feel like a break, use the note map to follow links back to another page. Or stop by the café and read the echoes in her corner. The girl also suggests recently read notes on the map.
 
 ![A note map with settlements, regions, and a reading route](images/note-map.png)
-
-![A traveler in the café invites you to revisit a note](images/reading-cafe.png)
 
 [Parchment atlas and world chronicle screenshot](images/parchment-atlas.png)
 

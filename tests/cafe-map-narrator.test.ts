@@ -146,7 +146,11 @@ test('the map narrator stays silent without a model, without page sharing or on 
     reason: async () => '不该出现',
   });
   assert.equal(
-    await otherNarrator.lineFor({ characterId: 'map-visitor', pageId: 'page-rain', selectedAt: 1 }),
+    await otherNarrator.lineFor({
+      characterId: 'unknown-character',
+      pageId: 'page-rain',
+      selectedAt: 1,
+    }),
     undefined,
   );
 });

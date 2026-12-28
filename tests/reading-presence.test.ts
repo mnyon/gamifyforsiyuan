@@ -7,7 +7,7 @@ import {
   resolveCafePresence,
   resolveMapPresence,
 } from '../src/features/story/domain/ReadingPresence.js';
-import { buildReadingCandidates } from '../src/features/story/domain/ReadingSelection.js';
+import { buildReadingItems } from '../src/features/story/domain/ReadingSelection.js';
 import { periodAt } from '../src/features/story/domain/ReadingSchedule.js';
 import type { NoteSignal } from '../src/features/story/domain/ReadingSignal.js';
 import {
@@ -29,7 +29,7 @@ const signal = (overrides: Partial<NoteSignal>): NoteSignal => ({
   ...overrides,
 });
 
-const candidates = buildReadingCandidates([
+const candidates = buildReadingItems([
   signal({ pageId: 'emotional', blockCount: 20, emotionTerms: 3, emotionHits: 5 }),
   signal({ pageId: 'sparse', blockCount: 2, imageCount: 1 }),
   signal({ pageId: 'long', blockCount: 90, characters: 8000 }),
@@ -50,18 +50,20 @@ test('cafe presence stays fixed inside one time period and recomputes at the nex
 
 test('a cafe visit without a recommendation can pick one on a same-period return', () => {
   const now = new Date(2026, 11, 13, 10, 0).getTime();
-  const noCandidates = buildReadingCandidates([]);
+  const noCandidates = buildReadingItems([]);
   const initial = resolveCafePresence(emptyReadingPresence(), noCandidates, now, () => 0.1);
   const stillEmpty = resolveCafePresence(initial, noCandidates, now + 1000, () => 0.1);
   assert.equal(initial.cafe?.characterId, 'cafe-regular');
   assert.equal(initial.cafe?.item, null);
   assert.deepEqual(stillEmpty.cafe, initial.cafe);
 
-  const eligible = buildReadingCandidates([signal({ pageId: 'one-sparse-page', blockCount: 2 })]);
+  const eligible = buildReadingItems([
+    signal({ pageId: 'one-emotional-page', blockCount: 10, emotionTerms: 3, emotionHits: 5 }),
+  ]);
   const recommended = resolveCafePresence(stillEmpty, eligible, now + 2000, () => 0.1);
   assert.equal(recommended.cafe?.slotKey, initial.cafe?.slotKey);
-  assert.equal(recommended.cafe?.characterId, 'map-visitor');
-  assert.equal(recommended.cafe?.item?.pageId, 'one-sparse-page');
+  assert.equal(recommended.cafe?.characterId, 'cafe-regular');
+  assert.equal(recommended.cafe?.item?.pageId, 'one-emotional-page');
 
   const returnAgain = resolveCafePresence(recommended, candidates, now + 3000, () => 0.9);
   assert.deepEqual(returnAgain.cafe, recommended.cafe);
@@ -92,11 +94,11 @@ test('three distinct emotional pages force the girl on the next cafe opening onl
   assert.equal(nextSlot.cafe?.forced, false);
 });
 
-test('map presence persists while ignored and all three characters can appear', () => {
+test('map presence persists while the invitation is ignored', () => {
   const now = new Date(2026, 11, 13, 9, 0).getTime();
   const window = emptyReadingWindow();
   const first = resolveMapPresence(emptyReadingPresence(), candidates, now, window, () => 0.1);
-  assert.deepEqual(Object.keys(first.map).sort(), ['cafe-regular', 'map-visitor', 'trail-partner']);
+  assert.deepEqual(Object.keys(first.map).sort(), ['cafe-regular']);
   const later = resolveMapPresence(first, candidates, now + 30 * 60 * 1000, window, () => 0.9);
   assert.deepEqual(later.map, first.map);
 });
@@ -116,13 +118,13 @@ test('a consumed map item stays gone until two hours or five other pages', () =>
   const now = new Date(2026, 11, 13, 9, 0).getTime();
   let window = emptyReadingWindow();
   const initial = resolveMapPresence(emptyReadingPresence(), candidates, now, window, () => 0.1);
-  const current = initial.map['map-visitor'];
+  const current = initial.map['cafe-regular'];
   assert.ok(current);
-  const consumed = consumeMapPresence(initial, 'map-visitor', current.item.pageId, now);
-  assert.equal(consumed.map['map-visitor']?.consumedAt, now);
+  const consumed = consumeMapPresence(initial, 'cafe-regular', current.item.pageId, now);
+  assert.equal(consumed.map['cafe-regular']?.consumedAt, now);
 
   const cooling = resolveMapPresence(consumed, candidates, now + 1000, window, () => 0.9);
-  assert.equal(cooling.map['map-visitor']?.consumedAt, now);
+  assert.equal(cooling.map['cafe-regular']?.consumedAt, now);
 
   for (let index = 0; index < 5; index++)
     window = recordReadingVisit(
@@ -135,8 +137,8 @@ test('a consumed map item stays gone until two hours or five other pages', () =>
       now + 2000,
     );
   const refreshed = resolveMapPresence(consumed, candidates, now + 2000, window, () => 0.9);
-  assert.equal(refreshed.map['map-visitor']?.consumedAt, undefined);
-  assert.equal(refreshed.map['map-visitor']?.selectedAt, now + 2000);
+  assert.equal(refreshed.map['cafe-regular']?.consumedAt, undefined);
+  assert.equal(refreshed.map['cafe-regular']?.selectedAt, now + 2000);
 
   const afterTwoHours = resolveMapPresence(
     consumed,
@@ -145,5 +147,5 @@ test('a consumed map item stays gone until two hours or five other pages', () =>
     emptyReadingWindow(),
     () => 0.9,
   );
-  assert.equal(afterTwoHours.map['map-visitor']?.consumedAt, undefined);
+  assert.equal(afterTwoHours.map['cafe-regular']?.consumedAt, undefined);
 });

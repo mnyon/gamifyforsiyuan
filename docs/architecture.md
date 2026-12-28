@@ -86,9 +86,8 @@ progress.json 保持 version 1、原有字段与奖励规则。奖励收据允�
 和未读修订提醒保存在当前设备。它们都独立于 `progress.json`。
 `window.__gamifyCafe` 是仅 Console 可用的开发导出接口。
 
-旧故事约定只保留给剧情编辑器试玩。`story:*` 任务运行已退役，启动时由
-`retireStoryTaskRuns()` 从 `progress.json` 清理；故事存档升级为 v5，继续读取
-v1–v4 并保留已完成对话和旧页面记录。
+故事进展只登记已完成的少女交谈，保存为独立的 v1 咖啡屋剧情记录。
+共享 `progress.json` 中仍含已退役的 `story:*` 任务条目时，读取会进入现有进度恢复流程。
 
 连接层持有可选的 Habitica 会话，并处理认证失败、临时断线与恢复。协会使用已有账号委托的归属继续本地记录，远端结算要求当前会话可用。手动刷新优先落地思源进度，再刷新可用的账号能力。
 
@@ -99,9 +98,9 @@ v1–v4 并保留已完成对话和旧页面记录。
 金币外观写入 `data/storage/petal/gamify-for-siyuan/appearance.json`，并保存带时间戳的本机缓存；启动时选择较新的副本，写入失败时保留较新的本机选择。
 
 咖啡屋对白流水与故事进展分别写入
-`data/storage/petal/gamify-for-siyuan/cafe-journal.json` 和 `story.json`，
+`data/storage/petal/gamify-for-siyuan/cafe-journal.json` 和 `cafe-story.json`，
 随思源工作空间同步；删除对白时保留同步删除标记。首次没有工作空间咖啡屋文件时
-自动导入本机旧记录，已有不同记录时由用户选择是否替换。初始化失败时当次会话
+自动导入本机记录，已有不同记录时由用户选择是否替换。初始化失败时当次会话
 使用本机存储。
 
 阅读窗口、咖啡馆在场状态和地图冷却保存在当前设备的本机存储中，不写入

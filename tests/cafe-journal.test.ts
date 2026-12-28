@@ -86,13 +86,12 @@ test('the workspace cafe journal imports a missing local record and keeps delete
   assert.deepEqual(document.deletedVisitIds, ['visit-one']);
 });
 
-test('workspace story progress migrates once and survives a reopened store', async () => {
+test('workspace cafe story progress imports current local progress and survives a reopened store', async () => {
   const storage = memoryStorage();
   storage.setItem(
-    'workspace:story',
+    'workspace:cafe-story',
     JSON.stringify({
-      version: 5,
-      encounters: {},
+      version: 1,
       completedConversations: ['cafe-rain'],
     }),
   );
@@ -117,7 +116,7 @@ test('workspace story progress migrates once and survives a reopened store', asy
   );
   await reopened.initialize();
   assert.deepEqual(reopened.read().completedConversations, ['cafe-rain', 'cafe-read-ack']);
-  assert.equal((workspace.read() as { version: number }).version, 5);
+  assert.equal((workspace.read() as { version: number }).version, 1);
 });
 
 test('a device with old local dialogue can choose to replace an empty workspace record', async () => {

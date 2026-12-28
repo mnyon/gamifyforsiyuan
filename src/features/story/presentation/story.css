@@ -413,16 +413,11 @@
 .map-story-card p {
   margin: 0 0 8px;
 }
-.story-task-progress {
-  color: #eac787;
-  font-variant-numeric: tabular-nums;
-}
 .story-speaker {
   color: #ffdca7;
   font-weight: 700;
 }
-.story-dialogue-actions,
-.map-story-card form {
+.story-dialogue-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -520,16 +515,6 @@
 }
 .map-story-card p:only-child {
   margin: 0;
-}
-.map-story-card select {
-  flex: 1 1 140px;
-  min-width: 0;
-}
-.story-agreement {
-  padding-inline-start: 8px;
-  border-inline-start: 2px solid #ae805b;
-  color: #faebd0;
-  overflow-wrap: anywhere;
 }
 .map-reading-copy {
   color: #e4d2bd;

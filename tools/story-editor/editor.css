@@ -224,16 +224,6 @@ summary {
 .dialogue-routes li > button {
   justify-self: start;
 }
-#map-preview {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-}
-#map-preview img {
-  width: 30px;
-  height: 30px;
-  image-rendering: pixelated;
-}
 #status {
   margin: 0 0 14px;
   min-height: 1.5em;

@@ -9,11 +9,6 @@ import type {
 import type { NoteSignal } from '../src/features/story/domain/ReadingSignal.js';
 import { emptyReadingState, type ReadingState } from '../src/features/story/domain/ReadingState.js';
 import { recordReadingVisit } from '../src/features/story/domain/ReadingWindow.js';
-import {
-  productionReadingCharacterIds,
-  type ReadingCharacterId,
-} from '../src/features/story/domain/ReadingTypes.js';
-
 const signal = (overrides: Partial<NoteSignal>): NoteSignal => ({
   pageId: 'page',
   path: '/Notes/page',
@@ -28,7 +23,7 @@ const signal = (overrides: Partial<NoteSignal>): NoteSignal => ({
   ...overrides,
 });
 
-function harness(cast?: readonly ReadingCharacterId[]) {
+function harness() {
   const now = new Date(2026, 11, 13, 10, 0).getTime();
   let state = emptyReadingState();
   for (const pageId of ['one', 'two', 'three', 'long', 'sparse']) {
@@ -60,7 +55,7 @@ function harness(cast?: readonly ReadingCharacterId[]) {
   };
   const random: ReadingRandom = { next: () => 0.1 };
   return {
-    director: new ReadingDirector(store, reader, { now: () => now }, random, cast),
+    director: new ReadingDirector(store, reader, { now: () => now }, random),
     state: () => state,
     visit: (pageId: string, at: number, source: 'open' | 'edit' = 'open') => {
       state = {
@@ -82,12 +77,6 @@ test('reading director freezes a cafe host and applies strong emotional interrup
   assert.equal(test.state().presence.emotionalConsumedSlotKey, '2026-12-13:dawn');
 });
 
-test('reading director resolves map presence for all three characters', async () => {
-  const test = harness();
-  const state = await test.director.resolveMap();
-  assert.deepEqual(Object.keys(state.map).sort(), ['cafe-regular', 'map-visitor', 'trail-partner']);
-});
-
 test('cafe presence marks the recommendation opened after it was frozen', async () => {
   const test = harness();
   const now = new Date(2026, 11, 13, 10, 0).getTime();
@@ -100,8 +89,8 @@ test('cafe presence marks the recommendation opened after it was frozen', async 
   assert.equal(second?.itemOpened, true);
 });
 
-test('production reading cast keeps only the window regular in cafe and on the map', async () => {
-  const test = harness(productionReadingCharacterIds);
+test('the window regular is the only host and map invitation', async () => {
+  const test = harness();
   const cafe = await test.director.resolveCafe();
   assert.equal(cafe?.characterId, 'cafe-regular');
   assert.equal(cafe?.item?.characterId, 'cafe-regular');

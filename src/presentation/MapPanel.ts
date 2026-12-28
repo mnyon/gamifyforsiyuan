@@ -24,7 +24,6 @@ import {
 import { SemanticMapFlow } from './map/SemanticMapFlow.js';
 import { MapWorldSeed } from './map/MapWorldSeed.js';
 import { MapResultView } from './map/MapResultView.js';
-import { MapStory } from './map/MapStory.js';
 import { MapReading } from './map/MapReading.js';
 import type { ReadingDirector } from '../features/story/application/ReadingDirector.js';
 import type { CafeMapNarrator } from '../features/story/application/CafeMapNarrator.js';
@@ -52,7 +51,6 @@ export class MapPanel {
   private readonly regionNavigation: MapRegionNavigation;
   private readonly readingRoute: MapReadingRoute;
   private readonly result: MapResultView;
-  private readonly storyMap?: MapStory;
   private readonly readingMap?: MapReading;
   private storySemantics?: GenerateWorldMapCommand['semantics'];
   private readonly exporter: MapExporter;
@@ -109,7 +107,7 @@ export class MapPanel {
       openNote: (pageId) => this.openMapNote(pageId),
       onToggle: () => {
         if (!this.readingRoute.active) this.mapViewport.resetView();
-        this.refreshStory();
+        this.refreshReadingMap();
       },
     });
     this.regionNavigation = new MapRegionNavigation(this.panel, this.mapViewport, {
@@ -132,12 +130,6 @@ export class MapPanel {
         (message) => this.say(message),
         cafeNarrator,
       );
-    else if (story)
-      this.storyMap = new MapStory(this.panel, story, (pageId) => {
-        if (!this.view.openNote(pageId)) return false;
-        if (this.mapViewport.isImmersive) this.mapViewport.exitImmersive();
-        return true;
-      });
     this.atlasView = new MapAtlasView(this.panel, new MapRegionalLoader(this.generator));
     this.result = new MapResultView(this.panel, this.mapViewport, (svg, chronicle) => {
       this.lastSvg = svg;
@@ -291,19 +283,15 @@ export class MapPanel {
 
   private showDrawingOverlays(regionId?: string): void {
     this.readingRoute.setDrawing(this.storySemantics, regionId);
-    this.refreshStory();
+    this.refreshReadingMap();
   }
 
-  refreshStory(): void {
+  private refreshReadingMap(): void {
     const semantics =
       this.isOpen && !this.mapViewport.isRegionFocused && !this.readingRoute.active
         ? this.storySemantics
         : undefined;
-    if (this.readingMap) {
-      void this.readingMap.show(this.mapViewport.stageElement, semantics);
-      return;
-    }
-    this.storyMap?.show(this.mapViewport.stageElement, semantics);
+    void this.readingMap?.show(this.mapViewport.stageElement, semantics);
   }
 
   get isOpen(): boolean {
@@ -320,7 +308,6 @@ export class MapPanel {
     this.regionNavigation.clear();
     this.readingRoute.clear();
     this.readingMap?.clear();
-    this.storyMap?.clear();
     this.mapViewport.clear();
   }
 
@@ -480,7 +467,6 @@ export class MapPanel {
     this.storySemantics = undefined;
     this.panel.hidden = true;
     this.readingMap?.clear();
-    this.storyMap?.clear();
     this.result.clearChronicle();
     this.mapViewport.destroy();
     this.trigger.disabled = false;

@@ -215,14 +215,8 @@ export class GamifyView {
         cafeReply,
         cafeNotice,
         onCafeNoticeChange: () => this.cafeNoticeUi?.refresh(),
-        onReport: () => this.mapPanel.refreshStory(),
         resolveCafe,
         talk: (guest, presence) => story.talkReading(guest, presence),
-        openNote: (pageId) => {
-          if (!this.openNote(pageId)) return false;
-          this.mapPanel.close();
-          return true;
-        },
       });
       this.cafeNoticeUi = new CafeNoticeUi(cafeNotice, this.root, this.storyRoom);
     }

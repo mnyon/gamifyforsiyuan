@@ -1,16 +1,11 @@
 import {
-  storyGuestIds,
   storyGuildCompletions,
   isStoryAssetLayer,
   storyLayerAt,
   type StoryAssetLayer,
   type StoryCharacter,
   type StoryContent,
-  type StoryLayer,
   type StoryPlacement,
-  type StoryFollowUp,
-  type MapVisitorContent,
-  type MapInvitationCopy,
 } from '../../src/features/story/application/StoryContent.js';
 import { dialogueOptions } from './dialogues.js';
 import { dayPeriods } from '../../src/features/story/domain/ReadingSchedule.js';
@@ -52,7 +47,7 @@ function layerFields(layer: StoryAssetLayer, context: FormContext): HTMLElement[
 }
 
 export function editScene(content: StoryContent, context: FormContext): HTMLElement[] {
-  const { cafe, sheep, partner } = content;
+  const { cafe } = content;
   const { reunion } = cafe;
   const set = (title: string, value: string, action: (value: string) => void) =>
     selectField(title, value, dialogueOptions(content), (next) => {
@@ -87,37 +82,6 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
       placementFields(guest.art, context),
       ...dialogues,
     );
-  const visitor = (name: string, { guest, dialogues }: MapVisitorContent) =>
-    character(
-      name,
-      guest,
-      selectField(
-        '选定起点前的屋内招呼',
-        dialogues.beforeStartingPage ?? '',
-        [['', '选定起点后才出现'], ...dialogueOptions(content)],
-        (value) => {
-          if (value) dialogues.beforeStartingPage = value;
-          else delete dialogues.beforeStartingPage;
-          context.changed();
-        },
-      ),
-      selectField(
-        '阅读模式招呼（可留空，沿用选定起点前）',
-        dialogues.reading ?? '',
-        [['', '沿用选定起点前'], ...dialogueOptions(content)],
-        (value) => {
-          if (value) dialogues.reading = value;
-          else delete dialogues.reading;
-          context.changed();
-        },
-      ),
-      set('选定起点后的招呼', dialogues.invited, (value) => {
-        dialogues.invited = value;
-      }),
-      set('回报整理后的招呼', dialogues.reported, (value) => {
-        dialogues.reported = value;
-      }),
-    );
   return [
     element('h2', '咖啡屋'),
     backgroundField('室内背景', cafe.background, context, (value) => {
@@ -140,8 +104,6 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
       },
       true,
     ),
-    visitor('羊女士', sheep),
-    visitor('旅伴', partner),
     fieldset(
       '窗边常客重逢',
       set('完成哪段交谈后重逢', reunion.afterDialogue, (value) => {
@@ -213,13 +175,8 @@ export function editScene(content: StoryContent, context: FormContext): HTMLElem
 }
 
 function editGuildTopics(content: StoryContent, context: FormContext): HTMLElement {
-  const { cafe, sheep, partner } = content;
+  const { cafe } = content;
   const labels = { todo: '待办', write: '写作', tidy: '整理' };
-  const names = {
-    'cafe-regular': cafe.regular.name ?? '窗边常客',
-    'map-visitor': sheep.guest.name ?? '羊女士',
-    'trail-partner': partner.guest.name ?? '旅伴',
-  };
   return fieldset(
     '协会委托话题',
     ...storyGuildCompletions.map((type) => {
@@ -233,17 +190,6 @@ function editGuildTopics(content: StoryContent, context: FormContext): HTMLEleme
       return fieldset(
         `${labels[type]}印记`,
         ...topics.flatMap((topic, index) => [
-          selectField(
-            `回应角色 ${index + 1}`,
-            topic.guest,
-            storyGuestIds.map((id) => [id, names[id]]),
-            (value) => {
-              const guest = storyGuestIds.find((id) => id === value);
-              if (!guest) return;
-              topic.guest = guest;
-              context.changed();
-            },
-          ),
           textField(`话题按钮文字 ${index + 1}`, topic.label, (value) => {
             topic.label = value;
             context.changed();
@@ -303,137 +249,18 @@ function editGuildNote(cafe: StoryContent['cafe'], context: FormContext): HTMLEl
   );
 }
 
-function editRevisit(copy: MapInvitationCopy, context: FormContext): HTMLElement {
-  return textField(
-    '重访起点时的台词（可留空，{title} 为起点标题）',
-    copy.revisit ?? '',
-    (value) => {
-      if (value.trim()) copy.revisit = value;
-      else delete copy.revisit;
-      context.changed();
-    },
-    true,
-  );
-}
-
 export function editMap(content: StoryContent, context: FormContext): HTMLElement[] {
-  const editVisitor = (name: string, visitor: MapVisitorContent) =>
-    fieldset(
-      name,
-      avatarField('地图头像', visitor.map.avatar, context, (value) => {
-        if (value !== undefined) visitor.map.avatar = value;
-      }),
-      ...(
-        [
-          ['label', '头像按钮名称'],
-          ['nearby', '现身时的招呼（{title} 会替换为聚落标题）'],
-          ['recalled', '重开地图时的招呼'],
-          ['confirmed', '选定起点后的回应'],
-        ] as const
-      ).map(([key, label]) =>
-        textField(
-          label,
-          visitor.map[key],
-          (value) => {
-            visitor.map[key] = value;
-            context.changed();
-          },
-          key !== 'label',
-        ),
-      ),
-      textField(
-        '笔记约定（可留空）',
-        visitor.map.agreement ?? '',
-        (value) => {
-          if (value.trim()) visitor.map.agreement = value;
-          else delete visitor.map.agreement;
-          context.changed();
-        },
-        true,
-      ),
-      textField(
-        '完成后回看初次约定（可留空）',
-        visitor.map.completed ?? '',
-        (value) => {
-          if (value.trim()) visitor.map.completed = value;
-          else delete visitor.map.completed;
-          context.changed();
-        },
-        true,
-      ),
-      editRevisit(visitor.map, context),
-      ...editFollowUps(content, visitor, context),
-    );
   return [
     element('h2', '地图气泡'),
-    editVisitor('羊女士', content.sheep),
-    editVisitor('旅伴', content.partner),
-  ];
-}
-
-function editFollowUps(
-  content: StoryContent,
-  visitor: MapVisitorContent,
-  context: FormContext,
-): HTMLElement[] {
-  const editFollowUp = (followUp: StoryFollowUp, index: number) =>
-    fieldset(
-      `后续约定 ${index + 1}`,
-      textField('约定编号', followUp.id, (value) => {
-        followUp.id = value.trim();
+    textField(
+      '地图邀约招呼（{title} 会替换为页面标题）',
+      content.cafe.firstMapReadingLine ?? '',
+      (value) => {
+        if (value.trim()) content.cafe.firstMapReadingLine = value;
+        else delete content.cafe.firstMapReadingLine;
         context.changed();
-      }),
-      ...(
-        [
-          ['nearby', '再次相遇的招呼（{title} 会替换为聚落标题）'],
-          ['agreement', '约定内容'],
-          ['confirmed', '再次选定起点后的回应'],
-          ['recalled', '回看这次约定时的招呼'],
-          ['completed', '完成后回看时的招呼'],
-        ] as const
-      ).map(([key, label]) =>
-        textField(
-          label,
-          followUp.map[key],
-          (value) => {
-            followUp.map[key] = value;
-            context.changed();
-          },
-          true,
-        ),
-      ),
-      ...(
-        [
-          ['available', '可再次赴约时的屋内招呼'],
-          ['invited', '选定新起点后的屋内对话'],
-          ['reported', '回报此次约定后的屋内招呼'],
-        ] as const
-      ).map(([key, label]) =>
-        selectField(label, followUp.dialogues[key], dialogueOptions(content), (value) => {
-          followUp.dialogues[key] = value;
-          context.changed();
-        }),
-      ),
-      editRevisit(followUp.map, context),
-      action('移除这条约定', () => {
-        visitor.followUps?.splice(index, 1);
-        context.changed();
-        context.render();
-      }),
-    );
-  return [
-    ...(visitor.followUps ?? []).map(editFollowUp),
-    action('添加后续约定', () => {
-      const followUps = (visitor.followUps ??= []);
-      let index = 1;
-      while (followUps.some(({ id }) => id === `follow-up-${index}`)) index++;
-      followUps.push({
-        id: `follow-up-${index}`,
-        map: { nearby: '', agreement: '', confirmed: '', recalled: '', completed: '' },
-        dialogues: { available: '', invited: '', reported: '' },
-      });
-      context.changed();
-      context.render();
-    }),
+      },
+      true,
+    ),
   ];
 }

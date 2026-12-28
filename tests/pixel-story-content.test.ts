@@ -42,9 +42,6 @@ test('default story routes every window regular visual through code references',
   const withoutDialoguePortrait = structuredClone(content);
   delete withoutDialoguePortrait.cafe.regular.dialoguePortrait;
   assert.doesNotMatch(JSON.stringify(withoutDialoguePortrait), /story-regular-/);
-  // The other two characters still use legacy PNGs until their own code portraits land.
-  assert.equal(typeof storyLayerVisual(content.sheep.guest.art), 'string');
-  assert.equal(typeof content.partner.map.avatar, 'string');
 });
 
 test('story parser validates code references and rejects unknown or malformed visuals', () => {
@@ -217,13 +214,6 @@ test('story projections expose code visuals for room, reunion, reading and map b
     reunion.props[0] && 'asset' in reunion.props[0] ? reunion.props[0].asset : '',
     'story-second-cup.png',
   );
-
-  const content = draft();
-  content.partner.map.avatar = { character: 'cafe-regular', view: 'avatar' };
-  const encounter = new Story(store, parseStoryContent(content))
-    .map([{ pageId: 'a', regionId: 'north', title: 'A', incomingReferences: 0, childCount: 2 }])
-    .find(({ visitor }) => visitor === 'trail-partner');
-  assert.deepEqual(encounter?.avatar, { character: 'cafe-regular', view: 'avatar' });
 });
 
 test('period variants, interrupt and read acknowledgement validate as dialogue references', () => {

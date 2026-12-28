@@ -1,4 +1,4 @@
-import type { ReadingCharacterId, ReadingItemReason } from './ReadingTypes.js';
+import type { ReadingItemReason } from './ReadingTypes.js';
 
 export interface NoteSignal {
   pageId: string;
@@ -121,21 +121,9 @@ export function visualDensityScore(signal: NoteSignal): number {
   return clamp(0.25 + Math.min(4, signal.tableCount) * 0.15 + Math.min(6, signal.imageCount) * 0.1);
 }
 
-export function longNoteScore(signal: NoteSignal): number {
-  if (signal.characters <= 1200) return 0;
-  return 0.25 + 0.75 * clamp((signal.characters - 1200) / 5000);
-}
-
 export function emotionalScore(signal: NoteSignal): number {
   if (signal.emotionTerms < 2) return 0;
   return clamp(0.3 + signal.emotionTerms * 0.15 + signal.emotionHits * 0.05);
-}
-
-export function sparseScore(signal: NoteSignal): number {
-  if (signal.blockCount <= 3) return 0.9;
-  if (signal.blockCount <= 6) return 0.6;
-  if (signal.blockCount <= 10) return 0.3;
-  return 0;
 }
 
 function strongest(parts: readonly ScoredSignal[]): ScoredSignal | undefined {
@@ -148,34 +136,16 @@ function strongest(parts: readonly ScoredSignal[]): ScoredSignal | undefined {
   );
 }
 
-export function scoreSignalForCharacter(
-  characterId: ReadingCharacterId,
-  signal: NoteSignal,
-): ScoredSignal | undefined {
+export function scoreReadingSignal(signal: NoteSignal): ScoredSignal | undefined {
   if (isExcludedReadingPath(signal.path)) return undefined;
   const structure = structureGapScore(signal);
   const visual = visualDensityScore(signal);
-  const long = longNoteScore(signal);
   const emotional = emotionalScore(signal);
-  const sparse = sparseScore(signal);
-  const parts: ScoredSignal[] =
-    characterId === 'cafe-regular'
-      ? [
-          { reason: 'emotional', score: emotional * 1.2 },
-          { reason: 'structure-gap', score: structure * 0.25 },
-          { reason: 'visual-density', score: visual * 0.15 },
-        ]
-      : characterId === 'map-visitor'
-        ? [
-            { reason: 'sparse', score: sparse },
-            { reason: 'visual-density', score: visual * 0.7 },
-            { reason: 'structure-gap', score: structure * 0.2 },
-          ]
-        : [
-            { reason: 'long-note', score: long },
-            { reason: 'structure-gap', score: structure * 0.45 },
-            { reason: 'visual-density', score: visual * 0.15 },
-          ];
+  const parts: ScoredSignal[] = [
+    { reason: 'emotional', score: emotional * 1.2 },
+    { reason: 'structure-gap', score: structure * 0.25 },
+    { reason: 'visual-density', score: visual * 0.15 },
+  ];
   const best = strongest(parts);
   return best && best.score > 0.05 ? best : undefined;
 }

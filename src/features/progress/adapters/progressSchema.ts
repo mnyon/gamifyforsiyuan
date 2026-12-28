@@ -54,13 +54,8 @@ export function parseProgress(value: unknown): TaskRewardProgress {
   }
   let guildRun: TaskRun | undefined;
   if (value.taskRuns !== undefined) {
-    const retained = object(value.taskRuns)
-      ? Object.fromEntries(
-          Object.entries(value.taskRuns).filter(([key]) => !key.startsWith('story:')),
-        )
-      : value.taskRuns;
-    validateStoredTaskRuns(retained, value.account, value.taskRewards);
-    guildRun = retained[guildTaskKey] as TaskRun | undefined;
+    validateStoredTaskRuns(value.taskRuns, value.account, value.taskRewards);
+    guildRun = value.taskRuns[guildTaskKey];
   }
   if (value.taskRun !== undefined) {
     validateStoredTaskRun(value.taskRun, value.account, value.taskRewards);

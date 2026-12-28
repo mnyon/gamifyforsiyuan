@@ -15,7 +15,6 @@ import type { TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
 import { EditTracker } from '../features/progress/presentation/EditTracker.js';
 import { updatedRows } from '../adapters/siyuan/queryRows.js';
-import { retireStoryTaskRuns } from '../features/task/application/retireStoryTaskRuns.js';
 import { diagnosticErrorKind } from './errorReporting.js';
 import { ProgressStorageRecoveryRequiredError } from '../features/progress/application/ProgressRecovery.js';
 import { progressPreview } from '../features/progress/domain/TodoProgress.js';
@@ -161,18 +160,7 @@ export class WriterFlow {
       trace.advance('progress');
       const loaded = await this.loadProgress(trace);
       if (loaded.kind === 'stopped' || host.disposed) return;
-      const state = loaded.state;
-      const migrated = state
-        ? retireStoryTaskRuns(state as { taskRuns?: Record<string, unknown> })
-        : { state, changed: false };
-      host.engine = host.makeEngine(migrated.state);
-      if (migrated.changed) {
-        try {
-          await host.persist();
-        } catch (error) {
-          host.report(error, 'progress.persist');
-        }
-      }
+      host.engine = host.makeEngine(loaded.state);
       host.activity = new ActivityProgress(host.engine.state);
       host.activity.day();
       trace.advance('activity');

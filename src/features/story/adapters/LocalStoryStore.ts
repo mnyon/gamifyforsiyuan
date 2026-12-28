@@ -1,6 +1,6 @@
 import type { StoryStore } from '../application/Story.js';
 import { EMPTY_STORY_PROGRESS, type StoryProgress } from '../domain/StoryProgress.js';
-import { parseLegacyStoryProgress, storyProgressDocument } from './storyProgressSchema.js';
+import { parseStoryProgress, storyProgressDocument } from './storyProgressSchema.js';
 
 export class LocalStoryStore implements StoryStore {
   private readonly key: string;
@@ -10,15 +10,14 @@ export class LocalStoryStore implements StoryStore {
     private readonly storage: Pick<Storage, 'getItem' | 'setItem'>,
     private readonly locks?: LockManager,
   ) {
-    this.key = workspaceKey + ':story';
+    this.key = workspaceKey + ':cafe-story';
   }
 
   read(): StoryProgress {
     const raw = this.storage.getItem(this.key);
     if (raw === null) return EMPTY_STORY_PROGRESS;
-    const value: unknown = JSON.parse(raw);
     try {
-      return parseLegacyStoryProgress(value);
+      return parseStoryProgress(JSON.parse(raw));
     } catch {
       throw new Error('故事记录格式不正确。');
     }

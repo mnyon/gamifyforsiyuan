@@ -3,7 +3,6 @@ import {
   storyChoiceKinds,
   storyGuestIds,
   storyGuildCompletions,
-  type MapVisitorContent,
   type StoryBackgroundVisual,
   type StoryCharacter,
   type StoryCodeAvatar,
@@ -11,7 +10,6 @@ import {
   type StoryCodePortrait,
   type StoryContent,
   type StoryDialogue,
-  type StoryFollowUp,
   type StoryLayer,
   type StoryPortraitVisual,
   type StoryPlacement,
@@ -230,14 +228,6 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
   if (!byId.get(reunionTrigger)?.choices.some((choice) => choice.kind === 'remember-dialogue'))
     invalid('cafe.reunion.afterDialogue', '触发重逢的对话需要有「记住交谈」选项');
 
-  function checkForReportChoices(roots: readonly string[], context: string): void {
-    for (const key of reachableDialogues(roots, byId)) {
-      for (const choice of byId.get(key)?.choices ?? []) {
-        if (choice.kind === 'report-tidying')
-          invalid(`对话「${key}」的选项「${choice.id}」`, context + '不能使用「回报整理后继续」。');
-      }
-    }
-  }
   function periodDialogues(value: unknown): Partial<Record<DayPeriod, string>> | undefined {
     if (value === undefined) return undefined;
     const entry = record(value, 'cafe.reunionByPeriod');
@@ -281,18 +271,6 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     )
   )
     invalid('cafe.reunionNote.afterDialogue', '请选择重逢时能够听到的对话');
-  checkForReportChoices(
-    [
-      firstDialogue,
-      reunionDialogue,
-      ...Object.values(reunionByPeriod ?? {}),
-      ...(interruptDialogue ? [interruptDialogue] : []),
-      ...(readAcknowledgement ? [readAcknowledgement] : []),
-      ...(writingTopic ? [writingTopic.dialogue] : []),
-    ],
-    '窗边常客的对话',
-  );
-
   function guildTopics(value: unknown): NonNullable<StoryContent['cafe']['guildTopics']> {
     const topics = record(value, 'cafe.guildTopics');
     const result: NonNullable<StoryContent['cafe']['guildTopics']> = {};
@@ -318,84 +296,6 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     return result;
   }
 
-  function requireReportChoice(invited: string, path: string): void {
-    for (const key of reachableDialogues([invited], byId, true)) {
-      if (byId.get(key)?.choices.some((choice) => choice.kind === 'report-tidying')) return;
-    }
-    invalid(path, '选页后的对话需要能走到「回报整理后继续」选项');
-  }
-
-  function followUp(value: unknown, path: string, name: string): StoryFollowUp {
-    const entry = record(value, path);
-    const map = record(entry.map, path + '.map');
-    const visits = record(entry.dialogues, path + '.dialogues');
-    const available = dialogueId(visits.available, path + '.dialogues.available');
-    const invited = dialogueId(visits.invited, path + '.dialogues.invited');
-    const reported = dialogueId(visits.reported, path + '.dialogues.reported');
-    checkForReportChoices([available, reported], name + '等候再次选页或已回报的对话');
-    requireReportChoice(invited, path + '.dialogues.invited');
-    return {
-      id: id(entry.id, path + '.id'),
-      map: {
-        nearby: text(map.nearby, path + '.map.nearby'),
-        agreement: text(map.agreement, path + '.map.agreement'),
-        confirmed: text(map.confirmed, path + '.map.confirmed'),
-        recalled: text(map.recalled, path + '.map.recalled'),
-        completed: text(map.completed, path + '.map.completed'),
-        ...(map.revisit !== undefined && { revisit: text(map.revisit, path + '.map.revisit') }),
-      },
-      dialogues: { available, invited, reported },
-    };
-  }
-
-  function visitor(value: unknown, path: string, name: string): MapVisitorContent {
-    const entry = record(value, path);
-    const map = record(entry.map, path + '.map');
-    const visits = record(entry.dialogues, path + '.dialogues');
-    const beforeStartingPage =
-      visits.beforeStartingPage === undefined
-        ? undefined
-        : dialogueId(visits.beforeStartingPage, path + '.dialogues.beforeStartingPage');
-    const reading =
-      visits.reading === undefined
-        ? undefined
-        : dialogueId(visits.reading, path + '.dialogues.reading');
-    if (beforeStartingPage) checkForReportChoices([beforeStartingPage], name + '选定起点前的对话');
-    if (reading) checkForReportChoices([reading], name + '阅读模式对话');
-    const followUps =
-      entry.followUps === undefined
-        ? undefined
-        : list(entry.followUps, path + '.followUps').map((value, index) =>
-            followUp(value, `${path}.followUps[${index}]`, name),
-          );
-    if (followUps) unique(followUps, path + '.followUps');
-    const invited = dialogueId(visits.invited, path + '.dialogues.invited');
-    if (followUps?.length) requireReportChoice(invited, path + '.dialogues.invited');
-    return {
-      guest: character(entry.guest, path + '.guest'),
-      map: {
-        avatar: avatarVisual(map.avatar, path + '.map.avatar'),
-        label: text(map.label, path + '.map.label'),
-        nearby: text(map.nearby, path + '.map.nearby'),
-        recalled: text(map.recalled, path + '.map.recalled'),
-        confirmed: text(map.confirmed, path + '.map.confirmed'),
-        ...(map.agreement !== undefined && {
-          agreement: text(map.agreement, path + '.map.agreement'),
-        }),
-        ...(map.completed !== undefined && {
-          completed: text(map.completed, path + '.map.completed'),
-        }),
-        ...(map.revisit !== undefined && { revisit: text(map.revisit, path + '.map.revisit') }),
-      },
-      dialogues: {
-        ...(beforeStartingPage && { beforeStartingPage }),
-        ...(reading && { reading }),
-        invited,
-        reported: dialogueId(visits.reported, path + '.dialogues.reported'),
-      },
-      ...(followUps && { followUps }),
-    };
-  }
   return {
     version: 2,
     cafe: {
@@ -423,8 +323,6 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       }),
       ...(cafe.guildTopics !== undefined && { guildTopics: guildTopics(cafe.guildTopics) }),
     },
-    sheep: visitor(root.sheep, 'sheep', '羊女士'),
-    partner: visitor(root.partner, 'partner', '旅伴'),
     dialogues,
   };
 }

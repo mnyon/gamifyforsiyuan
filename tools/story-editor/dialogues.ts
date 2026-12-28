@@ -9,7 +9,6 @@ import { portraitField } from './visuals.js';
 const kindLabels: Record<StoryChoiceKind, string> = {
   'open-dialogue': '进入下一段',
   'remember-dialogue': '记住交谈后继续',
-  'report-tidying': '回报整理后继续',
 };
 
 export function dialogueOptions(content: StoryContent): [string, string][] {

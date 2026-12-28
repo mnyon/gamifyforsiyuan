@@ -43,11 +43,11 @@ test('reading state rejects unknown versions and malformed items', () => {
         readingWindow: { entries: [{ pageId: 'a', lastAt: 1, opens: 1, edits: 0 }] },
         presence: {
           map: {
-            'map-visitor': {
-              characterId: 'map-visitor',
+            'cafe-regular': {
+              characterId: 'cafe-regular',
               item: {
                 id: 'item',
-                characterId: 'map-visitor',
+                characterId: 'cafe-regular',
                 pageId: 'a',
                 reason: 'unknown',
                 score: 1,

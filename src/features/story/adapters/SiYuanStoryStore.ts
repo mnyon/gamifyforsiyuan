@@ -3,11 +3,7 @@ import { JsonFileStore } from '../../../adapters/siyuan/JsonFileStore.js';
 import type { StoryStore } from '../application/Story.js';
 import type { StoryProgress } from '../domain/StoryProgress.js';
 import { LocalStoryStore } from './LocalStoryStore.js';
-import {
-  isEmptyStoryProgress,
-  parseLegacyStoryProgress,
-  storyProgressDocument,
-} from './storyProgressSchema.js';
+import { parseStoryProgress, storyProgressDocument } from './storyProgressSchema.js';
 
 /** Workspace story progress with a local cache warmed before the view is built. */
 export class SiYuanStoryStore implements StoryStore {
@@ -22,7 +18,7 @@ export class SiYuanStoryStore implements StoryStore {
     locks: LockManager | undefined,
     fetcher?: FileFetcher,
   ) {
-    this.file = new JsonFileStore(name, 'story.json', fetcher);
+    this.file = new JsonFileStore(name, 'cafe-story.json', fetcher);
     this.local = new LocalStoryStore(workspaceKey, storage, locks);
     this.cache = this.local.read();
   }
@@ -31,11 +27,11 @@ export class SiYuanStoryStore implements StoryStore {
     const value = await this.file.read();
     if (value === null) {
       this.cache = this.local.read();
-      if (!isEmptyStoryProgress(this.cache))
+      if (this.cache.completedConversations.length)
         await this.file.write(storyProgressDocument(this.cache));
       return;
     }
-    this.cache = parseLegacyStoryProgress(value);
+    this.cache = parseStoryProgress(value);
   }
 
   read(): StoryProgress {
@@ -44,7 +40,7 @@ export class SiYuanStoryStore implements StoryStore {
 
   async update(change: (current: StoryProgress) => StoryProgress): Promise<void> {
     const value = await this.file.read();
-    const current = value === null ? this.cache : parseLegacyStoryProgress(value);
+    const current = value === null ? this.cache : parseStoryProgress(value);
     const next = change(current);
     if (next === current) return;
     await this.file.write(storyProgressDocument(next));

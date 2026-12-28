@@ -10,17 +10,15 @@ import { verifyMapRegions } from './verify-map-regions.js';
 import { verifyMapReadingRoute } from './verify-map-reading-route.js';
 import { verifyMapEvolution } from './verify-map-evolution.js';
 import { verifyIslandAtlas, verifyMapAtlas } from './verify-map-atlas.js';
-import { storyAssetName } from '../src/features/story/application/ParseStoryContent.js';
-import { verifyStoryInMap } from './verify-story-in-map.js';
 import { verifyReadingCafe } from './verify-reading-cafe.js';
 import { verifyReadingMap } from './verify-reading-map.js';
 import { verifyConnectionOnboarding } from './verify-connection-onboarding.js';
 import { verifyEmptyLibrary, verifySingleNoteLibrary } from './verify-story-small-library.js';
-import type { CafePresence } from '../src/features/story/domain/ReadingPresence.js';
 import type {
-  MapPresence,
+  CafePresence,
   ReadingPresenceState,
 } from '../src/features/story/domain/ReadingPresence.js';
+import type { ReadingCharacterId } from '../src/features/story/domain/ReadingTypes.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(
@@ -47,7 +45,7 @@ const pages = Array.from({ length: 6 }, (_, index) => {
     updated: '20260201000000',
   };
 });
-const partnerAnchor = pages[2];
+const firstNotebookParent = pages[2];
 let pageCount = pages.length;
 const sizes = pages.map((page) => ({
   id: page.id,
@@ -110,8 +108,10 @@ const sql = (stmt: string) => {
         storage_path:
           (page.path.startsWith('/港口 1/')
             ? '/' + pages[0].id
-            : fullLibrary && page.box === partnerAnchor.box && page.id !== partnerAnchor.id
-              ? '/' + partnerAnchor.id
+            : fullLibrary &&
+                page.box === firstNotebookParent.box &&
+                page.id !== firstNotebookParent.id
+              ? '/' + firstNotebookParent.id
               : '') +
           '/' +
           page.id +
@@ -159,14 +159,6 @@ try {
       return route.fulfill({
         body: '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><body></body></html>',
         contentType: 'text/html; charset=utf-8',
-      });
-    }
-    const assetRoot = '/plugins/gamify-for-siyuan/assets/';
-    const storyAsset = url.pathname.slice(assetRoot.length);
-    if (url.pathname.startsWith(assetRoot) && storyAssetName.test(storyAsset)) {
-      return route.fulfill({
-        path: path.join(root, 'dist/gamify-for-siyuan/assets', storyAsset),
-        contentType: 'image/png',
       });
     }
     if (url.pathname === '/api/notebook/lsNotebooks') {
@@ -229,22 +221,20 @@ try {
       let cafePages: Record<string, { title: string; text: string }> = {};
       let cafeMapReasonEnabled = false;
       let pendingCafeLoads: ((value: CafePresence) => void)[] | undefined;
-      let readingMapMode = false;
       let failReadingConsumption = false;
-      let readingMapPresences: Partial<Record<string, MapPresence>> = {};
+      let readingMapPresences: ReadingPresenceState['map'] = {};
       const fakeReadingDirector = {
-        async resolveMap(pageIds: readonly string[]): Promise<ReadingPresenceState> {
-          const allowed = new Set(pageIds);
+        async resolveMap(pageIds?: readonly string[]): Promise<ReadingPresenceState> {
+          const current = readingMapPresences['cafe-regular'];
           return {
-            map: Object.fromEntries(
-              Object.entries(readingMapPresences).filter(
-                ([, presence]) => presence && allowed.has(presence.item.pageId),
-              ),
-            ),
+            map:
+              current && (!pageIds || pageIds.includes(current.item.pageId))
+                ? { 'cafe-regular': current }
+                : {},
             emotionalPageIds: [],
-          } as ReadingPresenceState;
+          };
         },
-        async consumeMap(characterId: string, pageId: string): Promise<void> {
+        async consumeMap(characterId: ReadingCharacterId, pageId: string): Promise<void> {
           if (failReadingConsumption) throw new Error('Fictional storage failure');
           const current = readingMapPresences[characterId];
           if (!current || current.item.pageId !== pageId) return;
@@ -310,8 +300,16 @@ try {
           resolveCafe: () =>
             pendingCafeLoads
               ? new Promise<CafePresence>((resolve) => pendingCafeLoads?.push(resolve))
-              : Promise.resolve(readingPresence ?? undefined),
-          readingDirector: readingMapMode ? fakeReadingDirector : undefined,
+              : Promise.resolve(
+                  readingPresence ?? {
+                    slotKey: '2026-12-13:dawn',
+                    characterId: 'cafe-regular',
+                    item: null,
+                    selectedAt: 1,
+                    forced: false,
+                  },
+                ),
+          readingDirector: fakeReadingDirector,
           onConnect: async ({ userId, token }) => {
             if (userId !== 'fictional-user-id' || token !== 'fictional-api-token') {
               throw new Error('浏览器测试收到意外的连接信息');
@@ -380,9 +378,8 @@ try {
         __pendingCafeLoadCount: () => pendingCafeLoads?.length ?? 0,
         __resolveCafeLoad: (index: number, value: CafePresence) =>
           pendingCafeLoads?.[index]?.(value),
-        __setReadingMapMode: (enabled: boolean) => (readingMapMode = enabled),
         __failReadingConsumption: (enabled: boolean) => (failReadingConsumption = enabled),
-        __setReadingMapPresences: (value: Partial<Record<string, MapPresence>>) =>
+        __setReadingMapPresences: (value: ReadingPresenceState['map']) =>
           (readingMapPresences = value),
         __mapLayout: () => layout,
       });
@@ -428,12 +425,7 @@ try {
     survey: pages[1],
     writes: result.writes,
   });
-  await verifyStoryInMap(page, {
-    pages,
-    notebooks,
-    partnerAnchor,
-    previewDirectory: path.join(root, 'dist/dev'),
-  });
+  await page.locator('.map-panel [data-close]').click();
   await verifyReadingCafe(page, pages[0], path.join(root, 'dist/dev'));
   await verifyReadingMap(page, path.join(root, 'dist/dev'));
   const mapLog = await page.evaluate(
@@ -469,7 +461,7 @@ try {
   pageCount = 0;
   await verifyEmptyLibrary(page);
   pageCount = 1;
-  await verifySingleNoteLibrary(page, pages[0]);
+  await verifySingleNoteLibrary(page, pages[0].id);
   const cacheWritesBefore = await page.evaluate(
     () => (window as unknown as { __mapWrites: { cache: number } }).__mapWrites.cache,
   );

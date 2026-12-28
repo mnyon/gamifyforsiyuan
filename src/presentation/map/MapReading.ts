@@ -1,9 +1,6 @@
 import type { ReadingDirector } from '../../features/story/application/ReadingDirector.js';
 import type { CafeMapNarrator } from '../../features/story/application/CafeMapNarrator.js';
-import {
-  readingCharacterIds,
-  type ReadingCharacterId,
-} from '../../features/story/domain/ReadingTypes.js';
+import type { ReadingCharacterId } from '../../features/story/domain/ReadingTypes.js';
 import type { MapPresence } from '../../features/story/domain/ReadingPresence.js';
 import {
   defaultReadingCharacters,
@@ -71,14 +68,13 @@ export class MapReading {
       const presence = await this.director.resolveMap([...anchors.keys()]);
       if (run !== this.run) return;
       const placeMarker = createMapStoryMarkerPlacer(svg);
-      for (const characterId of readingCharacterIds) {
-        const current = presence.map[characterId];
-        const settlement = current && this.settlementFor(current);
-        const anchor = current && anchors.get(current.item.pageId);
-        if (!current || !settlement || !anchor || current.consumedAt !== undefined) continue;
-        const bounds = placeMarker(anchor, current.item.pageId, MAP_STORY_MARKER_HEIGHT);
-        this.addMarker(svg, current, settlement, bounds, !presence.regularMapReadingOpened);
-      }
+      const characterId: ReadingCharacterId = 'cafe-regular';
+      const current = presence.map[characterId];
+      const settlement = current && this.settlementFor(current);
+      const anchor = current && anchors.get(current.item.pageId);
+      if (!current || !settlement || !anchor || current.consumedAt !== undefined) return;
+      const bounds = placeMarker(anchor, current.item.pageId, MAP_STORY_MARKER_HEIGHT);
+      this.addMarker(svg, current, settlement, bounds, !presence.regularMapReadingOpened);
     } catch {
       // A failed reading lookup leaves the map usable.
     }
