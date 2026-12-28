@@ -41,6 +41,7 @@ export function createTerrainClearance(
       radius: Math.max(5 * scale, r * data.drawScale + scale),
     })),
     ...data.site.map(({ x, y }) => ({ x, y, radius: 6 * scale })),
+    ...(data.directories ?? []).map(({ x, y }) => ({ x, y, radius: 19 * scale })),
   ].map(({ x, y, radius }) => ({
     minx: x * data.width - radius,
     miny: y * data.height - radius,

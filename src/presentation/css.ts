@@ -10,6 +10,7 @@ import shopPrices from './styles.shop-prices.css';
 import coin from './styles.coin.css';
 import skins from './coin-skins/styles.css';
 import map from './map/styles.css';
+import mapExploration from './map/exploration.css';
 import mapEvolution from './map/evolution.css';
 import mapAtlas from './map/atlas.css';
 import mapAtlasFolio from './map/atlas-folio.css';
@@ -34,6 +35,7 @@ export const PLUGIN_CSS = [
   coin,
   skins,
   map,
+  mapExploration,
   mapEvolution,
   mapAtlas,
   mapAtlasFolio,

@@ -9,6 +9,12 @@ export interface MapViewportOptions {
   say(message: string): void;
 }
 
+export interface MapViewPosition {
+  zoom: number;
+  x: number;
+  y: number;
+}
+
 /**
  * Owns map DOM interaction: zoom, pan, tooltips, note opening and fullscreen.
  * Generation/caching and the developer API stay in `MapPanel`.
@@ -139,6 +145,22 @@ export class MapViewport {
     this.zoom = 1;
     this.panX = 0;
     this.panY = 0;
+    this.applyTransform();
+  }
+
+  viewPosition(): MapViewPosition {
+    return {
+      zoom: this.zoom,
+      x: this.panX / (this.stageSize?.width ?? 1),
+      y: this.panY / (this.stageSize?.height ?? 1),
+    };
+  }
+
+  restorePosition({ zoom, x, y }: MapViewPosition): void {
+    this.zoom = zoom;
+    this.panX = x * (this.stageSize?.width ?? 1);
+    this.panY = y * (this.stageSize?.height ?? 1);
+    this.clampPan();
     this.applyTransform();
   }
 
@@ -369,7 +391,12 @@ export class MapViewport {
     );
     this.stage.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.canvas()) return;
-      if ((event.target as Element | null)?.closest?.('.map-zoom, .map-story-marker')) return;
+      if (
+        (event.target as Element | null)?.closest?.(
+          '.map-zoom, .map-story-marker, [data-map-action], [data-map-directory]',
+        )
+      )
+        return;
       this.hideTooltip();
       this.drag = {
         pointerId: event.pointerId,
@@ -434,7 +461,12 @@ export class MapViewport {
       }, 220);
     });
     this.stage.addEventListener('dblclick', (event) => {
-      if ((event.target as Element | null)?.closest?.('.map-zoom, .map-story-marker')) return;
+      if (
+        (event.target as Element | null)?.closest?.(
+          '.map-zoom, .map-story-marker, [data-map-action], [data-map-directory]',
+        )
+      )
+        return;
       if (this.clickTimer) {
         clearTimeout(this.clickTimer);
         this.clickTimer = undefined;

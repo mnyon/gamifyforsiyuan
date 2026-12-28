@@ -506,7 +506,10 @@ try {
   }
   pageCount = pages.length;
   await verifyMapRegions(page, notebooks[0], path.join(root, 'dist/dev'));
-  await page.locator('.map-panel').getByRole('button', { name: '大陆总览', exact: true }).click();
+  await page
+    .locator('.map-panel')
+    .getByRole('button', { name: '返回大陆总览', exact: true })
+    .click();
   await verifyMapReadingRoute(page, {
     world: worldRoute,
     regional: regionalRoute,

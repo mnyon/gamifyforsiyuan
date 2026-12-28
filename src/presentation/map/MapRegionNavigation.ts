@@ -3,13 +3,16 @@ import type { WorldRect } from '../../features/world/domain/SpatialPrimitives.js
 import type { GenerateWorldMapCommand } from '../../features/world/application/generation/ChartSpec.js';
 import type { SemanticRegion } from '../../features/world/application/semantics/WorldSemantics.js';
 import type { RegionalNote } from '../../features/world/application/semantics/RegionalNotes.js';
-import type { MapViewport } from './MapViewport.js';
+import type { MapViewport, MapViewPosition } from './MapViewport.js';
 import { mappedRegions } from './MapRegionalLoader.js';
+import { MapDirectoryPanel } from './MapDirectoryPanel.js';
+import { showRegionEntrances, WORLD_SETTLEMENT_HIT } from './MapRegionEntrances.js';
 
 interface RegionalDrawing {
   svg: string;
   regionalFrame?: WorldRect;
   notes: RegionalNote[];
+  directoryPages: RegionalNote[];
 }
 
 interface RegionNavigationOptions {
@@ -30,6 +33,10 @@ export class MapRegionNavigation {
   private readonly back: HTMLButtonElement;
   private readonly directory: HTMLDetailsElement;
   private readonly exportButton: HTMLElement;
+  private readonly directories: MapDirectoryPanel;
+  private readonly guide: HTMLElement;
+  private guideSeen = false;
+  private worldPosition?: MapViewPosition;
   private controller?: AbortController;
   private world?: { svg: string; command: GenerateWorldMapCommand };
   private lastRegion?: { id: string; result: RegionalDrawing };
@@ -44,20 +51,60 @@ export class MapRegionNavigation {
     this.back = required(this.element, 'button') as HTMLButtonElement;
     this.directory = required(panel, '.map-regional-notes') as HTMLDetailsElement;
     this.exportButton = required(panel, '[data-export-image]');
+    this.directories = new MapDirectoryPanel(panel, (pageId) => {
+      if (!this.options.openNote(pageId)) this.options.say('无法打开对应笔记，请检查思源版本。');
+    });
+    this.guide = required(panel, '.map-first-guide');
+    required(this.guide, 'button').onclick = () => this.dismissGuide();
     this.selector.onchange = () => {
       if (this.selector.value) void this.enter(this.selector.value);
       else this.returnToWorld();
     };
     this.back.onclick = () => this.returnToWorld();
+    viewport.stageElement.addEventListener(
+      'dblclick',
+      (event) => {
+        const target = (event.target as Element | null)?.closest(WORLD_SETTLEMENT_HIT);
+        const page = target?.getAttribute('data-page-id');
+        if (!page || viewport.isRegionFocused) return;
+        const id = this.world?.command.semantics?.settlements.find(
+          ({ pageId }) => pageId === page,
+        )?.regionId;
+        if (!id) return;
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        viewport.cancelPendingClick();
+        this.openRegion(id);
+      },
+      { capture: true },
+    );
+    const activateRegion = (event: Event) => {
+      const id = (event.target as Element | null)
+        ?.closest('[data-map-action]')
+        ?.getAttribute('data-map-action');
+      if (!id) return;
+      event.preventDefault();
+      this.openRegion(id);
+    };
+    viewport.stageElement.addEventListener('click', activateRegion);
+    viewport.stageElement.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') activateRegion(event);
+    });
   }
 
   setWorld(svg: string, command?: GenerateWorldMapCommand): void {
     const regions = mappedRegions(command);
     this.clear();
-    if (!command || !regions.length) return;
+    if (!command || !regions.length) {
+      if (!this.viewport.stageElement.querySelector('[data-page-id]'))
+        this.showGuide('这张地图还没有可打开的笔记。');
+      return;
+    }
     this.world = { svg, command };
-    this.selector.replaceChildren(new Option('选择区域…', ''), ...regions.map(regionOption));
+    this.selector.replaceChildren(new Option('进入区域…', ''), ...regions.map(regionOption));
     this.element.hidden = false;
+    showRegionEntrances(this.viewport.stageElement, command);
+    if (!this.guideSeen) this.showGuide('点击地点打开笔记。使用「进入区域」或双击聚落查看区域。');
   }
 
   clear(): void {
@@ -65,16 +112,36 @@ export class MapRegionNavigation {
     this.controller = undefined;
     this.world = undefined;
     this.lastRegion = undefined;
+    this.worldPosition = undefined;
+    this.directories.setPages([]);
+    this.guide.hidden = true;
     this.element.hidden = true;
     this.back.hidden = true;
     this.renderNotes([]);
     this.updateExportLabel(false);
   }
 
+  private openRegion(regionId: string): void {
+    this.selector.value = regionId;
+    if (this.selector.value) void this.enter(regionId);
+  }
+
+  private showGuide(text: string): void {
+    required(this.guide, 'span').textContent = text;
+    this.guide.hidden = false;
+  }
+
+  private dismissGuide(): void {
+    this.guideSeen = true;
+    this.guide.hidden = true;
+  }
+
   private async enter(regionId: string): Promise<void> {
     const world = this.world;
     const name = this.selector.selectedOptions[0]?.textContent;
     if (!world || !name) return;
+    this.worldPosition ??= this.viewport.viewPosition();
+    this.dismissGuide();
     this.controller?.abort();
     const controller = new AbortController();
     this.controller = controller;
@@ -92,6 +159,7 @@ export class MapRegionNavigation {
       this.viewport.show(result.svg);
       this.viewport.focusRegion(result.regionalFrame);
       this.renderNotes(result.notes);
+      this.directories.setPages(result.directoryPages);
       this.updateExportLabel(true);
       this.options.onDrawingChange(regionId);
       this.options.say(`正在查看「${name}」`);
@@ -112,6 +180,10 @@ export class MapRegionNavigation {
     this.controller = undefined;
     if (!this.world) return;
     this.viewport.show(this.world.svg);
+    showRegionEntrances(this.viewport.stageElement, this.world.command);
+    if (this.worldPosition) this.viewport.restorePosition(this.worldPosition);
+    this.worldPosition = undefined;
+    this.directories.setPages([]);
     this.options.onDrawingChange();
     this.selector.value = '';
     this.back.hidden = true;

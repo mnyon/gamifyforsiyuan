@@ -55,5 +55,5 @@ export async function readRegionalMap(
     tagsByPage.set(pageId, pageTags);
   }
   for (const note of notes) note.tags ??= tagsByPage.get(note.pageId);
-  return { regionId, notes, references };
+  return { regionId, notes, references, directoryPages: pages.map(regionalNote) };
 }

@@ -6,6 +6,7 @@ export type SiteKind =
   | 'mountain'
   | 'forest'
   | 'library'
+  | 'archive'
   | 'farm'
   | 'market'
   | 'tower'

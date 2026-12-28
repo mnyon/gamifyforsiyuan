@@ -87,6 +87,15 @@ export interface MapDrawing {
   texture: (TerrainTextureGeometry & { x: number; y: number; strength: number })[];
   feature: MapFeature[];
   label: MapLabel[];
+  directories?: {
+    id: string;
+    title: string;
+    count: number;
+    x: number;
+    y: number;
+    shared: boolean;
+  }[];
+  directoryNotes?: { directoryId: string; pageId: string; title: string; x: number; y: number }[];
 }
 
 export type MapRenderFormat = 'svg' | 'png' | 'json';

@@ -26,7 +26,9 @@ export async function verifyMapRegions(
   await panel.screenshot({ path: path.join(directory, 'regional-overview.png') });
   assert.equal(await stage.locator('.map-regional-town').count(), 0);
 
-  await selector.selectOption(regionId);
+  await panel.getByRole('button', { name: '放大地图' }).click();
+  const previousView = await stage.locator('.map-canvas > svg').getAttribute('viewBox');
+  await stage.locator(`[data-map-action="${regionId}"]`).press('Enter');
   await stage.locator('.map-regional-town').first().waitFor();
   assert.equal(await stage.getAttribute('data-map-scope'), 'region');
   const sameCity = stage.locator('.map-hit:not(.map-site, .map-regional-town) > circle').first();
@@ -36,6 +38,21 @@ export async function verifyMapRegions(
   );
   assert.ok(await stage.locator('.map-regional-site').first().isVisible());
   assert.ok(await stage.locator('.map-regional-road').first().isVisible());
+  const directoryMarker = stage.locator('[data-map-directory]').first();
+  await directoryMarker.press('Enter');
+  const directoryPanel = panel.locator('.map-directory-panel');
+  assert.ok(await directoryPanel.getByRole('button', { name: '上一级目录' }).isVisible());
+  await directoryPanel.getByRole('button', { name: /^港口 1 ·/ }).click();
+  assert.match((await directoryPanel.locator('h4').textContent()) ?? '', /港口 1$/);
+  const directoryNote = directoryPanel.getByRole('button', { name: /^▤/ }).first();
+  const priorDirectoryOpens = await page.evaluate(
+    () => Reflect.get(window, '__mapOpenedNotes').length,
+  );
+  await directoryNote.click();
+  await page.waitForFunction(
+    (count) => Reflect.get(window, '__mapOpenedNotes').length === count + 1,
+    priorDirectoryOpens,
+  );
   await panel.getByText('区域笔记', { exact: true }).click();
   assert.ok(await panel.locator('.map-regional-notes li span').getByText('港口 1').count());
   await panel.screenshot({ path: path.join(directory, 'regional-detail.png') });
@@ -53,14 +70,16 @@ export async function verifyMapRegions(
     },
     { before, id },
   );
-  await panel.getByRole('button', { name: '大陆总览', exact: true }).click();
+  await panel.getByRole('button', { name: '返回大陆总览', exact: true }).click();
   assert.equal(await stage.locator('.map-regional-town').count(), 0);
   assert.equal(await stage.getAttribute('data-map-scope'), null);
+  assert.equal(await stage.locator('.map-canvas > svg').getAttribute('viewBox'), previousView);
 
   await mount('verify-regional-world-from-cache');
   await panel.locator('.map-status').filter({ hasText: '已从缓存加载' }).waitFor();
   const writes = await page.evaluate(() => ({ ...Reflect.get(window, '__mapWrites') }));
-  await selector.selectOption(regionId);
+  const regionEntrance = stage.locator(`[data-map-action="${regionId}"]`);
+  await regionEntrance.tap();
   await stage.locator('.map-regional-town').first().waitFor();
   assert.deepEqual(await page.evaluate(() => Reflect.get(window, '__mapWrites')), writes);
 }

@@ -15,6 +15,7 @@ export interface RegionalMapRequest {
   regionId: string;
   notes: RegionalNote[];
   references: NoteLink[];
+  directoryPages?: RegionalNote[];
 }
 
 /** Give different directory branches a place before taking more pages from any one branch. */

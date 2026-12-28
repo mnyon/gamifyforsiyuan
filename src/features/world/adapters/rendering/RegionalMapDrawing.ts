@@ -10,6 +10,7 @@ import { ApproxFontMetricsRepository } from '../labels/ApproxFontMetricsReposito
 import { SemanticRoadPlanner } from '../roads/SemanticRoadPlanner.js';
 import { SettlementSitePlanner } from '../sites/SettlementSitePlanner.js';
 import { placeRegionalTowns } from './PlaceRegionalTowns.js';
+import { placeRegionalDirectories } from './PlaceRegionalDirectories.js';
 
 function pair(a: string, b: string): string {
   return a < b ? a + '|' + b : b + '|' + a;
@@ -163,6 +164,8 @@ export function addRegionalDrawing(
     label: [...draw.label, ...labels],
   };
   const points = [...cities, ...worldTowns, ...towns].map(({ position }) => normal(position));
+  Object.assign(drawing, placeRegionalDirectories(map, drawing, request, anchor));
+  points.push(...(drawing.directories ?? []));
   if (!points.length && anchor) points.push(anchor);
   const labelsInRegion = drawing.label.filter(({ pageId }) => pageId && pages.has(pageId));
   const frame = points.length

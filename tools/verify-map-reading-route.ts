@@ -116,7 +116,7 @@ export async function verifyMapReadingRoute(page: Page, fixture: RouteFixture): 
     stops.nth(2).locator('.map-reading-route-badge').click(),
   );
   assert.equal(await panel.getByRole('button', { name: '退出全屏' }).count(), 0);
-  await panel.getByRole('button', { name: '大陆总览', exact: true }).click();
+  await panel.getByRole('button', { name: '返回大陆总览', exact: true }).click();
   assert.equal(await stops.count(), 0);
   assert.equal(await selector.isVisible(), false);
   assert.deepEqual(await page.evaluate(() => ({ ...Reflect.get(window, '__mapWrites') })), writes);

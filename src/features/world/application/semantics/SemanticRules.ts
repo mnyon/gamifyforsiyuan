@@ -47,8 +47,9 @@ export const DEFAULT_SEMANTIC_PROFILE: SemanticProfile = {
       site: 'forest',
       terrain: 'forest',
     },
+    { pattern: /^(?:archives?|档案(?:馆|室)?|卷宗)$/i, category: 'library', site: 'archive' },
     {
-      pattern: /library|book|archive|read|书|图书|档/i,
+      pattern: /library|book|archive|read|书|档|阅读/i,
       category: 'library',
       site: 'library',
     },

@@ -37,7 +37,7 @@ export class MapRegionalLoader {
       { shouldStop: () => signal.aborted },
     );
     const generated = await this.generation.generate(command, { signal, region });
-    return { ...generated, notes: region.notes };
+    return { ...generated, notes: region.notes, directoryPages: region.directoryPages ?? [] };
   }
 
   terminate(): void {

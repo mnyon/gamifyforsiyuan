@@ -25,6 +25,7 @@ import {
 } from './MapEvolutionRenderer.js';
 import { createTerrainClearance } from './MapTerrainClearance.js';
 import { settlementSymbol } from './MapSettlementSymbol.js';
+import { ARCHIVE_LANDMARK_PATH } from './MapLandmarkSymbols.js';
 import {
   renderBoundaries,
   renderRoads,
@@ -75,6 +76,8 @@ function siteShape(
     case 'library':
     case 'farm':
       return `<rect x="${(x - size).toFixed(2)}" y="${(y - size).toFixed(2)}" width="${(size * 2).toFixed(2)}" height="${(size * 2).toFixed(2)}"/>`;
+    case 'archive':
+      return `<svg x="${x - size}" y="${y - size}" width="${size * 2}" height="${size * 2}" viewBox="0 0 16 17"><path stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" d="${ARCHIVE_LANDMARK_PATH}"/></svg>`;
     case 'resource':
       return `<path d="M${(x - size).toFixed(2)},${sy}L${(x + size).toFixed(2)},${sy}M${sx},${(y - size).toFixed(2)}L${sx},${(y + size).toFixed(2)}"/>`;
     case 'tower':
@@ -87,6 +90,12 @@ function siteShape(
   }
 }
 
+function paperNote(x: number, y: number, scale: number, theme: MapTheme): string {
+  const width = 4 * scale;
+  const height = 5 * scale;
+  return `<g fill="${theme.background}" stroke="${theme.ink}" stroke-width="${(0.8 * scale).toFixed(2)}"><path d="M${(x - width).toFixed(2)} ${(y - height).toFixed(2)}H${(x + width - 2 * scale).toFixed(2)}L${(x + width).toFixed(2)} ${(y - height + 2 * scale).toFixed(2)}V${(y + height).toFixed(2)}H${(x - width).toFixed(2)}Z"/><path d="M${(x - width + 3 * scale).toFixed(2)} ${(y - 3 * scale).toFixed(2)}H${(x + width - 3 * scale).toFixed(2)}M${(x - width + 3 * scale).toFixed(2)} ${(y + 1 * scale).toFixed(2)}H${(x + width - 3 * scale).toFixed(2)}"/></g>`;
+}
+
 function hillStroke(x: number, y: number, size: number): string {
   return `<path d="M${(x - size * 1.4).toFixed(2)},${y.toFixed(2)}q${size.toFixed(2)},-${(size * 1.3).toFixed(2)} ${(size * 1.7).toFixed(2)},-${(size * 0.65).toFixed(2)}t${(size * 1.1).toFixed(2)},${(size * 0.65).toFixed(2)}"/>`;
 }
@@ -97,12 +106,36 @@ const SITE_LABELS: Record<SiteKind, string> = {
   mountain: '山地',
   forest: '森林',
   library: '图书',
+  archive: '档案馆',
   farm: '农田',
   market: '市场',
   tower: '塔楼',
   resource: '资源',
   mark: '地标',
 };
+
+function displaySiteKind(data: MapDrawing, kind: SiteKind): SiteKind {
+  return kind === 'archive' && !data.directories ? 'library' : kind;
+}
+
+function directoryLayer(data: MapDrawing, theme: MapTheme, scale: number): string {
+  return (data.directories ?? [])
+    .map((directory) => {
+      const x = directory.x * data.width + (directory.shared ? 11 * scale : 0);
+      const y = directory.y * data.height + (directory.shared ? -9 * scale : 0);
+      const shortName = Array.from(directory.title);
+      const name = shortName.length > 9 ? shortName.slice(0, 8).join('') + '…' : directory.title;
+      const title = escapeXml(`查看子目录：${directory.title}，${directory.count} 篇笔记`);
+      const label = escapeXml(
+        directory.shared ? String(directory.count) : `${name} · ${directory.count}`,
+      );
+      const art = directory.shared
+        ? '<path d="M-4 -3H-1L1 -1H5V4H-4Z" stroke-width="1"/>'
+        : '<path d="M-9 5V-1L-5 -5L-1 -1V5ZM-2 5V-4L2 -8L6 -4V5ZM6 5V0L9 -3L12 0V5ZM0 5V1H3V5" stroke-width="1.1"/>';
+      return `<g class="map-directory-marker" data-map-directory="${escapeXml(directory.id)}" role="button" tabindex="0" aria-label="${title}" transform="translate(${x} ${y}) scale(${scale})" fill="${theme.background}" stroke="${theme.ink}"><title>${title}</title><circle r="${directory.shared ? 7 : 12}" fill="transparent" stroke="none" pointer-events="all"/>${art}<text class="map-directory-caption" y="${directory.shared ? -6 : 15}" text-anchor="middle" font-size="8" font-family="${theme.fontFamily}" fill="${theme.ink}" stroke="${theme.background}" stroke-width="2.8" paint-order="stroke">${label}</text></g>`;
+    })
+    .join('');
+}
 
 function chromeScale(width: number): number {
   return Math.max(0.72, Math.min(2.5, width / 640));
@@ -181,7 +214,7 @@ function legendLayer(
   const PARCHMENT = theme.background;
   const INK = theme.ink;
   const scale = chromeScale(data.width);
-  const kinds = [...new Set(data.site.map((site) => site.kind))];
+  const kinds = [...new Set(data.site.map((site) => displaySiteKind(data, site.kind)))];
   const left: { label: string; draw: (x: number, y: number) => string }[] = [];
   const right: { label: string; draw: (x: number, y: number) => string }[] = [];
   if (data.city.length) {
@@ -372,7 +405,7 @@ export function renderMapSvg(
       const hitRadius = radius + (isCity ? 5 : 4);
       const regional = 'regional' in marker && marker.regional;
       out.push(
-        `<g class="map-hit${regional ? ' map-regional-town' : ''}"${hitAttributes(marker.pageId, marker.name, marker.detail)}><title>${escapeXml(marker.name)}</title><circle ${center} r="${hitRadius.toFixed(2)}" fill="transparent" stroke="none" pointer-events="all"/><circle class="map-settlement-focus-ring" ${center} r="${(hitRadius - 1.5).toFixed(2)}" fill="none" stroke="none" pointer-events="none"/>${settlementSymbol(kind, x, y, radius * 0.9, theme)}</g>`,
+        `<g class="map-hit${regional ? ' map-regional-town' : ''}"${hitAttributes(marker.pageId, marker.name, marker.detail)}><title>${escapeXml(marker.name)}</title><circle ${center} r="${hitRadius.toFixed(2)}" fill="transparent" stroke="none" pointer-events="all"/><circle class="map-settlement-focus-ring" ${center} r="${(hitRadius - 1.5).toFixed(2)}" fill="none" stroke="none" pointer-events="none"/>${regional ? paperNote(x, y, featureScale, theme) : settlementSymbol(kind, x, y, radius * 0.9, theme)}</g>`,
       );
     }
   }
@@ -381,15 +414,24 @@ export function renderMapSvg(
     out.push(`<g fill="${PARCHMENT}" stroke="${INK}" stroke-width="${(0.8 * scale).toFixed(2)}">`);
     const size = 5.5 * featureScale;
     for (const site of data.site) {
+      const kind = displaySiteKind(data, site.kind);
       const x = (site.x * width).toFixed(2);
       const y = (site.y * height).toFixed(2);
       out.push(
-        `<g class="map-hit map-site${site.regional ? ' map-regional-site' : ''}"${hitAttributes(site.pageId, site.tag, SITE_LABELS[site.kind])}><title>${escapeXml(site.tag)}</title><circle cx="${x}" cy="${y}" r="${(size + 3).toFixed(2)}" fill="transparent" stroke="none" pointer-events="all"/>${siteShape(symbols, site.kind, site.x * width, site.y * height, size)}</g>`,
+        `<g class="map-hit map-site${site.regional ? ' map-regional-site' : ''}"${hitAttributes(site.pageId, site.tag, SITE_LABELS[kind])}><title>${escapeXml(site.tag)}</title><circle cx="${x}" cy="${y}" r="${(size + 3).toFixed(2)}" fill="transparent" stroke="none" pointer-events="all"/>${siteShape(symbols, kind, site.x * width, site.y * height, size)}</g>`,
       );
     }
     out.push('</g>');
   }
 
+  if (data.directories?.length) out.push(directoryLayer(data, theme, scale));
+  for (const note of data.directoryNotes ?? []) {
+    const x = note.x * width;
+    const y = note.y * height;
+    out.push(
+      `<g class="map-hit map-directory-note" data-directory-owner="${escapeXml(note.directoryId)}" display="none"${hitAttributes(note.pageId, note.title)}><title>${escapeXml(note.title)}</title><circle cx="${x}" cy="${y}" r="${11 * featureScale}" fill="transparent" pointer-events="all"/>${paperNote(x, y, featureScale / 2, theme)}</g>`,
+    );
+  }
   if (data.label.length > 0) {
     const settlements = new Map(
       [...data.town, ...data.city].map((settlement) => [settlement.pageId, settlement]),

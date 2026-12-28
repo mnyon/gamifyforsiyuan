@@ -14,11 +14,15 @@ export const MAP_PANEL_MARKUP = `
     </details>
   </div>
   <div class="map-exploration-controls">
-    <nav class="map-region-navigation" aria-label="地图范围" hidden><button type="button" class="map-control" hidden>大陆总览</button><select class="map-control" aria-label="探索区域"></select></nav>
+    <nav class="map-region-navigation" aria-label="地图范围" hidden><button type="button" class="map-control" hidden>返回大陆总览</button><select class="map-control" aria-label="探索区域"></select></nav>
     <button type="button" class="map-control" data-reading-route aria-expanded="false" aria-controls="map-reading-route-start map-reading-route-result" hidden>阅读路线</button>
   </div>
   <select class="map-control map-reading-route-start" id="map-reading-route-start" aria-label="路线起点" hidden></select>
+  <aside class="map-first-guide" hidden><span></span><button type="button" class="map-control" aria-label="关闭使用提示">知道了</button></aside>
+  <div class="map-exploration-body">
   <div class="map-stage" role="group" tabindex="0" aria-label="由思源笔记生成的奇幻地图"><div class="map-viewport"></div><div class="map-zoom" role="group" aria-label="地图缩放"><button type="button" data-zoom-out aria-label="缩小地图">−</button><button type="button" data-zoom-in aria-label="放大地图">＋</button></div></div>
+  <section class="map-directory-panel" aria-label="区域目录" hidden></section>
+  </div>
   <section class="map-reading-route-result" id="map-reading-route-result" aria-label="阅读路线" hidden>
     <p class="map-reading-route-status" role="status"></p><ol aria-label="沿途站点"></ol>
   </section>

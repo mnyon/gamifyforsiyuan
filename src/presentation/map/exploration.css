@@ -1,0 +1,90 @@
+.map-exploration-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  gap: 8px;
+}
+.map-panel.immersive .map-exploration-body:has(.map-directory-panel:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 0.32fr);
+  align-items: start;
+}
+.map-panel.immersive .map-exploration-body {
+  flex: 1;
+}
+.map-panel.immersive .map-exploration-body .map-stage {
+  height: 100%;
+  box-sizing: border-box;
+}
+.map-directory-panel,
+.map-first-guide {
+  padding: 8px;
+  color: var(--map-control-ink);
+  background: var(--map-control-paper);
+  border: 1px solid var(--map-control-line);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.map-directory-panel {
+  max-height: 16rem;
+  overflow: auto;
+}
+.map-directory-panel h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.map-directory-panel ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 6px 0 0;
+  list-style: none;
+}
+.map-directory-panel button {
+  white-space: normal;
+  text-align: start;
+}
+.map-directory-panel li > button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.map-first-guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.map-directory-panel[hidden],
+.map-first-guide[hidden] {
+  display: none;
+}
+.map-directory-marker,
+.map-region-entrance {
+  cursor: pointer;
+}
+.map-directory-marker:is(:hover, :focus-visible, .is-selected),
+.map-region-entrance:is(:hover, :focus-visible) {
+  filter: drop-shadow(0 0 2px var(--map-control-ink));
+}
+.map-region-entrance rect {
+  fill: var(--map-control-paper);
+  stroke: var(--map-control-line);
+}
+.map-region-entrance text {
+  fill: var(--map-control-ink);
+  font-size: 8px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.map-stage[data-map-detail='full'] .map-directory-note.is-selected {
+  display: inline;
+}
+@media (max-width: 680px) {
+  .map-panel.immersive .map-exploration-body:has(.map-directory-panel:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .map-directory-panel {
+    max-height: 12rem;
+  }
+}
