@@ -112,6 +112,8 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.match(first.svg, /主干道/);
   assert.match(first.svg, /class="map-road map-road-main"/);
   assert.match(first.svg, /class="map-label map-label-city"/);
+  assert.match(first.svg, /class="map-settlement-symbol map-settlement-city"/);
+  assert.match(first.svg, /class="map-settlement-symbol map-settlement-town"/);
   assert.match(first.svg, /小径/);
   assert.match(first.svg, />N<\/text>/);
   assert.match(first.svg, /data-page-id=/);
@@ -134,8 +136,37 @@ test('visual chrome is deterministic, monochrome and complete', () => {
   assert.deepEqual([...colors].sort(), ['#2b241c', '#f4ecd8']);
   assert.equal(
     createHash('sha256').update(first.svg).digest('hex'),
-    '032224190cef22c73c31879d42c1006cf6d9a063770ca13badffe3df4a4b1cbe',
+    'b4559e1b21c964a4b8a6021fbbd4fc25111decba1042bff9808d27b6ff43d4e0',
   );
+  const terrainClearance = renderMapSvg({
+    ...first.draw,
+    width: 100,
+    height: 100,
+    city: [],
+    town: [],
+    site: [],
+    label: [],
+    contour: [],
+    river: [],
+    road: [
+      {
+        points: [
+          { x: 0.1, y: 0.5 },
+          { x: 0.9, y: 0.5 },
+        ],
+        weight: 1,
+        direct: true,
+        hierarchy: false,
+      },
+    ],
+    texture: [
+      { x: 0.25, y: 0.5, kind: 'mountain', strength: 0.8 },
+      { x: 0.25, y: 0.2, kind: 'mountain', strength: 0.8 },
+    ],
+  });
+  const hills = /class="map-hill-texture"[^>]*>(.*?)<\/g>/.exec(terrainClearance)?.[1];
+  assert.ok(hills, 'mountain texture remains available after clearance');
+  assert.equal([...hills.matchAll(/<path /g)].length, 1);
 
   const featured = renderMapSvg({
     ...first.draw,

@@ -28,6 +28,8 @@ export async function verifyMapViewport(
   const landmarks = stage.locator('.map-site');
   const trail = stage.locator('.map-road-trail').first();
   const hierarchy = stage.locator('.map-road-hierarchy').first();
+  const detailSelector = '.map-field-furrows, .map-river-ripples, .map-shore-echo';
+  const terrainDetails = stage.locator(detailSelector);
   const drawing = stage.locator('.map-canvas > svg');
   const geometry = () =>
     drawing
@@ -51,6 +53,17 @@ export async function verifyMapViewport(
   await legend.locator('summary').click();
   const legendSvg = legend.locator('.map-legend-sheet');
   assert.ok(await legendSvg.isVisible());
+  for (const kind of ['city', 'town']) {
+    const shape = `.map-settlement-${kind} path`;
+    const paths = (map: typeof stage) =>
+      map
+        .locator(`.map-settlement-${kind}`)
+        .first()
+        .locator('path')
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('d')));
+    assert.ok((await legendSvg.locator(shape).count()) > 0);
+    assert.deepEqual(await paths(legendSvg), await paths(stage));
+  }
   const illustration = await legendSvg
     .locator('use')
     .first()
@@ -65,6 +78,8 @@ export async function verifyMapViewport(
   assert.equal(await stage.getAttribute('data-map-detail'), 'overview');
   assert.equal(await trail.isVisible(), false);
   assert.equal(await hierarchy.isVisible(), false);
+  assert.ok((await terrainDetails.count()) > 0);
+  assert.equal(await terrainDetails.first().isVisible(), false);
   assert.ok(await stage.locator('.map-label.map-label-city').first().isVisible());
   await stage.focus();
   await page.keyboard.press('ArrowRight');
@@ -154,6 +169,27 @@ export async function verifyMapViewport(
   await page.mouse.move(0, 0);
   await panel.screenshot({ path: path.join(previewDirectory, 'formal-map-fullscreen.png') });
 
+  const svgDownload = page.waitForEvent('download');
+  await page.evaluate(() => Reflect.get(window, '__gamifyMapDev').exportSvg());
+  const svgPath = await (await svgDownload).path();
+  assert.ok(svgPath);
+  const currentSvg = fs.readFileSync(svgPath, 'utf8');
+  const sheet = /<svg[^>]+ width="(\d+)" height="(\d+)"[^>]* data-map-height="(\d+)"/.exec(
+    currentSvg,
+  );
+  assert.ok(sheet && Number(sheet[2]) > Number(sheet[3]));
+  assert.match(currentSvg, /map-legend-sheet/);
+
+  const pngDownload = page.waitForEvent('download');
+  await page.evaluate(() => Reflect.get(window, '__gamifyMapDev').exportPng());
+  const png = await pngDownload;
+  assert.equal(png.suggestedFilename(), 'note-world.png');
+  const pngPath = await png.path();
+  assert.ok(pngPath);
+  const pngBytes = fs.readFileSync(pngPath);
+  assert.equal(pngBytes.readUInt32BE(16), 2 * Number(sheet[1]));
+  assert.equal(pngBytes.readUInt32BE(20), 2 * Number(sheet[2]), 'PNG includes the legend');
+
   await more.click();
   const [download] = await Promise.all([page.waitForEvent('download'), exportImage.click()]);
   assert.equal(await exportImage.isVisible(), false);
@@ -175,6 +211,9 @@ export async function verifyMapViewport(
   try {
     await exportPage.goto(pathToFileURL(exportPath).href);
     const exportMap = exportPage.locator('svg[data-map-height]');
+    assert.ok(await exportMap.locator('.map-hit .map-settlement-city').first().isVisible());
+    assert.ok(await exportMap.locator('.map-legend-sheet .map-settlement-city').isVisible());
+    assert.ok(await exportMap.locator(detailSelector).first().isVisible());
     assert.ok(await exportMap.locator('text.map-label-city').first().isVisible());
     assert.ok(await exportMap.locator('text.map-label-town').first().isVisible());
     assert.equal(

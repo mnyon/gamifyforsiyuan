@@ -34,21 +34,21 @@ export function createTerrainClearance(
     maxx: extents.maxx * data.width,
     maxy: extents.maxy * data.height,
   }));
-  const markers = new PointGrid(
-    [...data.city, ...data.town, ...data.site].map(({ x, y }) => ({
-      x: x * data.width,
-      y: y * data.height,
+  const marks = [
+    ...[...data.city, ...data.town].map(({ x, y, r }) => ({
+      x,
+      y,
+      radius: Math.max(5 * scale, r * data.drawScale + scale),
     })),
-    10 * scale,
-  );
-  const markerClearance = 5 * scale;
+    ...data.site.map(({ x, y }) => ({ x, y, radius: 6 * scale })),
+  ].map(({ x, y, radius }) => ({
+    minx: x * data.width - radius,
+    miny: y * data.height - radius,
+    maxx: x * data.width + radius,
+    maxy: y * data.height + radius,
+  }));
   return (bounds) =>
     lines.count(bounds) === 0 &&
     !labels.some((label) => rectsOverlap(bounds, label)) &&
-    markers.count({
-      minx: bounds.minx - markerClearance,
-      miny: bounds.miny - markerClearance,
-      maxx: bounds.maxx + markerClearance,
-      maxy: bounds.maxy + markerClearance,
-    }) === 0;
+    !marks.some((mark) => rectsOverlap(bounds, mark));
 }

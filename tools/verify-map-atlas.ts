@@ -34,6 +34,8 @@ export async function verifyMapAtlas(page: Page, directory: string): Promise<voi
   assert.ok(await dialog.locator('.map-atlas-spread section p').count());
   const overview = await preview();
   assert.match(overview, /map-legend-sheet/);
+  assert.match(overview, /map-settlement-city/);
+  assert.match(overview, /map-field-furrows|map-river-ripples|map-shore-echo/);
   await dialog.screenshot({ path: path.join(directory, 'atlas-overview.png') });
   await clouds.check();
   assert.equal(await preview(), overview);
@@ -49,6 +51,7 @@ export async function verifyMapAtlas(page: Page, directory: string): Promise<voi
   await dialog.getByRole('heading', { name: 'Book 1', exact: true }).waitFor();
   const region = await preview();
   assert.match(region, /map-regional-town/);
+  assert.match(region, /map-settlement-town/);
   assert.doesNotMatch(region, /map-legend-sheet/);
   const viewBox = (svg: string) => /\bviewBox="([^"]+)"/.exec(svg)?.[1].split(' ').map(Number);
   assert.ok(viewBox(region)![2] < viewBox(overview)![2]);

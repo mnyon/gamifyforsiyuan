@@ -58,7 +58,7 @@ export class MapExporter {
       image.src = source;
       await loaded;
 
-      const match = /<svg[^>]*width="([\d.]+)"[^>]*height="([\d.]+)"/.exec(svg);
+      const match = /<svg[^>]*\swidth="([\d.]+)"[^>]*\sheight="([\d.]+)"/.exec(svg);
       const width = Number(match?.[1] ?? 640);
       const height = Number(match?.[2] ?? 400);
       const canvas = document.createElement('canvas');

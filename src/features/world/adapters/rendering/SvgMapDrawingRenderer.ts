@@ -24,10 +24,11 @@ import {
   renderEvolutionRegions,
 } from './MapEvolutionRenderer.js';
 import { createTerrainClearance } from './MapTerrainClearance.js';
+import { settlementSymbol } from './MapSettlementSymbol.js';
 import {
-  MAP_NETWORK_DASHES,
   renderBoundaries,
   renderRoads,
+  renderNetworkLegend,
   roadKind,
 } from './MapNetworkRenderer.js';
 
@@ -186,40 +187,24 @@ function legendLayer(
   if (data.city.length) {
     left.push({
       label: '城市',
-      draw: (x, y) => `<circle cx="${x}" cy="${y}" r="${(3 * scale).toFixed(1)}"/>`,
+      draw: (x, y) => settlementSymbol('city', x, y, 4.4 * scale, theme),
     });
   }
   if (data.town.length) {
     left.push({
       label: '城镇',
-      draw: (x, y) => `<circle cx="${x}" cy="${y}" r="${(2.2 * scale).toFixed(1)}"/>`,
+      draw: (x, y) => settlementSymbol('town', x, y, 3.4 * scale, theme),
     });
   }
-  const roadLine = (dash: string) => (x: number, y: number) =>
-    `<line x1="${(x - 6 * scale).toFixed(1)}" y1="${y}" x2="${(x + 6 * scale).toFixed(1)}" y2="${y}"${dash}/>`;
-  if (data.road.some((road) => roadKind(road) === 'main')) {
-    left.push({ label: '主干道', draw: roadLine('') });
-  }
-  if (data.road.some((road) => roadKind(road) === 'trail')) {
-    left.push({ label: '小径', draw: roadLine(` stroke-dasharray="${MAP_NETWORK_DASHES.trail}"`) });
-  }
-  if (data.road.some((road) => road.hierarchy)) {
-    left.push({
-      label: '层级路',
-      draw: roadLine(` stroke-dasharray="${MAP_NETWORK_DASHES.hierarchy}"`),
-    });
-  }
-  if (data.region.length) {
-    left.push({
-      label: '区域边界',
-      draw: roadLine(` stroke-dasharray="${MAP_NETWORK_DASHES.region}"`),
-    });
-  }
-  if (data.territory.length) {
-    left.push({
-      label: '城市边界',
-      draw: roadLine(` stroke-dasharray="${MAP_NETWORK_DASHES.territory}"`),
-    });
+  for (const [kind, label, present] of [
+    ['main', '主干道', data.road.some((road) => roadKind(road) === 'main')],
+    ['trail', '小径', data.road.some((road) => roadKind(road) === 'trail')],
+    ['hierarchy', '层级路', data.road.some((road) => road.hierarchy)],
+    ['region', '区域边界', data.region.length > 0],
+    ['territory', '城市边界', data.territory.length > 0],
+  ] as const) {
+    if (present)
+      left.push({ label, draw: (x, y) => renderNetworkLegend(kind, x, y, scale, theme) });
   }
   for (const kind of kinds) {
     right.push({
@@ -311,22 +296,36 @@ export function renderMapSvg(
     out.push('</g>');
   }
 
-  if (data.texture.some((mark) => mark.kind === 'mountain')) {
-    out.push(
-      `<g fill="none" stroke="${INK}" stroke-width="${(0.55 * scale).toFixed(2)}" opacity="0.24">`,
-    );
+  const isClear = data.texture.some(({ kind }) => kind !== 'water')
+    ? createTerrainClearance(data, featureScale)
+    : undefined;
+  if (isClear) {
+    const hills: string[] = [];
     for (const mark of data.texture) {
       if (mark.kind !== 'mountain') continue;
       const size = 2.2 * scale * (0.75 + 0.35 * Math.max(0, Math.min(1, mark.strength)));
-      out.push(hillStroke(mark.x * width, mark.y * height, size));
+      const x = mark.x * width;
+      const y = mark.y * height;
+      const padding = 2 * featureScale;
+      if (
+        isClear({
+          minx: x - size * 1.55 - padding,
+          miny: y - size * 1.45 - padding,
+          maxx: x + size * 1.55 + padding,
+          maxy: y + padding,
+        })
+      )
+        hills.push(hillStroke(x, y, size));
     }
-    out.push('</g>');
+    if (hills.length)
+      out.push(
+        `<g class="map-hill-texture" fill="none" stroke="${INK}" stroke-width="${(0.55 * scale).toFixed(2)}" opacity="0.24">${hills.join('')}</g>`,
+      );
   }
 
   const shoreLayer = renderShoreLayer(data, featureScale);
   if (shoreLayer) out.push(`<g fill="none" stroke="${INK}">${shoreLayer}</g>`);
-  if (data.texture.some((mark) => mark.kind === 'farm' || mark.kind === 'forest')) {
-    const isClear = createTerrainClearance(data, featureScale);
+  if (isClear) {
     const farms = renderFarmLayer(data, featureScale, isClear);
     const forest = renderForestLayer(data, symbols, featureScale, isClear, farms.occupied);
     if (farms.svg || forest) out.push(`<g fill="none" stroke="${INK}">${farms.svg}${forest}</g>`);
@@ -363,28 +362,19 @@ export function renderMapSvg(
   out.push(renderRoads(data, theme, toPath));
   if (evolution) out.push(renderEvolutionFeatures(evolution, width, height, toPath));
 
-  if (data.town.length > 0) {
-    out.push(`<g fill="none" stroke="${INK}" stroke-width="${(1.2 * scale).toFixed(2)}">`);
-    for (const town of data.town) {
-      const radius = (town.r * scale).toFixed(2);
-      const hitRadius = (town.r * scale + 4).toFixed(2);
+  for (const kind of ['town', 'city'] as const) {
+    const isCity = kind === 'city';
+    for (const marker of data[kind]) {
+      const x = marker.x * width;
+      const y = marker.y * height;
+      const center = `cx="${x.toFixed(2)}" cy="${y.toFixed(2)}"`;
+      const radius = marker.r * scale;
+      const hitRadius = radius + (isCity ? 5 : 4);
+      const regional = 'regional' in marker && marker.regional;
       out.push(
-        `<g class="map-hit${town.regional ? ' map-regional-town' : ''}"${hitAttributes(town.pageId, town.name, town.detail)}><title>${escapeXml(town.name)}</title><circle cx="${(town.x * width).toFixed(2)}" cy="${(town.y * height).toFixed(2)}" r="${hitRadius}" fill="transparent" stroke="none" pointer-events="all"/><circle cx="${(town.x * width).toFixed(2)}" cy="${(town.y * height).toFixed(2)}" r="${radius}"/></g>`,
+        `<g class="map-hit${regional ? ' map-regional-town' : ''}"${hitAttributes(marker.pageId, marker.name, marker.detail)}><title>${escapeXml(marker.name)}</title><circle ${center} r="${hitRadius.toFixed(2)}" fill="transparent" stroke="none" pointer-events="all"/><circle class="map-settlement-focus-ring" ${center} r="${(hitRadius - 1.5).toFixed(2)}" fill="none" stroke="none" pointer-events="none"/>${settlementSymbol(kind, x, y, radius * 0.9, theme)}</g>`,
       );
     }
-    out.push('</g>');
-  }
-
-  if (data.city.length > 0) {
-    out.push(`<g fill="none" stroke="${INK}" stroke-width="${(2 * scale).toFixed(2)}">`);
-    for (const city of data.city) {
-      const radius = (city.r * scale).toFixed(2);
-      const hitRadius = (city.r * scale + 5).toFixed(2);
-      out.push(
-        `<g class="map-hit"${hitAttributes(city.pageId, city.name, city.detail)}><title>${escapeXml(city.name)}</title><circle cx="${(city.x * width).toFixed(2)}" cy="${(city.y * height).toFixed(2)}" r="${hitRadius}" fill="transparent" stroke="none" pointer-events="all"/><circle cx="${(city.x * width).toFixed(2)}" cy="${(city.y * height).toFixed(2)}" r="${radius}" fill="${PARCHMENT}"/><circle cx="${(city.x * width).toFixed(2)}" cy="${(city.y * height).toFixed(2)}" r="${(city.r * scale * 0.32).toFixed(2)}" fill="${INK}" stroke="none"/></g>`,
-      );
-    }
-    out.push('</g>');
   }
 
   if (data.site.length > 0) {

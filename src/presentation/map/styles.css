@@ -358,9 +358,6 @@ details[open] > .map-control {
   .map-road-hierarchy {
   display: none;
 }
-.map-stage[data-map-scope='region'] .map-regional-town:focus-visible circle:last-child {
-  stroke-width: 2;
-}
 .map-legend {
   min-width: 0;
 }
@@ -389,7 +386,7 @@ details[open] > .map-control {
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
 }
-.map-hit[data-page-id]:is(:focus-visible, :active) > circle:nth-of-type(2) {
+.map-hit[data-page-id]:is(:focus-visible, :active) > .map-settlement-focus-ring {
   stroke: var(--map-control-paper);
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;

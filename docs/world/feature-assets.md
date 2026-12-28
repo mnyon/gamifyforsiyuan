@@ -6,11 +6,14 @@
 
 - 较长河段的双岸线从上游向下游逐渐拉开，短支流使用细线。沿有水域标签倾向的岸段，短水纹画在水侧；
 - 山脊几何引导主峰、次峰和矮丘的疏密与位置，近处峰体遮住后方笔触，排线落在峰体右侧；
+- 山地区域的细丘脊纹理为道路、河道、地名、聚落和地标留出空隙；
 - 林地由松树与阔叶树组成，森林标签的强度影响林地密度，树冠与道路和地名之间保留空隙；
 - 农田标签提供田块的语义来源。田块落在本区域的低缓地面，田垄方向参考坡向，留出的空隙使田块与林地、河道和聚落容易区分；
 - 松树取自 Kenney Cartography Pack（CC0），山峰、矮丘和阔叶树使用原创线稿。素材以内联路径随 SVG 导出；
 - 港口、书库、市场、塔楼等地标使用原创单色图章，和图例共用同一套符号。
   图章由已有的地标类型选择，位置及点击跳转沿用原有地标数据。
+- 城镇用两栋坡顶建筑表示，城市用更宽的建筑群和中央塔楼表示。图例使用相同图章，
+  道路和边界样本沿用图面的描边与虚线样式。
 
 核心入口：
 
@@ -18,6 +21,7 @@
 - `src/features/world/adapters/rendering/MapFeatureRenderer.ts`
 - `src/features/world/adapters/rendering/MapForestRenderer.ts`
 - `src/features/world/adapters/rendering/MapFieldAndShoreRenderer.ts`
+- `src/features/world/adapters/rendering/MapSettlementSymbol.ts`
 - `src/features/world/adapters/rendering/SvgMapDrawingRenderer.ts`
 
 ## 2. 数据边界
