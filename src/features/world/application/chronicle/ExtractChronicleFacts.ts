@@ -1,9 +1,5 @@
 import type { WorldMap } from '../map/WorldMap.js';
-import type {
-  SemanticRegion,
-  SemanticSettlement,
-  WorldSemantics,
-} from '../semantics/WorldSemantics.js';
+import type { SemanticRegion, WorldSemantics } from '../semantics/WorldSemantics.js';
 import { terrainThemeFor } from '../semantics/SemanticRules.js';
 import { classifyTag, siteKindForTag } from '../semantics/SemanticRules.js';
 import type { TerrainTextureKind } from '../texture/TerrainTexture.js';
@@ -110,7 +106,6 @@ function settlementFacts(
 }
 
 function regionFacts(
-  map: WorldMap,
   semantics: WorldSemantics | undefined,
   settlements: readonly ChronicleSettlementFact[],
 ): ChronicleRegionFact[] {
@@ -267,7 +262,7 @@ export function extractChronicleFacts(
   options: ChronicleFactOptions,
 ): ChronicleFacts {
   const settlements = settlementFacts(map, semantics);
-  const regions = regionFacts(map, semantics, settlements);
+  const regions = regionFacts(semantics, settlements);
   const terrains = [
     ...new Set(
       regions

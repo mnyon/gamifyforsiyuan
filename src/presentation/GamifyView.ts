@@ -9,17 +9,11 @@ import { ConnectionSettings } from './ConnectionSettings.js';
 import { CafeSettings } from './CafeSettings.js';
 import { CafeNoticeUi } from './CafeNoticeView.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
-import type { ProgressState } from '../features/progress/domain/types.js';
 import type {
   ProgressRecovery,
   ProgressRecoveryChoice,
 } from '../features/progress/application/ProgressRecovery.js';
 import { ProgressRecoveryPanel } from './ProgressRecoveryPanel.js';
-import type { CompanionUser } from '../features/companion/domain/types.js';
-import type {
-  AdventureOptions,
-  AdventureSnapshot,
-} from '../features/companion/presentation/AdventureView.js';
 import type {
   Point,
   FeedbackContext,

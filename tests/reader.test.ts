@@ -1,4 +1,4 @@
-import { stubFetch, invalidFixture } from './support.js';
+import { stubFetch } from './support.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_DIRECTORY, TimeSpentReader } from '../src/adapters/siyuan/TimeSpentReader.js';

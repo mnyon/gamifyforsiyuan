@@ -1,4 +1,4 @@
-import { stubFetch, invalidFixture } from './support.js';
+import { stubFetch } from './support.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.js';
@@ -50,7 +50,7 @@ for (const action of ['buy', 'cast', 'equip', 'score', 'ensureHabit'] as const)
       let calls = 0;
       const client = new HabiticaClient(
         {},
-        stubFetch(async (url, options) => {
+        stubFetch(async (_url, options) => {
           calls++;
           return ok(options.method === 'GET' ? [] : 'invalid');
         }),

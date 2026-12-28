@@ -31,7 +31,7 @@ src/features/world/
   application/
     generation/            GenerateWorldMapCommand / Result、GenerateWorldMapUseCase
     map/                   WorldMap、ChartSpec、图初始化用例
-    terrain/               ElevationRecipe、语义地形约束、高程场用例
+    terrain/               ElevationFieldRepository、语义地形约束、高程场用例
     hydrology/             Watershed、填洼 / 流向 / 坡度 / 侵蚀用例
     settlements/           City / Town / SettlementPlan、选址与语义锚点吸附
     territories/           Dominion、领地计算用例
@@ -117,7 +117,7 @@ src/features/world/
 | --- | --- | --- |
 | siyuan | `SiYuanPost` | `createSiYuanPost`（同源 fetch，15 秒超时） |
 | map | `WorldGraphRepository.build` | `WorldGraphAdapter` |
-| terrain | `ElevationRecipe.generate` | `RandomElevationField` |
+| terrain | `ElevationFieldRepository.generate` | `SemanticElevationField` + `RandomElevationField` |
 | hydrology | land / fill / flow / slope / erosion | `DefaultWatershed` 系列 |
 | settlements | 选址与命名 | `GreedySettlementPlanner` + `GeneratedSettlementNamer` |
 | territories | 领地计算 | `DijkstraDominionPlanner` |
@@ -139,8 +139,8 @@ src/features/world/
 
 应用层只认端口。例如要换掉地形生成：
 
-1. 实现 `ElevationRecipe` 接口，放到 `adapters/terrain/`。
-2. 在 `createWorldMapGenerator.ts` 里替换 `terrain:` 的注入实例。
+1. 实现 `ElevationFieldRepository` 接口，放到 `adapters/terrain/`。
+2. 在 `createWorldMapGenerator.ts` 里替换 `terrain:` 下传给 `GenerateElevationFieldUseCase` 的实现。
 3. 其余用例、Entity 和展示层不需要改动。
 
 如果要跳过高分辨率预览的重计算，可在 `NoteAtlasMapper.ts` 调整 `resolution`、画布和聚落上限；当前配置见 [generation.md](generation.md)。

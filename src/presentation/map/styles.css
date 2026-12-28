@@ -408,9 +408,6 @@ details[open] > .map-control {
   border-radius: 50%;
   padding: 2px;
 }
-.map-stage .story-invitation-label {
-  color: var(--map-control-ink);
-}
 .map-panel .map-story-card {
   color: var(--map-control-ink);
   background: var(--map-control-paper);

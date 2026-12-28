@@ -97,10 +97,3 @@ export interface MapDrawing {
   }[];
   directoryNotes?: { directoryId: string; pageId: string; title: string; x: number; y: number }[];
 }
-
-export type MapRenderFormat = 'svg' | 'png' | 'json';
-
-export interface MapOutputTarget {
-  path: string;
-  format: MapRenderFormat;
-}

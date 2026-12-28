@@ -6,7 +6,7 @@ import type {
 import { EMPTY_STORY_PROGRESS } from '../../src/features/story/domain/StoryProgress.js';
 import { StoryRoom } from '../../src/features/story/presentation/StoryRoom.js';
 import roomStyles from '../../src/features/story/presentation/story.css';
-import { action, element } from './form.js';
+import { element } from './form.js';
 import { playtestProgress } from './playtestPresets.js';
 
 /** Reuses the running story and café with an in-memory store. */

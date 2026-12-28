@@ -6,7 +6,6 @@ import { LocalCafeReactionLog } from '../src/features/story/adapters/LocalCafeRe
 import {
   forgetCafeMemory,
   indexCafeMemory,
-  memoryFromEntry,
   memoryFromPage,
   recallCafeMemory,
   upsertPageMemories,

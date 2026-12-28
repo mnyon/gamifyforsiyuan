@@ -80,13 +80,12 @@ test('background validation rejects malformed matrices and missing palette roles
   assert.throws(() => validatePixelBackground(wrongHeight), /应有 270 行/);
 });
 
-test('story content accepts code backgrounds and keeps legacy PNG names', () => {
+test('story content requires a registered code background', () => {
   assert.deepEqual(DEFAULT_STORY_CONTENT.cafe.background, { background: 'cafe-night' });
   assert.deepEqual(parseStoryContent(draft()).cafe.background, { background: 'cafe-night' });
 
-  const legacy = draft();
-  legacy.cafe.background = 'story-cafe.png';
-  assert.equal(parseStoryContent(legacy).cafe.background, 'story-cafe.png');
+  const legacy = { ...draft(), cafe: { ...draft().cafe, background: 'story-cafe.png' } };
+  assert.throws(() => parseStoryContent(legacy), /cafe\.background.*应为对象/);
 
   const unknown = draft();
   unknown.cafe.background = { background: 'cafe-ghost' };
@@ -100,8 +99,4 @@ test('story content accepts code backgrounds and keeps legacy PNG names', () => 
 test('the cafe room projects the authored background reference', () => {
   const story = new Story(store(), DEFAULT_STORY_CONTENT);
   assert.deepEqual(story.room().background, { background: 'cafe-night' });
-  const legacy = draft();
-  legacy.cafe.background = 'story-cafe.png';
-  const legacyStory = new Story(store(), parseStoryContent(legacy));
-  assert.equal(legacyStory.room().background, 'story-cafe.png');
 });

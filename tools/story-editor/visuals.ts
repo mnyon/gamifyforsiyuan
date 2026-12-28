@@ -1,12 +1,11 @@
 import { pixelCharacters } from '../../src/features/story/application/PixelCharacters.js';
 import { pixelBackgrounds } from '../../src/features/story/application/PixelBackgrounds.js';
 import {
-  isStoryCodeBackground,
   storyLayerVisual,
-  type StoryBackgroundVisual,
+  type StoryCodeBackground,
   type StoryCodeAvatar,
-  type StoryLayer,
-  type StoryPortraitVisual,
+  type StoryPixelLayer,
+  type StoryCodePortrait,
   type StoryVisual,
 } from '../../src/features/story/application/StoryContent.js';
 import { selectField, type FormContext } from './form.js';
@@ -18,10 +17,10 @@ interface VisualCandidate<T extends StoryVisual> {
 }
 
 function visualKey(visual: StoryVisual): string {
-  return typeof visual === 'string' ? `asset:${visual}` : `code:${JSON.stringify(visual)}`;
+  return JSON.stringify(visual);
 }
 
-function portraitCandidates(): readonly VisualCandidate<StoryPortraitVisual>[] {
+function portraitCandidates(): readonly VisualCandidate<StoryCodePortrait>[] {
   return pixelCharacters.flatMap((character) =>
     Object.keys(character.poses).flatMap((pose) =>
       Object.keys(character.expressions).map((expression) => ({
@@ -42,7 +41,6 @@ function avatarCandidates(): readonly VisualCandidate<StoryCodeAvatar>[] {
 }
 
 function fieldOptions<T extends StoryVisual>(
-  context: FormContext,
   candidates: readonly VisualCandidate<T>[],
   optional: boolean,
   emptyLabel: string,
@@ -50,25 +48,23 @@ function fieldOptions<T extends StoryVisual>(
   return [
     ...(optional ? [['', emptyLabel] as [string, string]] : []),
     ...candidates.map(({ key, label }) => [key, label] as [string, string]),
-    ...context.assets.map((asset) => [`asset:${asset}`, `图片 · ${asset}`] as [string, string]),
   ];
 }
 
 export function portraitField(
   title: string,
-  value: StoryPortraitVisual | undefined,
+  value: StoryCodePortrait | undefined,
   context: FormContext,
-  set: (value: StoryPortraitVisual | undefined) => void,
+  set: (value: StoryCodePortrait | undefined) => void,
   optional = false,
 ): HTMLElement {
   const candidates = portraitCandidates();
   return selectField(
     title,
     value === undefined ? '' : visualKey(value),
-    fieldOptions(context, candidates, optional, '沿用角色此刻的立绘'),
+    fieldOptions(candidates, optional, '沿用角色此刻的立绘'),
     (next) => {
       if (!next) set(undefined);
-      else if (next.startsWith('asset:')) set(next.slice('asset:'.length));
       else {
         const candidate = candidates.find(({ key }) => key === next);
         if (candidate) set(candidate.visual);
@@ -80,19 +76,18 @@ export function portraitField(
 
 export function avatarField(
   title: string,
-  value: StoryVisual | undefined,
+  value: StoryCodeAvatar | undefined,
   context: FormContext,
-  set: (value: StoryVisual | undefined) => void,
+  set: (value: StoryCodeAvatar | undefined) => void,
   optional = false,
 ): HTMLElement {
   const candidates = avatarCandidates();
   return selectField(
     title,
     value === undefined ? '' : visualKey(value),
-    fieldOptions(context, candidates, optional, '沿用角色立绘'),
+    fieldOptions(candidates, optional, '沿用角色立绘'),
     (next) => {
       if (!next) set(undefined);
-      else if (next.startsWith('asset:')) set(next.slice('asset:'.length));
       else {
         const candidate = candidates.find(({ key }) => key === next);
         if (candidate) set(candidate.visual);
@@ -104,9 +99,9 @@ export function avatarField(
 
 export function portraitLayerField(
   title: string,
-  layer: StoryLayer,
+  layer: StoryPixelLayer,
   context: FormContext,
-  set: (value: StoryPortraitVisual) => void,
+  set: (value: StoryCodePortrait) => void,
 ): HTMLElement {
   return portraitField(title, storyLayerVisual(layer), context, (visual) => {
     if (visual) set(visual);
@@ -115,26 +110,23 @@ export function portraitLayerField(
 
 export function backgroundField(
   title: string,
-  value: StoryBackgroundVisual,
+  value: StoryCodeBackground,
   context: FormContext,
-  set: (value: StoryBackgroundVisual) => void,
+  set: (value: StoryCodeBackground) => void,
 ): HTMLElement {
   const candidates = pixelBackgrounds.map((background) => ({
-    key: `code:${background.id}`,
+    key: background.id,
     label: `代码背景 · ${background.name}`,
-    visual: { background: background.id } as StoryBackgroundVisual,
+    visual: { background: background.id },
   }));
-  const options: [string, string][] = [
-    ...candidates.map(({ key, label }) => [key, label] as [string, string]),
-    ...context.assets.map((asset) => [`asset:${asset}`, `图片 · ${asset}`] as [string, string]),
-  ];
-  const current = isStoryCodeBackground(value) ? `code:${value.background}` : `asset:${value}`;
-  return selectField(title, current, options, (next) => {
-    if (next.startsWith('asset:')) set(next.slice('asset:'.length));
-    else {
+  return selectField(
+    title,
+    value.background,
+    candidates.map(({ key, label }) => [key, label]),
+    (next) => {
       const candidate = candidates.find(({ key }) => key === next);
       if (candidate) set(candidate.visual);
-    }
-    context.changed();
-  });
+      context.changed();
+    },
+  );
 }

@@ -5,8 +5,7 @@ import {
 import { compileBackground } from '../application/PixelBackgrounds.js';
 import {
   isStoryCodeAvatar,
-  isStoryCodeBackground,
-  type StoryBackgroundVisual,
+  type StoryCodeBackground,
   type StoryVisual,
 } from '../application/StoryContent.js';
 import { pixelBackgroundSvg } from './PixelBackgroundArt.js';
@@ -25,21 +24,16 @@ export function storyImage(asset: string, className: string): HTMLImageElement {
   return art;
 }
 
-/** Render either a legacy PNG reference or a code-drawn portrait/avatar. */
-export function storyVisual(visual: StoryVisual, className: string): HTMLElement | SVGSVGElement {
-  if (typeof visual === 'string') return storyImage(visual, className);
+/** Render a code-drawn portrait or avatar. */
+export function storyVisual(visual: StoryVisual, className: string): SVGSVGElement {
   const art = isStoryCodeAvatar(visual)
     ? compileCharacterAvatar(visual.character)
     : compileCharacterPortrait(visual.character, visual.pose, visual.expression);
   return pixelCharacterSvg(art, className);
 }
 
-/** Render either a legacy PNG background or a code-drawn full-canvas scene. */
-export function storyBackground(
-  visual: StoryBackgroundVisual,
-  className: string,
-): HTMLElement | SVGSVGElement {
-  if (!isStoryCodeBackground(visual)) return storyImage(visual, className);
+/** Render a code-drawn full-canvas scene. */
+export function storyBackground(visual: StoryCodeBackground, className: string): SVGSVGElement {
   return pixelBackgroundSvg(compileBackground(visual.background), className);
 }
 

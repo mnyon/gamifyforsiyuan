@@ -3,7 +3,6 @@ import { cafeRegular } from '../../src/features/story/application/characters/caf
 import type {
   PixelCharacter,
   PixelPalette,
-  PixelPaletteRole,
 } from '../../src/features/story/domain/PixelCharacter.js';
 import {
   compilePixelAvatar,

@@ -11,15 +11,15 @@ import type { CafeReply } from '../application/CafeReply.js';
 import type {
   StoryConversation,
   StoryGuest,
-  StoryPortraitVisual,
+  StoryCodePortrait,
   StoryRoomNote,
   StoryRoomView,
 } from '../application/StoryContent.js';
-import { isStoryCodeBackground, storyLayerVisual } from '../application/StoryContent.js';
+import { isStoryAssetLayer, storyLayerVisual } from '../application/StoryContent.js';
 import type { CafePresence } from '../domain/ReadingPresence.js';
 import { backgroundAmbience } from './CafeAmbience.js';
 import { CafeConversation } from './CafeConversation.js';
-import { storyBackground, storyVisual, updateStoryVisual } from './StoryArt.js';
+import { storyBackground, storyImage, storyVisual, updateStoryVisual } from './StoryArt.js';
 import { storyLampIcon } from './StoryLamp.js';
 import {
   captureEditorFocus,
@@ -62,7 +62,7 @@ export class StoryRoom {
   private readingDialogueSave?: Promise<void>;
   private cafeConversation?: CafeConversation;
   private cafeNoticeUnread = false;
-  private speaker?: { guest: StoryGuest; sprite?: Element; idleArt: StoryPortraitVisual };
+  private speaker?: { guest: StoryGuest; sprite?: Element; idleArt: StoryCodePortrait };
   private dialoguePortrait?: Element;
   private editorFocus?: EditorFocus;
 
@@ -185,14 +185,14 @@ export class StoryRoom {
 
   private draw(view: StoryRoomView, hostChanged = false): void {
     this.scene.replaceChildren(storyBackground(view.background, 'story-room-background'));
-    if (isStoryCodeBackground(view.background)) {
-      const ambience = backgroundAmbience(view.background.background);
-      if (ambience) this.scene.append(ambience);
-    }
+    const ambience = backgroundAmbience(view.background.background);
+    if (ambience) this.scene.append(ambience);
     this.reading.replaceChildren();
     this.reading.hidden = true;
     for (const prop of view.props) {
-      const art = storyVisual(storyLayerVisual(prop), 'story-prop');
+      const art = isStoryAssetLayer(prop)
+        ? storyImage(prop.asset, 'story-prop')
+        : storyVisual(storyLayerVisual(prop), 'story-prop');
       place(art, prop);
       this.scene.append(art);
     }
@@ -359,7 +359,7 @@ export class StoryRoom {
   private showSpeaker(
     guest: StoryGuest,
     sceneSprite?: Element,
-    sprite?: StoryPortraitVisual,
+    sprite?: StoryCodePortrait,
   ): Element | undefined {
     const lineArt = sprite ?? storyLayerVisual(guest.art);
     if (sceneSprite) return updateStoryVisual(sceneSprite, lineArt);

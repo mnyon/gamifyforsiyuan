@@ -9,14 +9,14 @@ import { LocalStoryStore } from '../src/features/story/adapters/LocalStoryStore.
 import {
   isStoryAssetLayer,
   storyLayerVisual,
-  type StoryPortraitVisual,
+  type StoryCodePortrait,
 } from '../src/features/story/application/StoryContent.js';
 
 test('seated cafe sprites stay portrait-sized instead of regressing into half-body art', () => {
   const dialogueSprites = DEFAULT_STORY_CONTENT.dialogues.flatMap(({ lines }) =>
     lines.flatMap(({ sprite }) => (sprite ? [sprite] : [])),
   );
-  const seatedSprites: StoryPortraitVisual[] = [
+  const seatedSprites: StoryCodePortrait[] = [
     storyLayerVisual(DEFAULT_STORY_CONTENT.cafe.regular.art),
     DEFAULT_STORY_CONTENT.cafe.reunion.sprite,
     ...dialogueSprites,

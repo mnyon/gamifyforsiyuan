@@ -80,6 +80,19 @@ try {
       await room.getByText('你来得正好。').waitFor();
       await leaveRoom.click();
       await page.getByRole('button', { name: '咖啡屋', exact: true }).click();
+      for (const label of ['室内背景', '角色立绘', '重逢立绘', '窗边常客地图头像']) {
+        const options = await page
+          .getByLabel(label, { exact: false })
+          .locator('option')
+          .allTextContents();
+        assert.ok(options.some((option) => option.startsWith('代码')));
+        assert.ok(options.every((option) => !option.includes('.png')));
+      }
+      assert.ok(
+        (await page.getByLabel('图层图片').locator('option').allTextContents()).includes(
+          'story-second-cup.png',
+        ),
+      );
       await page.getByLabel('左边距 %').first().fill('40');
       await page.getByLabel('清晨').selectOption('cafe-reunion-dusk');
       const noteFields = page.getByRole('group', { name: '协会委托便笺' });

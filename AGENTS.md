@@ -17,7 +17,7 @@ Gamify for SiYuan 把 Habitica 角色、奖励、任务委托和笔记地图放�
 | 地图采集、生成与缓存 | [世界地图](docs/world/README.md) |
 | 地图面板交互、筛选与导出 | [面板接入](docs/world/ui-integration.md) |
 | 世界志事实、叙事配置、地貌命名与编辑器 | [世界志](docs/world/chronicle.md) |
-| 故事相遇、地图约定与咖啡屋运行逻辑 | [故事相遇与咖啡屋](docs/features/story.md) |
+| 故事相遇与咖啡屋运行逻辑 | [故事相遇与咖啡屋](docs/features/story.md) |
 | 咖啡屋对话台词、分支、素材与试玩 | [剧情与内容创作指南](docs/story-authoring.md) |
 | 阅读邀约、角色选择与冷却 | [阅读邀约](docs/features/reading-items.md) |
 | 主面板布局、场景与样式装配 | [GamifyView](src/presentation/GamifyView.ts)、[CSS 装配](src/presentation/css.ts) |

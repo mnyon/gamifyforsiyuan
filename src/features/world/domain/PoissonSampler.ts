@@ -61,7 +61,6 @@ export function samplePoissonDisk(
 
   const active: number[] = [0];
   const r2 = radius * radius;
-  const twoR = radius * 2;
 
   while (active.length > 0) {
     const activeIndex = rng.int(0, active.length);

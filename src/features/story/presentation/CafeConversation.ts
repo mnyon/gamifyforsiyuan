@@ -2,7 +2,7 @@ import { createUuid } from '../../progress/domain/uuid.js';
 import { CafeChat, type CafeChatContext, type CafeChatDeps } from '../application/CafeChat.js';
 import type { CafeVisit } from '../application/CafeJournal.js';
 import type { CafePreferences } from '../application/CafeChatPorts.js';
-import type { StoryPortraitVisual } from '../application/StoryContent.js';
+import type { StoryCodePortrait } from '../application/StoryContent.js';
 import { cafeRecallImportance } from '../domain/CafeReaction.js';
 import {
   cafeButton,
@@ -12,7 +12,7 @@ import {
 } from './CafeEchoStream.js';
 import { describeCafeTrace } from './CafeTraceCopy.js';
 
-function reactionSprite(expression: string): StoryPortraitVisual {
+function reactionSprite(expression: string): StoryCodePortrait {
   return { character: 'cafe-regular', pose: 'bust', expression };
 }
 
@@ -44,7 +44,7 @@ export class CafeConversation {
 
   constructor(
     deps: CafeConversationDeps,
-    private readonly showPortrait: (sprite?: StoryPortraitVisual) => void,
+    private readonly showPortrait: (sprite?: StoryCodePortrait) => void,
     private readonly onStarted?: () => void,
   ) {
     this.chat = new CafeChat({ ...deps, newId: deps.newId ?? createUuid }, createUuid());

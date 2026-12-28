@@ -432,21 +432,6 @@
   border-radius: 4px 4px 4px 0;
   background: #3b312f;
 }
-.story-revisit {
-  display: block;
-  width: 70px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid #966347;
-  border-radius: 4px 4px 4px 0;
-  background: #f0dfbb;
-  color: #4d382d;
-  font-size: 13px;
-}
-.story-revisit:focus-visible {
-  outline: 2px solid #4d382d;
-  outline-offset: -4px;
-}
 .story-avatar:focus-visible {
   outline: 2px solid #ffe0a2;
   outline-offset: -4px;
@@ -469,38 +454,6 @@
 .map-reading-avatar-girl .story-avatar-art {
   object-fit: cover;
   object-position: center 18%;
-}
-.story-avatar-named,
-.story-avatar-invitation {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  width: max-content;
-  max-width: 88px;
-  padding-inline-end: 4px;
-  color: #fff2d8;
-}
-.story-avatar-invitation {
-  max-width: 146px;
-}
-.story-avatar-named .story-avatar-art,
-.story-avatar-invitation .story-avatar-art {
-  flex: 0 0 26px;
-  width: 26px;
-}
-.story-avatar-name {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.story-invitation-label {
-  color: #ffe0a2;
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
 }
 .map-story-card {
   position: relative;

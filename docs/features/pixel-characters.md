@@ -31,14 +31,14 @@ Habitica 角色面板里的官方远程图层属于玩家账户外观，不在�
 | `src/features/story/presentation/PixelCharacterArt.ts` | 把编译结果拼成内联 SVG：每个部件一个 `<g>`，每个像素游程一个 `<rect>` |
 | `src/features/story/presentation/PixelBackgroundArt.ts` | 把背景编译结果拼成内联 SVG：每种颜色一条 `<path>`，整幅场景只有几十个节点 |
 | `src/features/story/presentation/CafeAmbience.ts` | 背景上的纯代码微动效：窗内雨丝与玻璃水痕、路灯/吊灯/烛光呼吸、杯口蒸汽 |
-| `src/features/story/presentation/StoryArt.ts` | `storyVisual()` 统一渲染旧 PNG 与代码角色；`updateStoryVisual()` 原地替换表情 |
+| `src/features/story/presentation/StoryArt.ts` | `storyVisual()` 渲染代码立绘与头像；`updateStoryVisual()` 原地替换表情 |
 | `src/features/story/presentation/story.css` | SVG 尺寸与呼吸、眨眼关键帧 |
 
 少女 v2 的半身像按混合分层装配：基础 `portrait` 层在五官区域留空，各表情只覆盖该矩形内的 `face-<表情>` 部件；`quiet`、`looking`、`looking-room` 等带闭眼眨眼图层，`smiling` 的笑眼本身就是闭眼弧线，不再叠加眨眼。旧 v1 坐姿的部位顺序（椅子 → 后发 → 腿与鞋 → 裙子 → 上衣 → 绿书 → 手臂 → 头 → 前发 → 眉 → 眼 → 嘴 → 绿发结）仍可在预览页选择「少女 v1 旧版」查看。
 
 ## 故事内容里的引用
 
-内容格式采用双轨兼容：旧 `story-*.png` 文件名继续合法，也可以填写代码角色对象。
+故事配置用代码对象指定角色立绘、地图头像和咖啡屋背景。
 
 ```json
 {
@@ -53,10 +53,10 @@ Habitica 角色面板里的官方远程图层属于玩家账户外观，不在�
 
 - 立绘图层、台词 `sprite`、重逢 `sprite` 接受代码立绘对象（`character` + `pose` + `expression`），可带图层摆放字段。
 - `mapAvatar`、地图气泡 `avatar` 和阅读头像接受代码头像对象：`{ "character": "cafe-regular", "view": "avatar" }`。
-- `cafe.background` 接受代码背景对象：`{ "background": "cafe-night" }`；旧 PNG 文件名继续合法，编辑器两种写法都能选。
+- `cafe.background` 接受代码背景对象：`{ "background": "cafe-night" }`。
 - `defaultStory.json` 中窗边常客的以上字段已全部改为代码引用（姿势为 `bust`）。
-- `ParseStoryContent.ts` 校验角色存在、姿势与表情存在、字段集合正确，并拒绝图层同时填写图片与代码角色，或把头像对象用在立绘位置、把立绘对象用着头像位置。
-- 迁移期间 `assets/story-regular-*.png` 仍保留给旧草稿和编辑器兼容；默认内容不再引用它们。三位角色与场景全部迁完后再删除旧文件与旧分支。
+- `ParseStoryContent.ts` 校验角色存在、姿势与表情存在、字段集合正确，并拒绝图层同时填写图片与代码角色，或把头像对象用在立绘位置、把立绘对象用在头像位置。
+- 重逢道具仍可引用 `assets/` 中的 `story-*.png`，例如默认的第二杯咖啡。
 
 ## 预览与微调
 
@@ -106,7 +106,7 @@ npm run art:convert -- --background \
 
 **未来扩展（预留缝，尚未实现）**：先在同一底图上叠加纯代码的时段光色（清晨冷白、午后暖金、黄昏橙紫、深夜现状），再考虑天气变体（晴/雪/雾），优先纯代码叠加层，必要时才替换底图矩阵。雨夜是已验收的品牌画面，任何扩展都不得静默改换它；动手前先给用户看探索稿或叠加效果。
 
-`dialoguePortrait` 接受代码立绘对象（`character`、`pose`、`expression`）或旧 PNG 文件名，正式阅读模式直接复用同一套 `storyVisual()` 渲染；默认内容的少女 `dialoguePortrait` 已指向 v2 代码立绘，台词 `sprite` 会逐句替换表情。代码立绘与 PNG 一样带「少女立绘」无障碍名称。
+`dialoguePortrait` 接受代码立绘对象（`character`、`pose`、`expression`）。默认配置使用少女 v2 代码立绘，带有「少女立绘」无障碍名称。编辑器试玩时，台词的 `sprite` 可逐句替换表情。
 
 ## 改动与验证
 
@@ -118,7 +118,7 @@ npm run verify:story       # 剧情编辑器试玩与保存
 npm run verify:map         # 正式咖啡屋、阅读邀约与地图气泡
 ```
 
-单元测试见 `tests/pixel-characters.test.ts`（矩阵、色位、编译、表情隔离、覆盖配色、头像）和 `tests/pixel-story-content.test.ts`（内容引用校验、双轨兼容、房间/重逢/阅读/地图投影）。`npm run verify:character` 会在 `dist/dev/` 留下 `character-preview.png` 与 `character-stage.png`。
+单元测试见 `tests/pixel-characters.test.ts`（矩阵、色位、编译、表情隔离、覆盖配色、头像）和 `tests/pixel-story-content.test.ts`（内容引用校验、道具素材、房间/重逢/阅读/地图投影）。`npm run verify:character` 会在 `dist/dev/` 留下 `character-preview.png` 与 `character-stage.png`。
 
 ## 迁移阶段
 

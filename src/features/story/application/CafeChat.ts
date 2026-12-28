@@ -17,11 +17,7 @@ import { CafeJournalVisit, type CafeEntry, type CafeVisit } from './CafeJournal.
 import type {
   CafeChatContext,
   CafeChatDeps,
-  CafeMemoryStore,
-  CafePageReader,
   CafePreferences,
-  CafePreferencesStore,
-  CafeReactionLogStore,
   CafeReactionTrace,
   CafeSayResult,
   CafeNoticePending,

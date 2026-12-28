@@ -52,7 +52,7 @@ export function applySemanticSettlementAnchors(
   if (!layout) return plan;
   const anchors = new Map(layout.settlements.map((anchor) => [anchor.pageId, anchor]));
   const used = new Set<number>();
-  const place = (index: number, pageId: string | undefined, currentFace: number): number => {
+  const place = (pageId: string | undefined, currentFace: number): number => {
     const anchor = pageId ? anchors.get(pageId) : undefined;
     const point = anchor ? worldPoint(extents, anchor.x, anchor.y) : graph.faces[currentFace].site;
     let faceId = nearestFace(graph, land, point, used, true);
@@ -63,11 +63,11 @@ export function applySemanticSettlementAnchors(
   };
 
   const cities = plan.cities.map((city, index) => {
-    const faceId = place(index, pages.cities[index], city.faceId);
+    const faceId = place(pages.cities[index], city.faceId);
     return { ...city, faceId, position: { ...graph.faces[faceId].site } };
   });
   const towns = plan.towns.map((town, index) => {
-    const faceId = place(index, pages.towns[index], town.faceId);
+    const faceId = place(pages.towns[index], town.faceId);
     return { ...town, faceId, position: { ...graph.faces[faceId].site } };
   });
   return {

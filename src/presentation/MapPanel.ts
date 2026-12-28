@@ -78,7 +78,7 @@ export class MapPanel {
   private devApi?: MapDevApi;
 
   constructor(
-    private readonly root: ShadowRoot,
+    root: ShadowRoot,
     private readonly view: GamifyView,
     private readonly onToggle: MapPanelToggle,
     cacheStore?: MapCacheStore,

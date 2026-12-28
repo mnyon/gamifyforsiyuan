@@ -30,7 +30,7 @@ test('default story routes every window regular visual through code references',
     expression: 'smiling',
   });
   const regularSprites = content.dialogues.flatMap(({ lines }) =>
-    lines.flatMap(({ sprite }) => (sprite && typeof sprite !== 'string' ? [sprite] : [])),
+    lines.flatMap(({ sprite }) => (sprite ? [sprite] : [])),
   );
   assert.ok(regularSprites.length >= 8);
   assert.ok(regularSprites.every(({ character }) => character === 'cafe-regular'));
@@ -39,9 +39,6 @@ test('default story routes every window regular visual through code references',
     pose: 'bust',
     expression: 'quiet',
   });
-  const withoutDialoguePortrait = structuredClone(content);
-  delete withoutDialoguePortrait.cafe.regular.dialoguePortrait;
-  assert.doesNotMatch(JSON.stringify(withoutDialoguePortrait), /story-regular-/);
 });
 
 test('story parser validates code references and rejects unknown or malformed visuals', () => {
@@ -92,13 +89,13 @@ test('story parser validates code references and rejects unknown or malformed vi
 
   const extraField = draft();
   const sprite = extraField.dialogues[0]?.lines[0]?.sprite;
-  assert.ok(sprite && typeof sprite !== 'string');
+  assert.ok(sprite);
   Object.assign(sprite, { mood: 'calm' });
   assert.throws(() => parseStoryContent(extraField), /台词 1\.sprite\.mood.*只接受/);
 
   const mixedLayer = draft();
   Object.assign(mixedLayer.cafe.regular.art, { asset: 'story-regular-quiet.png' });
-  assert.throws(() => parseStoryContent(mixedLayer), /cafe\.regular\.art.*不能同时填写/);
+  assert.throws(() => parseStoryContent(mixedLayer), /cafe\.regular\.art\.asset.*只接受代码立绘/);
 
   const badAvatarView = draft();
   Object.assign(badAvatarView.cafe.regular, {
@@ -132,25 +129,36 @@ test('story parser validates code references and rejects unknown or malformed vi
   );
 });
 
-test('legacy PNG references keep parsing alongside code references during migration', () => {
+test('PNG assets are limited to props in authored story content', () => {
   const content = draft();
-  content.cafe.regular.art = {
-    asset: 'story-regular-quiet.png',
-    x: 43,
-    y: 24,
-    width: 25,
-  };
-  content.cafe.regular.mapAvatar = 'story-regular-looking.png';
-  content.cafe.reunion.sprite = 'story-regular-smiling.png';
-  const parsed = parseStoryContent(content);
-  assert.deepEqual(parsed.cafe.regular.art, {
-    asset: 'story-regular-quiet.png',
-    x: 43,
-    y: 24,
-    width: 25,
-  });
-  assert.equal(parsed.cafe.regular.mapAvatar, 'story-regular-looking.png');
-  assert.equal(parsed.cafe.reunion.sprite, 'story-regular-smiling.png');
+  assert.throws(
+    () =>
+      parseStoryContent({
+        ...content,
+        cafe: {
+          ...content.cafe,
+          regular: { ...content.cafe.regular, mapAvatar: 'story-regular-looking.png' },
+        },
+      }),
+    /cafe\.regular\.mapAvatar.*应为对象/,
+  );
+  assert.throws(
+    () =>
+      parseStoryContent({
+        ...content,
+        cafe: {
+          ...content.cafe,
+          reunion: { ...content.cafe.reunion, sprite: 'story-regular-smiling.png' },
+        },
+      }),
+    /cafe\.reunion\.sprite.*应为对象/,
+  );
+
+  const prop = content.cafe.reunion.props[0];
+  assert.deepEqual(
+    parseStoryContent(content, new Set(['story-second-cup.png'])).cafe.reunion.props[0],
+    prop,
+  );
 });
 
 test('reading dialogue portraits accept code portrait references and reject broken ones', () => {

@@ -25,7 +25,6 @@ export type { LandmarkExtractor } from './features/LandmarkRepository.js';
 export type { FontMetricsRepository, MapLabelPlacer } from './labels/MapLabelRepository.js';
 export type {
   MapDrawingProjector,
-  MapDrawingOutput,
   PngMapRenderer,
   SvgMapRenderer,
 } from './rendering/MapDrawingRepository.js';

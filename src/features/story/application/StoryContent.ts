@@ -22,51 +22,34 @@ export interface StoryCodeAvatar {
   view: 'avatar';
 }
 
-export type StoryCodeVisual = StoryCodePortrait | StoryCodeAvatar;
-export type StoryVisual = string | StoryCodeVisual;
-export type StoryPortraitVisual = string | StoryCodePortrait;
+export type StoryVisual = StoryCodePortrait | StoryCodeAvatar;
 
-/** Reference to a code-drawn full-canvas background, dual-tracked with PNG names. */
+/** Reference to a code-drawn full-canvas background. */
 export interface StoryCodeBackground {
   background: string;
-}
-
-export type StoryBackgroundVisual = string | StoryCodeBackground;
-
-export function isStoryCodeBackground(
-  visual: StoryBackgroundVisual,
-): visual is StoryCodeBackground {
-  return typeof visual !== 'string';
 }
 
 export interface StoryPixelLayer extends StoryPlacement, StoryCodePortrait {}
 export type StoryLayer = StoryAssetLayer | StoryPixelLayer;
 
-export function isStoryCodeVisual(visual: StoryVisual): visual is StoryCodeVisual {
-  return typeof visual !== 'string';
-}
-
 export function isStoryCodeAvatar(visual: StoryVisual): visual is StoryCodeAvatar {
-  return isStoryCodeVisual(visual) && 'view' in visual && visual.view === 'avatar';
-}
-
-export function isStoryCodePortrait(visual: StoryVisual): visual is StoryCodePortrait {
-  return isStoryCodeVisual(visual) && !('view' in visual);
+  return 'view' in visual;
 }
 
 export function isStoryAssetLayer(layer: StoryLayer): layer is StoryAssetLayer {
   return 'asset' in layer;
 }
 
-export function storyLayerVisual(layer: StoryLayer): StoryPortraitVisual {
-  return isStoryAssetLayer(layer)
-    ? layer.asset
-    : { character: layer.character, pose: layer.pose, expression: layer.expression };
+export function storyLayerVisual(layer: StoryPixelLayer): StoryCodePortrait {
+  return { character: layer.character, pose: layer.pose, expression: layer.expression };
 }
 
-export function storyLayerAt(placement: StoryPlacement, visual: StoryPortraitVisual): StoryLayer {
+export function storyLayerAt(
+  placement: StoryPlacement,
+  visual: StoryCodePortrait,
+): StoryPixelLayer {
   const { x, y, width } = placement;
-  return typeof visual === 'string' ? { asset: visual, x, y, width } : { ...visual, x, y, width };
+  return { ...visual, x, y, width };
 }
 
 export interface StoryRoomNote extends StoryPlacement {
@@ -93,10 +76,10 @@ export interface StoryCharacter {
   label: string;
   name?: string;
   /** Optional map avatar; cafe art is used when omitted. */
-  mapAvatar?: StoryVisual;
+  mapAvatar?: StoryCodeAvatar;
   /** Static foreground art for conversations in reading mode. */
-  dialoguePortrait?: StoryPortraitVisual;
-  art: StoryLayer;
+  dialoguePortrait?: StoryCodePortrait;
+  art: StoryPixelLayer;
 }
 
 export interface ReadingCharacterVisual {
@@ -113,7 +96,7 @@ export interface StoryGuest extends StoryCharacter {
 }
 
 export interface StoryRoomView {
-  background: StoryBackgroundVisual;
+  background: StoryCodeBackground;
   props: readonly StoryLayer[];
   guests: readonly StoryGuest[];
   note?: StoryRoomNote;
@@ -124,7 +107,7 @@ export interface StoryRoomView {
 export interface StoryLine {
   id: string;
   text: string;
-  sprite?: StoryPortraitVisual;
+  sprite?: StoryCodePortrait;
 }
 
 export const storyChoiceKinds = ['open-dialogue', 'remember-dialogue'] as const;
@@ -162,7 +145,7 @@ export interface StoryConversation extends StoryDialogue {
 export interface StoryContent {
   version: 2;
   cafe: {
-    background: StoryBackgroundVisual;
+    background: StoryCodeBackground;
     firstDialogue: string;
     regular: StoryCharacter;
     /** Optional period-specific reunion dialogues; empty periods fall back to `reunion.dialogue`. */
@@ -177,7 +160,7 @@ export interface StoryContent {
     reunion: {
       afterDialogue: string;
       dialogue: string;
-      sprite: StoryPortraitVisual;
+      sprite: StoryCodePortrait;
       props: StoryLayer[];
     };
     guildNote?: StoryRoomNote;

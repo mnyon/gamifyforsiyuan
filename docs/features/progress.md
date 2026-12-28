@@ -65,7 +65,7 @@
 - 信号：`src/features/progress/domain/ActivityFlow.ts` 优先读取合并后的 `ActivityLedgerSnapshot`，回退到本机 `progress.activity`，计算当天相对基线的强度、块覆盖带来的丰富度、Todo 完成带来的暖色高光和 90 天内的活跃沉积。
 - 渲染：`src/presentation/flow/SilkWaves.ts` 负责生命周期与小时刷新；`FlowRenderer.ts` 只负责 Canvas 绘制。
 - 配置：`src/presentation/flow/profiles.ts` 提供 `silk-tide`、`jade-current`、`evening-amber` 三套明暗色板。开发验证可通过 `view.flow.setProfile('jade-current')` 切换，不需要修改渲染代码。
-- 约束：不显示数字，不使用即时编辑反馈；卡片隐藏、页面后台或系统减少动态效果时暂停/静止。第一版只使用现有编辑统计，Todo 等新指标后续接入。
+- 约束：不显示数字，不使用即时编辑反馈；卡片隐藏、页面后台或系统减少动态效果时暂停/静止。活动丝绸使用编辑、维护和 Todo 完成量，其中 Todo 完成量增加暖色高光。
 
 ## 7. 多设备活动账本
 

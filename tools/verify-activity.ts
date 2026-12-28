@@ -180,10 +180,8 @@ try {
       const point = view.caretPoint({ blockId: block.dataset.nodeId });
       const expected = range.getBoundingClientRect();
       view.maintainBlock({ blockId: block.dataset.nodeId, weight: 2 });
-      const halo = view.caretFollower!.element;
       const maintenance = { x: view.caretFollower!.origin.x, y: view.caretFollower!.origin.y };
       view.rewardFeedback(1, { blockId: block.dataset.nodeId, caret: true });
-      const gold = view.root.querySelector<HTMLElement>('.beam-sweep:not(.purple)')!;
       return {
         point,
         expected: { x: expected.left, y: expected.top + expected.height / 2 },

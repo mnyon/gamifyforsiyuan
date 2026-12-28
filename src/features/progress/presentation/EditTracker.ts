@@ -53,7 +53,7 @@ export class EditTracker {
       this.pending = null;
       this.composition = { editor, before: this.snapshot(editor), at: Date.now() };
     });
-    listen('compositionend', (event) => {
+    listen('compositionend', () => {
       // A trusted start and trusted input establish the operation. Some Chromium
       // IME bridges deliver an untrusted end notification for that same operation.
       if (!this.composition) return;

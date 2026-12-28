@@ -369,7 +369,7 @@ test('Habitica companion adapter selects official catalogs and forces fresh acco
     invalidateUser() {},
     invalidateShops() {},
   };
-  const gateway = new HabiticaCompanionGateway(client, async (kind) => ({
+  const gateway = new HabiticaCompanionGateway(client, async () => ({
     content: {
       spells: { rogue: { stealth: { key: 'stealth', target: 'self', mana: 45, lvl: 14 } } },
       gear: { flat: { weapon_rogue_4: { key: 'weapon_rogue_4', text: '暗影短剑' } } },

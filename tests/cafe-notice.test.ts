@@ -41,11 +41,6 @@ function noticeStore(initial?: CafeNoticeState) {
   };
 }
 
-function trackerWith(state = noticeStore(), now = () => 1000, newId = () => 'notice-1') {
-  const tracker = new CafeNoticeTracker({ store: state.store, newId, now });
-  return { tracker, state };
-}
-
 test('notice lines use the page title when known and rotate deterministically', () => {
   assert.match(cafeNoticeLine('雨天', 1), /《雨天》/);
   assert.equal(cafeNoticeLine('雨天', 1), cafeNoticeLine('雨天', 3));

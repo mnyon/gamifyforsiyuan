@@ -3,7 +3,6 @@ import {
   storyChoiceKinds,
   storyGuestIds,
   storyGuildCompletions,
-  type StoryBackgroundVisual,
   type StoryCharacter,
   type StoryCodeAvatar,
   type StoryCodeBackground,
@@ -11,10 +10,9 @@ import {
   type StoryContent,
   type StoryDialogue,
   type StoryLayer,
-  type StoryPortraitVisual,
+  type StoryPixelLayer,
   type StoryPlacement,
   type StoryRoomNote,
-  type StoryVisual,
 } from './StoryContent.js';
 import { findPixelCharacter } from './PixelCharacters.js';
 import { findPixelBackground } from './PixelBackgrounds.js';
@@ -104,23 +102,14 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     return { character: character.id, view: 'avatar' };
   }
 
-  function portraitVisual(value: unknown, path: string): StoryPortraitVisual {
-    return typeof value === 'string' ? asset(value, path) : codePortrait(value, path);
-  }
-
-  function avatarVisual(value: unknown, path: string): StoryVisual {
-    return typeof value === 'string' ? asset(value, path) : codeAvatar(value, path);
-  }
-
-  function backgroundVisual(value: unknown, path: string): StoryBackgroundVisual {
-    if (typeof value === 'string') return asset(value, path);
+  function backgroundVisual(value: unknown, path: string): StoryCodeBackground {
     const entry = record(value, path);
     for (const key of Object.keys(entry))
       if (key !== 'background') return invalid(`${path}.${key}`, '代码背景只接受 background');
     const name = id(entry.background, path + '.background');
     if (!findPixelBackground(name))
       return invalid(path + '.background', `找不到代码背景「${name}」`);
-    return { background: name } satisfies StoryCodeBackground;
+    return { background: name };
   }
 
   function placement(value: Record<string, unknown>, path: string): StoryPlacement {
@@ -132,21 +121,24 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     return { x, y, width };
   }
 
-  function layer(value: unknown, path: string): StoryLayer {
-    const art = record(value, path);
+  function portraitLayer(art: Record<string, unknown>, path: string): StoryPixelLayer {
+    if ('asset' in art) return invalid(path + '.asset', '角色图层只接受代码立绘');
     const position = placement(art, path);
+    return {
+      ...codePortrait(
+        { character: art.character, pose: art.pose, expression: art.expression },
+        path,
+      ),
+      ...position,
+    };
+  }
+
+  function propLayer(value: unknown, path: string): StoryLayer {
+    const art = record(value, path);
+    if (!('asset' in art)) return portraitLayer(art, path);
     const hasCode = 'character' in art || 'pose' in art || 'expression' in art;
-    if ('asset' in art && hasCode) return invalid(path, '图层不能同时填写图片与代码角色');
-    if ('asset' in art) return { asset: asset(art.asset, path + '.asset'), ...position };
-    if (hasCode)
-      return {
-        ...codePortrait(
-          { character: art.character, pose: art.pose, expression: art.expression },
-          path,
-        ),
-        ...position,
-      };
-    return invalid(path + '.asset', '请选择图层图片或填写代码角色');
+    if (hasCode) return invalid(path, '图层不能同时填写图片与代码角色');
+    return { asset: asset(art.asset, path + '.asset'), ...placement(art, path) };
   }
 
   function roomNote(value: unknown, path: string): StoryRoomNote {
@@ -164,12 +156,12 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       label: text(guest.label, path + '.label'),
       ...(guest.name !== undefined && { name: text(guest.name, path + '.name') }),
       ...(guest.mapAvatar !== undefined && {
-        mapAvatar: avatarVisual(guest.mapAvatar, path + '.mapAvatar'),
+        mapAvatar: codeAvatar(guest.mapAvatar, path + '.mapAvatar'),
       }),
       ...(guest.dialoguePortrait !== undefined && {
-        dialoguePortrait: portraitVisual(guest.dialoguePortrait, path + '.dialoguePortrait'),
+        dialoguePortrait: codePortrait(guest.dialoguePortrait, path + '.dialoguePortrait'),
       }),
-      art: layer(guest.art, path + '.art'),
+      art: portraitLayer(record(guest.art, path + '.art'), path + '.art'),
     };
   }
 
@@ -184,7 +176,7 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
         id: id(line.id, field + '.id'),
         text: text(line.text, field + '.text'),
         ...(line.sprite !== undefined && {
-          sprite: portraitVisual(line.sprite, field + '.sprite'),
+          sprite: codePortrait(line.sprite, field + '.sprite'),
         }),
       };
     });
@@ -313,9 +305,9 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
       reunion: {
         afterDialogue: reunionTrigger,
         dialogue: reunionDialogue,
-        sprite: portraitVisual(reunion.sprite, 'cafe.reunion.sprite'),
+        sprite: codePortrait(reunion.sprite, 'cafe.reunion.sprite'),
         props: list(reunion.props, 'cafe.reunion.props').map((value, index) =>
-          layer(value, `cafe.reunion.props[${index}]`),
+          propLayer(value, `cafe.reunion.props[${index}]`),
         ),
       },
       ...(cafe.guildNote !== undefined && {
