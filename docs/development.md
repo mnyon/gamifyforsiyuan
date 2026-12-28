@@ -214,7 +214,7 @@ window.__gamifyDiagnostics.download();
 
 ## 咖啡屋数据导出（开发用）
 
-咖啡屋的来访记录、记忆条目和反应轨迹只保存在当前设备的工作空间下，普通界面不提供导出入口。开发时在思源桌面端打开 DevTools Console，使用与诊断日志同类的全局接口：
+咖啡屋的来访记录随思源工作空间同步，记忆条目和反应轨迹保存在当前设备。开发时在思源桌面端打开 DevTools Console，使用与诊断日志同类的全局接口：
 
 ```js
 window.__gamifyCafe.summary(); // 只有计数和开关状态，不含文本

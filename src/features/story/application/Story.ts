@@ -177,7 +177,9 @@ export class Story {
       return {
         background: cafe.background,
         guests: [this.guestFor(presence.characterId, reunion)],
-        props: presence.characterId === 'cafe-regular' ? (reunion?.props ?? []) : [],
+        // The production code background already paints the table setting;
+        // reunion prop overlays stay only in the legacy editor playtest.
+        props: [],
       };
     const guests: StoryGuest[] = [this.guestFor('cafe-regular', reunion)];
     for (const id of mapVisitorIds) {
@@ -203,7 +205,7 @@ export class Story {
       showNote = isDue(progress);
       return showNote ? completeConversation(progress, visitId) : progress;
     });
-    return showNote ? { ...view, guests: [], note } : view;
+    return showNote ? { ...view, guests: [], narration: note.narration ?? note.text } : view;
   }
 
   async rememberReadingDialogue(dialogue: StoryConversation): Promise<void> {

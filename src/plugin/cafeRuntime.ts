@@ -9,12 +9,13 @@ import { LocalCafePreferences } from '../features/story/adapters/LocalCafePrefer
 import { LocalCafeReactionLog } from '../features/story/adapters/LocalCafeReactionLog.js';
 import { CafeMapNarrator } from '../features/story/application/CafeMapNarrator.js';
 import { CafeNoticeTracker } from '../features/story/application/CafeNotice.js';
+import type { CafeJournalStore } from '../features/story/application/CafeJournal.js';
 import { createUuid } from '../features/progress/domain/uuid.js';
 import type { ViewOptions } from '../presentation/types.js';
 import { createCafeExportApi, type CafeExportApi } from './cafeExport.js';
 
 export interface CafeRuntime {
-  journal: LocalCafeJournal;
+  journal: CafeJournalStore;
   memory: LocalCafeMemory;
   reactionLog: LocalCafeReactionLog;
   preferences: LocalCafePreferences;
@@ -41,6 +42,7 @@ export interface CafeRuntimeOptions {
   key: string;
   locks?: LockManager;
   storage: Pick<Storage, 'getItem' | 'setItem'>;
+  journal?: CafeJournalStore;
   version: string;
   testMode: boolean;
   readingWindow: () => readonly string[];
@@ -48,9 +50,10 @@ export interface CafeRuntimeOptions {
   model?: boolean;
 }
 
-/** Builds the local cafe stores, their view ports and the console-only export API. */
+/** Builds the cafe stores, their view ports and the console-only export API. */
 export function createCafeRuntime(options: CafeRuntimeOptions): CafeRuntime {
-  const journal = new LocalCafeJournal(options.key, options.storage, options.locks);
+  const journal =
+    options.journal ?? new LocalCafeJournal(options.key, options.storage, options.locks);
   const memory = new LocalCafeMemory(options.key, options.storage, options.locks);
   const reactionLog = new LocalCafeReactionLog(options.key, options.storage, options.locks);
   const preferences = new LocalCafePreferences(options.key, options.storage, options.locks);

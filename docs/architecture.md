@@ -28,7 +28,7 @@ src/
   features/story/
     domain/           # 故事进展、阅读窗口、ReadingItem、时段与冷却
     application/      # 故事投影、ReadingDirector、端口
-    adapters/         # 本机故事记录与阅读状态
+    adapters/         # 本机/思源故事记录与本机阅读状态
     presentation/     # StoryRoom、阅读文案和素材
   adapters/
     habitica/         # HTTP 客户端、缓存、限流、所用响应字段校验
@@ -82,8 +82,9 @@ progress.json 保持 version 1、原有字段与奖励规则。奖励收据允�
 投影为咖啡馆话题。
 
 正式阅读模式的少女咖啡屋使用本机记忆日志（`CafeMemory`）、本地统计表达
-（`CafeReaction`）和可选的模型端口；来访记录、记忆与反应轨迹只保存在当前设备，
-不写入 `progress.json`。`window.__gamifyCafe` 是仅 Console 可用的开发导出接口。
+（`CafeReaction`）和可选的模型端口。来访记录随工作空间同步；结构化记忆、反应轨迹
+和未读修订提醒保存在当前设备。它们都独立于 `progress.json`。
+`window.__gamifyCafe` 是仅 Console 可用的开发导出接口。
 
 旧故事约定只保留给剧情编辑器试玩。`story:*` 任务运行已退役，启动时由
 `retireStoryTaskRuns()` 从 `progress.json` 清理；故事存档升级为 v5，继续读取
@@ -96,6 +97,12 @@ v1–v4 并保留已完成对话和旧页面记录。
 奖励与连接的核对历史写入 `data/storage/petal/gamify-for-siyuan/reward-audit.json`（最近 200 条，不含 User ID、Token 或笔记正文）。`RewardQueueSchedule` 分别记录重连、在线核对和结算的等待时间。后台补齐队列按 1/2/5/10 分钟退避重连。凭据被拒绝后停止自动重连，等待用户重新连接。
 
 金币外观写入 `data/storage/petal/gamify-for-siyuan/appearance.json`，并保存带时间戳的本机缓存；启动时选择较新的副本，写入失败时保留较新的本机选择。
+
+咖啡屋对白流水与故事进展分别写入
+`data/storage/petal/gamify-for-siyuan/cafe-journal.json` 和 `story.json`，
+随思源工作空间同步；删除对白时保留同步删除标记。首次没有工作空间咖啡屋文件时
+自动导入本机旧记录，已有不同记录时由用户选择是否替换。初始化失败时当次会话
+使用本机存储。
 
 阅读窗口、咖啡馆在场状态和地图冷却保存在当前设备的本机存储中，不写入
 `progress.json`，也不随工作空间同步。其中只保存页面 ID、时间、选择结果和冷却状态。损坏的本机阅读缓存会从空状态恢复，后续阅读操作重新写入；未识别的版本和存储访问错误保留原数据并报告失败。

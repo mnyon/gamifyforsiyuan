@@ -118,6 +118,8 @@ export interface StoryRoomView {
   props: readonly StoryLayer[];
   guests: readonly StoryGuest[];
   note?: StoryRoomNote;
+  /** Reading-mode narration shown when the cafe host is away. */
+  narration?: string;
 }
 
 export interface StoryLine {
@@ -206,7 +208,7 @@ export interface StoryContent {
     readAcknowledgement?: string;
     firstMapReadingLine?: string;
     writingTopic?: { label: string; dialogue: string };
-    reunionNote?: StoryRoomNote & { afterDialogue: string };
+    reunionNote?: StoryRoomNote & { afterDialogue: string; narration?: string };
     reunion: {
       afterDialogue: string;
       dialogue: string;

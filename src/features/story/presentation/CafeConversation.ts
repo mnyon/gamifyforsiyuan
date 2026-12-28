@@ -77,7 +77,7 @@ export class CafeConversation {
     this.visibility.hidden = true;
     const note = document.createElement('p');
     note.className = 'cafe-visibility-note';
-    note.textContent = '这些内容只保存在本机，以后接入模型时也按这个范围发送。';
+    note.textContent = '这两个开关控制她能使用的记忆和页面片段。';
     const memoryLabel = document.createElement('label');
     this.memoryToggle.type = 'checkbox';
     this.memoryToggle.onchange = () =>

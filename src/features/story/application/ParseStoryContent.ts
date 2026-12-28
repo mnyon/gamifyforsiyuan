@@ -269,6 +269,9 @@ export function parseStoryContent(value: unknown, assets?: ReadonlySet<string>):
     cafe.reunionNote === undefined ? undefined : record(cafe.reunionNote, 'cafe.reunionNote');
   const reunionNote = note && {
     ...roomNote(note, 'cafe.reunionNote'),
+    ...(note.narration !== undefined && {
+      narration: text(note.narration, 'cafe.reunionNote.narration'),
+    }),
     afterDialogue: dialogueId(note.afterDialogue, 'cafe.reunionNote.afterDialogue'),
   };
   if (

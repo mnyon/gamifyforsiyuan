@@ -21,7 +21,7 @@ function isCafeEntry(value: unknown): value is CafeEntry {
   );
 }
 
-function isCafeVisit(value: unknown): value is CafeVisit {
+export function isCafeVisit(value: unknown): value is CafeVisit {
   return (
     !!value &&
     typeof value === 'object' &&

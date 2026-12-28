@@ -102,7 +102,7 @@ npm run story:editor
 
 ## 6. 少女台词扩写指南
 
-少女的生产台词按「缝」组织：代码只决定**何时选哪段对话**，台词与表情全部由你 authored。
+以下内容供剧本创作和试玩参考。当前正式咖啡屋使用「她的角落」回声流，见[故事相遇与咖啡屋](features/story.md)。
 
 - **重逢时段变体**：在「对话」页新建一段两句的对话（选项用「进入下一段」指向
   `cafe-the-extra-cup`，保持共享的情感锚点），再到「咖啡屋 → 重逢时段变体」把对应时段
@@ -113,7 +113,8 @@ npm run story:editor
 - **读与写**：「咖啡屋 → 已读回应」选择地图阅读后的承接对白。《开头那半句》使用
   `cafe.firstMapReadingLine` 作为首次地图邀约，`{title}` 会换成页名。
   最近编辑过笔记时，`cafe.writingTopic` 给玩家一个主动聊写作的入口。地图开场、
-  写作入口和空座位纸条 `cafe.reunionNote` 可在 [defaultStory.json](../src/features/story/application/defaultStory.json) 中修改。
+  写作入口和空座位来访 `cafe.reunionNote` 可在 [defaultStory.json](../src/features/story/application/defaultStory.json) 中修改；
+  其中的第三人称旁白 `narration` 供剧本阅读场景使用，旧多角色试玩把同一对象当成可点击纸条。
   已读回应和写作对白正文可在编辑器「对话」页修改。
 - **表情**：每句台词的「表情图」选代码立绘对象（姿势 `bust` + 六个表情之一）。
   `surprised` 适合打断招呼，`shy-blush` 适合 confession；其余时机由你按剧情安排，
@@ -121,5 +122,5 @@ npm run story:editor
 - **协会话题**：「咖啡屋 → 协会委托话题」每类印记可加多条（回应角色 + 按钮文字 +
   回应对话）。单角色期只有少女的话题会出现；给羊女士/旅伴写的话题会等她们回归。
   回应对话只能使用「进入下一段」选项，保持只读、不启动任务。
-- **校验与试玩**：改完点「校验草稿」；时段变体与已读回应属于阅读模式，编辑器试玩
-  走的是多角色 legacy 流程，阅读模式效果以 `npm run verify:map` 的咖啡屋截图为准。
+- **校验与试玩**：改完点「校验草稿」，通过编辑器验证多角色剧本。正式回声流可通过
+  `npm run verify:map` 验证。

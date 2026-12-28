@@ -69,7 +69,7 @@ import { createEngine, readTestState as readPersistedTestState } from './testFlo
 import { ViewFlow } from './viewFlow.js';
 import { Story } from '../features/story/application/Story.js';
 import { DEFAULT_STORY_CONTENT } from '../features/story/application/DefaultStoryContent.js';
-import { LocalStoryStore } from '../features/story/adapters/LocalStoryStore.js';
+import { openCafeWorkspace } from './cafeWorkspace.js';
 import { createCafeRuntime, type CafeRuntime } from './cafeRuntime.js';
 import { attachCafeNotice, type CafeNoticeFlow } from './cafeNoticeFlow.js';
 import { LocalReadingStateStore } from '../features/story/adapters/LocalReadingStateStore.js';
@@ -208,10 +208,19 @@ export default class GamifyForSiYuan extends Plugin {
     );
     const cafeKey = this.testMode ? this.storeKey + ':test' : this.storeKey;
     const cafeLocks = supportsWebLocks() ? navigator.locks : undefined;
+    const cafeWorkspace = await openCafeWorkspace(
+      this.testMode ? undefined : this.name,
+      cafeKey,
+      localStorage,
+      cafeLocks,
+      (error) => this.report(error),
+    );
+    if (this.disposed) return;
     this.cafe = createCafeRuntime({
       key: cafeKey,
       locks: cafeLocks,
       storage: localStorage,
+      journal: cafeWorkspace.journal,
       version: PLUGIN_VERSION,
       testMode: this.testMode,
       readingWindow: () => this.readingDirector?.readingWindowPages() ?? [],
@@ -266,18 +275,10 @@ export default class GamifyForSiYuan extends Plugin {
       worldLayout: new SiYuanWorldLayoutStore(this.name),
       resolveCafe: () => this.readingDirector?.resolveCafe() ?? Promise.resolve(undefined),
       readingDirector: this.readingDirector,
-      story: new Story(
-        new LocalStoryStore(
-          this.testMode ? this.storeKey + ':test' : this.storeKey,
-          localStorage,
-          supportsWebLocks() ? navigator.locks : undefined,
-        ),
-        DEFAULT_STORY_CONTENT,
-        () => ({
-          guildCommissionCompleted: this.savedGuildCommissionCompleted,
-          guildCompletedTypes: this.savedGuildCompletedTypes,
-        }),
-      ),
+      story: new Story(cafeWorkspace.story, DEFAULT_STORY_CONTENT, () => ({
+        guildCommissionCompleted: this.savedGuildCommissionCompleted,
+        guildCompletedTypes: this.savedGuildCompletedTypes,
+      })),
       ...this.cafe.viewOptions,
       coinSkinPreferences: new CoinSkinPreferences(this.name, this.storeKey),
       onGuildCommand: (command) => this.guildFlow.guildCommand(command),

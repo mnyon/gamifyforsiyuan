@@ -49,7 +49,7 @@ export class CafeSettings {
     const note = document.createElement('p');
     note.className = 'privacy';
     note.textContent =
-      '来访、记忆和反应只保存在当前设备。可以在这里调整她能看到什么，或删除某一句、某次来访。';
+      '来访记录可随思源工作空间同步，记忆和反应保存在当前设备。可以调整她能看到什么，或删除一句话、一次来访。';
     const memory = this.toggle('cafeShareMemory', '她的记忆');
     const reading = this.toggle('cafeShareReadingWindow', '最近读写的页面');
     const developer = this.toggle('cafeDeveloperTools', '显示开发工具');
