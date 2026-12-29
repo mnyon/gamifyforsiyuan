@@ -84,12 +84,23 @@ export function skyState(now: Date): SkyState {
   };
 }
 
+// One local forecast per calendar day. No location or remote weather service.
+export function townWeather(now: Date, scope: string) {
+  let n = 0;
+  for (const c of scope) n = (Math.imul(31, n) + c.charCodeAt(0)) >>> 0;
+  const date = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY_MS;
+  const roll = (Math.imul(date + n, 2654435761) >>> 0) % 100;
+  return roll < 18 ? 'rain' : roll < 49 ? 'cloudy' : 'clear';
+}
 export class SceneSky {
   private readonly scene: HTMLElement;
   private readonly moon: SVGPathElement;
   private stopped = false;
 
-  constructor(private readonly host: GamifyView) {
+  constructor(
+    private readonly host: GamifyView,
+    private readonly scope = 'preview',
+  ) {
     this.scene = required(host.root, '.scene');
     const moon = host.root.querySelector<SVGPathElement>('.moon-lit');
     if (!moon) throw new Error('缺少界面元素：.moon-lit');
@@ -98,8 +109,8 @@ export class SceneSky {
     this.schedule();
   }
 
-  refresh() {
-    this.render(new Date());
+  refresh(now = new Date()) {
+    this.render(now);
   }
 
   destroy() {
@@ -121,12 +132,16 @@ export class SceneSky {
 
   private render(now: Date) {
     const state = skyState(now);
+    const hour = now.getHours();
+    this.scene.dataset.time =
+      hour >= 18 || hour < 7 ? 'night' : hour < 9 ? 'dawn' : hour >= 16 ? 'dusk' : 'day';
+    this.scene.dataset.weather = townWeather(now, this.scope);
     this.scene.style.setProperty('--sun-visible', state.sunVisible.toFixed(2));
     this.scene.style.setProperty('--sun-x', `${state.sunX.toFixed(2)}%`);
-    this.scene.style.setProperty('--sun-y', `${state.sunY.toFixed(2)}%`);
+    // Lift the middle of the arc above tall mounts and the edges above rooftops.
+    const top = 9 + (76 - state.sunY) * 0.98;
+    this.scene.style.setProperty('--sun-top', `${top.toFixed(1)}px`);
     this.scene.style.setProperty('--moon-visible', state.moonVisible.toFixed(2));
-    this.scene.style.setProperty('--day-light', state.day.toFixed(3));
-    this.scene.style.setProperty('--dusk-light', state.dusk.toFixed(3));
     this.scene.style.setProperty('--stars', state.stars.toFixed(3));
     this.moon.setAttribute('d', state.moonPath);
   }

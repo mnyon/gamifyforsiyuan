@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moonPhase, moonPhasePath, skyState } from '../src/presentation/sky.js';
+import { moonPhase, moonPhasePath, skyState, townWeather } from '../src/presentation/sky.js';
 
 const newMoon = new Date(Date.UTC(2000, 0, 6, 18, 14));
 const synodicMonthDays = 29.530588853;
@@ -59,4 +59,18 @@ test('sky state follows the nine-to-five daylight window and twilight', () => {
   assert.equal(night.dusk, 0);
   assert.equal(night.stars, 1);
   assert.equal(night.moonVisible, 1);
+});
+
+test('local weather is stable all day, varies across workspaces and needs no live service', () => {
+  const days = Array.from({ length: 31 }, (_, i) => new Date(2026, 11, i + 1));
+  const forecast = days.map((d) => townWeather(d, 'forest'));
+  assert.deepEqual(
+    forecast,
+    days.map((d) => townWeather(new Date(2026, 11, d.getDate(), 23, 59), 'forest')),
+  );
+  assert.equal(new Set(forecast).size, 3);
+  assert.notDeepEqual(
+    forecast,
+    days.map((d) => townWeather(d, 'island')),
+  );
 });

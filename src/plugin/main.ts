@@ -257,6 +257,7 @@ export default class GamifyForSiYuan extends Plugin {
     this.view = this.createView({
       wardrobe: this.adventureFlow.wardrobe(),
       css: PLUGIN_CSS,
+      landscapeScope: this.storeKey,
       onConnect: async (value) => {
         await this.connect(value);
         return this.user?.profile?.name || undefined;

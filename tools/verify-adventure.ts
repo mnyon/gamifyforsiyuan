@@ -3,6 +3,7 @@
  * The optional capture pass runs on desktop and writes the marketplace artwork.
  * Only public sprite images may leave the fixture; account requests are blocked.
  */
+import { verifyTown } from './verify-town.js';
 import { verifyWardrobe } from './verify-wardrobe.js';
 import { verifyDashboard } from './verify-dashboard.js';
 import fs from 'node:fs';
@@ -200,6 +201,7 @@ try {
         (i) => i.complete,
       ),
     );
+    await verifyTown(page, shadow, root, mobile);
     await verifyDashboard(page, shadow, root, mobile);
     assert.equal(await shadow.locator('.hp').count(), 0);
     assert.equal(await shadow.locator('.flow-canvas').count(), 1);

@@ -3,6 +3,7 @@ import shell from './styles.shell.css';
 import profile from './styles.profile.css';
 import flow from './styles.flow.css';
 import controls from './styles.controls.css';
+import hillTown from './styles.town.css';
 import scene from './styles.scene.css';
 import avatar from './styles.avatar.css';
 import adventure from './styles.adventure.css';
@@ -55,4 +56,5 @@ export const PLUGIN_CSS = [
   cafeSettings,
   recovery,
   mobile,
+  hillTown,
 ].join('\n');

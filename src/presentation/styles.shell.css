@@ -136,23 +136,6 @@ header {
   background: radial-gradient(ellipse at 50% 95%, #201e2c00 20%, #201e2c44);
   pointer-events: none;
 }
-.orbit {
-  position: absolute;
-  width: 164px;
-  height: 164px;
-  border: 1px solid #c8b7ef12;
-  border-radius: 50%;
-  left: 50%;
-  top: 17px;
-  transform: translateX(-50%);
-}
-.orbit:after {
-  content: '';
-  position: absolute;
-  inset: 13px;
-  border: 1px dashed #c8b7ef10;
-  border-radius: 50%;
-}
 .moon {
   position: absolute;
   top: 28px;
@@ -189,25 +172,6 @@ header {
   top: 109px;
   left: 35px;
   font-size: 8px;
-}
-.hill {
-  position: absolute;
-  width: 250px;
-  height: 130px;
-  bottom: -48px;
-  border-radius: 50%;
-  transform: rotate(-15deg);
-  background: #39364c;
-}
-.hill.back {
-  right: -95px;
-  bottom: -40px;
-  background: #403653;
-}
-.hill.front {
-  left: -80px;
-  background: #303748;
-  transform: rotate(20deg);
 }
 .pedestal {
   position: absolute;

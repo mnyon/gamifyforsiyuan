@@ -141,9 +141,6 @@
 .s4 {
   animation-delay: -3.4s;
 }
-.orbit:after {
-  animation: orbit-spin 90s linear infinite;
-}
 .mote-ambient {
   position: absolute;
   bottom: 44px;
@@ -170,12 +167,6 @@
 .m4 {
   left: 44%;
   animation: mote-rise 14s linear -2s infinite;
-}
-.hill {
-  translate: calc(var(--par-x, 0) * 3px) calc(var(--par-y, 0) * 1.5px);
-}
-.orbit {
-  translate: calc(var(--par-x, 0) * 1.5px) calc(var(--par-y, 0) * 1px);
 }
 .moon {
   translate: calc(var(--par-x, 0) * 1px) calc(var(--par-y, 0) * 0.6px);
@@ -326,11 +317,6 @@
   }
   50% {
     opacity: 0.85;
-  }
-}
-@keyframes orbit-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 @keyframes mote-rise {

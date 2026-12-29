@@ -125,14 +125,6 @@
     box-shadow 0.9s ease,
     background 0.9s ease;
 }
-.scene .orbit {
-  border-color: rgba(200, 183, 239, calc(0.07 + var(--approach, 0) * 0.15));
-  transition: border-color 0.9s ease;
-}
-.scene .orbit:after {
-  border-color: rgba(200, 183, 239, calc(0.063 + var(--approach, 0) * 0.13));
-  transition: border-color 0.9s ease;
-}
 .avatar.cheer {
   animation: cheer-hop 0.72s cubic-bezier(0.3, 0.7, 0.4, 1);
 }
@@ -349,26 +341,6 @@
   fill: none;
   stroke: #e1d0a844;
   stroke-width: 1;
-}
-.sky-day,
-.sky-dusk {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 2s ease;
-}
-.sky-day {
-  background:
-    radial-gradient(ellipse at 50% 92%, #ffe6a866, transparent 58%),
-    linear-gradient(180deg, #5f729fdf 0%, #8796b8d9 64%, #a59cabb8 100%);
-  opacity: var(--day-light, 0);
-}
-.sky-dusk {
-  background:
-    radial-gradient(ellipse at 72% 92%, #ffb26ab8, transparent 58%),
-    linear-gradient(180deg, #43354fe0 0%, #77556de0 62%, #b86c5fc0 100%);
-  opacity: var(--dusk-light, 0);
 }
 .star-field {
   position: absolute;
