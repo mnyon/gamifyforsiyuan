@@ -452,13 +452,6 @@
 .bag-slot:hover:not(:disabled) {
   filter: brightness(1.2);
 }
-.bag-slot.empty {
-  font-size: 13px;
-  color: #55465945;
-  background:
-    linear-gradient(#18141f, #211b28) padding-box,
-    linear-gradient(140deg, #4a3e47, #28222e, #3e333e) border-box;
-}
 .equipped-dot {
   position: absolute;
   left: 4px;

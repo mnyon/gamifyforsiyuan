@@ -1,3 +1,9 @@
+/**
+ * Coordinates companion navigation, account updates and modal actions.
+ * Panels own their controls. Navigation keeps late load results off other pages.
+ * The dialog restores the caller even when a refresh replaced its button.
+ */
+import { rememberDialogFocus } from './dialogFocus.js';
 import { required, errorMessage } from '../../../presentation/elements.js';
 import type { GamifyView } from '../../../presentation/GamifyView.js';
 import {
@@ -72,7 +78,8 @@ export class AdventureView {
   blocked = '';
   testMode = false;
   signature = '';
-  lastFocus: Element | null = null;
+  private restoreDialogFocus?: () => void;
+  private navigation = 0;
   performing = false;
   readonly skills: SkillPanel;
   readonly shop: ShopPanel;
@@ -246,6 +253,9 @@ export class AdventureView {
   }
   async navigate(page: AdventurePanel) {
     if (!this.overlay.hidden) this.dismiss();
+    const navigation = ++this.navigation;
+    this.element.removeAttribute('aria-busy');
+    this.text('.adventure-status', this.blocked);
     this.page = page;
     this.updateVisibility();
     this.view.card.scrollTop = 0;
@@ -260,12 +270,20 @@ export class AdventureView {
       this.updateGuild();
       return;
     }
-    this.text('.adventure-status', '正在读取…');
+    this.element.setAttribute('aria-busy', 'true');
+    this.text(
+      '.adventure-status',
+      this.blocked || (page === 'bag' ? '正在读取背包…' : '正在读取商品…'),
+    );
     try {
       await this.onLoad(page);
-      if (!this.view.destroyed) this.text('.adventure-status', '');
+      if (!this.view.destroyed && navigation === this.navigation)
+        this.text('.adventure-status', this.blocked);
     } catch (error) {
-      if (!this.view.destroyed) this.text('.adventure-status', errorMessage(error));
+      if (!this.view.destroyed && navigation === this.navigation)
+        this.text('.adventure-status', this.blocked || errorMessage(error));
+    } finally {
+      if (navigation === this.navigation) this.element.removeAttribute('aria-busy');
     }
   }
   updateVisibility() {
@@ -347,7 +365,11 @@ export class AdventureView {
     this.blocked = blocked;
     this.testMode = testMode;
     this.guild = guild;
-    if (testMode || (!user && (this.page !== 'guild' || !guild))) this.page = 'home';
+    if (testMode || (!user && (this.page !== 'guild' || !guild))) {
+      this.page = 'home';
+      this.navigation++;
+      this.element.removeAttribute('aria-busy');
+    }
     this.updateVisibility();
     this.updateGuild();
     if (user && !testMode) {
@@ -393,7 +415,7 @@ export class AdventureView {
       this.shop.render();
       this.bag.render();
     }
-    this.text('.adventure-status', blocked);
+    if (blocked || !this.element.hasAttribute('aria-busy')) this.text('.adventure-status', blocked);
   }
   dialog(
     title: string,
@@ -403,7 +425,7 @@ export class AdventureView {
     disabled = false,
     preview?: HTMLElement,
   ) {
-    this.lastFocus = this.root.activeElement;
+    this.restoreDialogFocus = rememberDialogFocus(this);
     this.overlay.replaceChildren();
     this.overlay.className = 'adventure-overlay';
     this.overlay.hidden = false;
@@ -456,7 +478,8 @@ export class AdventureView {
     this.chestOverlay.reset();
     this.overlay.hidden = true;
     this.overlay.replaceChildren();
-    this.lastFocus?.isConnected && (this.lastFocus as HTMLElement).focus();
+    this.restoreDialogFocus?.();
+    this.restoreDialogFocus = undefined;
   }
   // Compatibility surface: verification tools and callers address the chest
   // through the adventure view; the overlay owns the actual state.

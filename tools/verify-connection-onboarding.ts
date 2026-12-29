@@ -42,15 +42,30 @@ export async function verifyConnectionOnboarding(page: Page): Promise<void> {
   await toolbar.click();
   const userId = settings.getByLabel('User ID');
   const token = settings.getByLabel('API Token');
+  const submit = settings.getByRole('button', { name: '连接并保存' });
   await userId.fill('fictional-user-id');
   await token.fill('fictional-api-token');
-  const submit = settings.getByRole('button', { name: '连接并保存' });
+  await submit.click();
+  assert.equal(await settings.locator('[aria-invalid=true]').count(), 2);
+  assert.equal(await userId.evaluate((el) => el.matches(':focus')), true);
+  assert.equal(
+    await settings.innerText().then((text) => text.includes('fictional-api-token')),
+    false,
+  );
+  assert.equal(await token.getAttribute('type'), 'password');
+  assert.equal(await settings.getByLabel('随思源同步连接信息').isChecked(), false);
+  await userId.fill('11111111-1111-4111-8111-111111111111');
+  await submit.click();
+  assert.equal(await settings.locator('[aria-invalid=true]').count(), 1);
+  assert.equal(await token.evaluate((el) => el.matches(':focus')), true);
+  await token.fill('22222222-2222-4222-8222-222222222222');
+  assert.equal(await settings.locator('[aria-invalid=true]').count(), 0);
   const status = settings.getByRole('status');
   for (const message of ['User ID 或 API Token 不正确', '暂时无法连接 Habitica，请稍后重试']) {
     await submit.click();
     await status.filter({ hasText: message }).waitFor();
-    assert.equal(await userId.inputValue(), 'fictional-user-id');
-    assert.equal(await token.inputValue(), 'fictional-api-token');
+    assert.equal(await userId.inputValue(), '11111111-1111-4111-8111-111111111111');
+    assert.equal(await token.inputValue(), '22222222-2222-4222-8222-222222222222');
   }
 
   // A tap toggles the disclosure without relying on hover.

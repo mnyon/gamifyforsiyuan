@@ -1,0 +1,105 @@
+.catalog-search {
+  display: flex;
+  align-items: center;
+  padding: 3px 4px 3px 10px;
+  gap: 6px;
+  background: #171320;
+  color: #c2b9d3;
+  border: 1px solid #ffffff20;
+  border-radius: 9px;
+  margin-top: 12px;
+}
+.catalog-search:focus-within {
+  border-color: #c5acf9;
+}
+.catalog-search svg {
+  width: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.catalog-search input {
+  min-width: 0;
+  flex: 1;
+  height: 32px;
+  background: transparent;
+  color: #eeeaf7;
+  border: none;
+  outline: none;
+  padding: 0;
+}
+.catalog-search input::placeholder {
+  color: #b4a9c5;
+}
+.catalog-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.catalog-search span {
+  white-space: nowrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding-right: 4px;
+}
+.catalog-search button {
+  height: 32px;
+  font-size: 12px;
+  background: #332c40;
+  color: #e5dcf3;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.catalog-search button[aria-pressed='true'] {
+  background: #a8e8c9;
+  color: #15332b;
+}
+.catalog-search .catalog-clear {
+  background: transparent;
+  width: 32px;
+  font-size: 19px;
+}
+.catalog-search button:hover {
+  border-color: currentColor;
+}
+.catalog-search + .bag-tabs {
+  margin-top: 8px;
+}
+.catalog-empty,
+.bag-detail > p:only-child {
+  grid-column: 1/-1;
+  text-align: center;
+  margin: 12px 0;
+  color: #c2b9d3;
+}
+:host(.mobile) .catalog-search :is(button, input) {
+  min-height: 44px;
+}
+:host(.mobile) .catalog-search input {
+  font-size: 16px;
+}
+:host(.mobile) .catalog-clear {
+  width: 44px;
+}
+
+.bag-detail:has(> p:only-child) {
+  min-height: 0;
+  justify-content: center;
+}
+.bag-detail > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bag-detail small {
+  color: #beb3ca;
+}
+
+.adventure[aria-busy] :is(.shop-state:has(.shop-retry), .bag-detail:has(.shop-retry)) {
+  display: none;
+}
+:host(.mobile) .shop-retry {
+  min-height: 44px;
+}
+.bag-detail:has(.shop-retry) {
+  min-height: 0;
+  align-items: center;
+}

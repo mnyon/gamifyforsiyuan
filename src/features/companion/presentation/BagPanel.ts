@@ -1,3 +1,4 @@
+import { CatalogSearch } from './CatalogSearch.js';
 import { required } from '../../../presentation/elements.js';
 import { buildAvatar } from '../../../presentation/avatar.js';
 import { inventoryItems, previewBattleGear } from '../application/projections.js';
@@ -8,14 +9,12 @@ import type { AdventureView } from './AdventureView.js';
 export class BagPanel {
   category = 'all';
   selected?: string;
-  constructor(private readonly host: AdventureView) {}
-  render() {
-    const host = this.host;
-    const items = inventoryItems(host.user, host.content),
-      filtered = items.filter((i) => this.category === 'all' || i.category === this.category);
-    host.text('.bag-total', `${items.length} 种物品`);
+  private readonly search: CatalogSearch;
+  private items: InventoryItem[] = [];
+  private readonly slots = new Map<InventoryItem, HTMLButtonElement>();
+  constructor(private readonly host: AdventureView) {
     const tabs = required(host.root, '.bag-tabs');
-    tabs.replaceChildren();
+    this.search = new CatalogSearch(tabs, '搜索背包物品', () => this.renderItems(true));
     for (const [key, title] of [
       ['all', '全部'],
       ['gear', '装备'],
@@ -28,36 +27,81 @@ export class BagPanel {
       b.setAttribute('aria-pressed', String(this.category === key));
       b.onclick = () => {
         this.category = key;
-        this.render();
-        ([...tabs.children] as HTMLElement[]).find((n) => n.textContent === title)?.focus();
+        for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab === b));
+        this.renderItems(true);
       };
       tabs.append(b);
     }
+    const grid = required(host.root, '.bag-grid');
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', '背包物品，使用方向键选择');
+    grid.onkeydown = (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const slots = [...grid.querySelectorAll<HTMLButtonElement>('button')];
+      const index = slots.indexOf(event.target as HTMLButtonElement);
+      if (index < 0) return;
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+      const targets: Record<string, number> = {
+        ArrowLeft: index - 1,
+        ArrowRight: index + 1,
+        ArrowUp: index - columns,
+        ArrowDown: index + columns,
+        Home: 0,
+        End: slots.length - 1,
+      };
+      if (!Object.hasOwn(targets, event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      slots[targets[event.key]]?.click();
+    };
+  }
+  render() {
+    this.slots.clear();
+    this.items = inventoryItems(this.host.user, this.host.content);
+    this.host.text('.bag-total', this.items.length + ' 种物品');
+    this.renderItems(false);
+  }
+  private renderItems(resetScroll: boolean) {
+    const host = this.host;
+    const filtered = this.items.filter(
+      (item) =>
+        (this.category === 'all' || this.category === item.category) && this.search.matches(item),
+    );
+    this.search.showResults(host.content ? filtered.length : null);
     const selected = filtered.find((i) => i.key === this.selected) || filtered[0];
     this.selected = selected?.key;
     const grid = required(host.root, '.bag-grid');
+    const focused = grid.contains(host.root.activeElement);
     grid.replaceChildren();
+    grid.hidden = !filtered.length;
+    if (resetScroll) grid.scrollTop = 0;
     for (const item of filtered) {
-      const b = host.node('button', `bag-slot${item === selected ? ' selected' : ''}`);
-      b.type = 'button';
-      b.title = item.name;
-      b.dataset.key = item.key;
-      b.setAttribute(
-        'aria-label',
-        `${item.name}，数量 ${item.quantity}${item.equipped ? '，已装备' : ''}`,
-      );
+      const b = this.slot(item, grid);
+      b.tabIndex = item === selected ? 0 : -1;
+      b.classList.toggle('selected', item === selected);
       b.setAttribute('aria-pressed', String(item === selected));
-      b.append(host.image(item.image), host.node('small', '', item.quantity));
-      if (item.equipped) b.append(host.node('i', 'equipped-dot'));
-      b.onclick = () => this.select(item, grid);
       grid.append(b);
     }
-    for (let i = filtered.length; i < 12; i++) {
-      const empty = host.node('span', 'bag-slot empty', '◇');
-      empty.setAttribute('aria-hidden', 'true');
-      grid.append(empty);
-    }
+    if (focused) grid.querySelector<HTMLElement>('.selected')?.focus();
     this.detail(selected);
+  }
+  private slot(item: InventoryItem, grid: HTMLElement) {
+    const existing = this.slots.get(item);
+    if (existing) return existing;
+    const host = this.host;
+    const b = host.node('button', 'bag-slot');
+    b.type = 'button';
+    b.title = item.name;
+    b.dataset.key = item.key;
+    b.setAttribute(
+      'aria-label',
+      `${item.name}，数量 ${item.quantity}${item.equipped ? '，已装备' : ''}`,
+    );
+    b.append(host.image(item.image), host.node('small', '', item.quantity));
+    if (item.equipped) b.append(host.node('i', 'equipped-dot'));
+    b.onclick = () => this.select(item, grid);
+    this.slots.set(item, b);
+    return b;
   }
   /** Selection only repaints the detail: rebuilding the grid would refetch art. */
   private select(item: InventoryItem, grid: HTMLElement) {
@@ -66,18 +110,31 @@ export class BagPanel {
       const current = slot.dataset.key === item.key;
       slot.classList.toggle('selected', current);
       slot.setAttribute('aria-pressed', String(current));
+      slot.tabIndex = current ? 0 : -1;
       if (current) slot.focus();
     }
     this.detail(item);
+  }
+  private emptyMessage() {
+    if (!this.host.content) return '暂时无法显示背包。';
+    if (!this.items.length) return '背包还是空的。';
+    if (!this.search.searching) return '这个分类暂时没有物品。';
+    return this.category === 'all'
+      ? '没找到物品，试试更短的名称。'
+      : '当前分类没有匹配物品，试试「全部」。';
   }
   private detail(selected?: InventoryItem) {
     const host = this.host;
     const detail = required(host.root, '.bag-detail');
     detail.replaceChildren();
     if (!selected) {
-      detail.append(
-        host.node('p', '', host.content ? '这个分类暂时没有物品。' : '正在读取物品说明…'),
-      );
+      detail.append(host.node('p', '', this.emptyMessage()));
+      if (!host.content) {
+        const retry = host.node('button', 'shop-retry', '重新读取背包');
+        retry.type = 'button';
+        retry.onclick = () => void host.navigate('bag');
+        detail.append(retry);
+      }
       return;
     }
     const art = host.node('div', 'detail-art');

@@ -1,3 +1,4 @@
+import { CatalogSearch } from './CatalogSearch.js';
 import { required } from '../../../presentation/elements.js';
 import { armoireReward, purchaseBlockReason, shopItems } from '../application/projections.js';
 import type { ShopItem } from '../domain/types.js';
@@ -15,13 +16,23 @@ export const CURRENCY_ART = {
 /** The traveler's shop. Prices and locks come from the official snapshots. */
 export class ShopPanel {
   products: ShopItem[] = [];
-  constructor(private readonly host: AdventureView) {}
+  private readonly search: CatalogSearch;
+  constructor(private readonly host: AdventureView) {
+    this.search = new CatalogSearch(
+      required(host.root, '.equipment-shelf'),
+      '搜索本店商品',
+      () => this.renderProducts(),
+      '仅看可购',
+    );
+  }
   render() {
     const host = this.host,
       list = required(host.root, '.products');
     host.text('.shop-gold .currency-value', Number(host.user?.stats?.gp || 0).toFixed(2));
-    list.replaceChildren();
     if (!host.shops || !host.content) {
+      this.products = [];
+      this.search.showResults(null);
+      list.replaceChildren();
       // An emptied shelf is the symptom a buyer sees after a settled purchase,
       // so the empty state offers the reload instead of only stating a fact.
       if (!host.user) {
@@ -43,9 +54,33 @@ export class ShopPanel {
       host.content,
       host.user!,
     );
-    for (const item of this.products) {
+    this.renderProducts();
+  }
+  private renderProducts() {
+    const host = this.host;
+    const list = required(host.root, '.products');
+    list.replaceChildren();
+    const visible = this.products.filter(
+      (item) =>
+        this.search.matches(item) &&
+        (!this.search.filtered || !purchaseBlockReason(item, host.user)),
+    );
+    this.search.showResults(visible.length);
+    if (!visible.length) {
+      list.append(
+        host.node(
+          'p',
+          'catalog-empty',
+          this.search.filtered
+            ? '没有符合条件的商品，关闭「仅看可购」查看其他商品。'
+            : '没找到商品，试试更短的名称。',
+        ),
+      );
+    }
+    for (const item of visible) {
       const card = host.node('button', 'product');
       card.type = 'button';
+      card.dataset.key = item.key;
       card.dataset.currency = item.currency;
       const art = host.node('div', 'product-art');
       art.append(host.image(item.image));

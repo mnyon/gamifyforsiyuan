@@ -86,3 +86,52 @@
 :host(.mobile) .pet-bubble:after {
   right: 17px;
 }
+
+/* Leave room for item details and actions below the inventory. */
+:host(.mobile) :is(.adventure-bag, .adventure-shop) {
+  padding-top: 0;
+}
+:host(.mobile) .bag-heading-merged {
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 8px;
+}
+:host(.mobile) .bag-title-art,
+:host(.mobile) .bag-title-art svg {
+  width: 52px;
+  height: 52px;
+}
+:host(.mobile) .bag-heading-merged h2 {
+  margin: 0;
+}
+:host(.mobile) .bag-grid {
+  max-height: min(235px, 34dvh);
+}
+:host(.mobile) .bag-slot {
+  height: 58px;
+  overflow: hidden;
+}
+:host(.mobile) .bag-slot img {
+  width: 100%;
+  height: 54px;
+  object-fit: contain;
+}
+:host(.mobile) .bag-detail {
+  margin-top: 10px;
+  padding: 10px;
+  gap: 9px;
+}
+:host(.mobile) .bag-detail .primary {
+  font-size: 13px;
+}
+:host(.mobile) .shop-top {
+  margin: 4px 0 10px;
+}
+:host(.mobile) .settings .sound {
+  min-height: 44px;
+  font-size: 13px;
+}
+:host(.mobile) .settings .sound input {
+  width: 18px;
+  height: 18px;
+}

@@ -337,7 +337,10 @@ try {
                 ),
           readingDirector: fakeReadingDirector,
           onConnect: async ({ userId, token }) => {
-            if (userId !== 'fictional-user-id' || token !== 'fictional-api-token') {
+            if (
+              userId !== '11111111-1111-4111-8111-111111111111' ||
+              token !== '22222222-2222-4222-8222-222222222222'
+            ) {
               throw new Error('浏览器测试收到意外的连接信息');
             }
             connectionAttempts++;

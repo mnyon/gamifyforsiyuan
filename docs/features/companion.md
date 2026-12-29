@@ -8,6 +8,14 @@
 - 金币外观：`src/presentation/coin-skins/CoinSkinSettings.ts`、`CoinSkinPreferences.ts`
 - 插件协调：`src/plugin/adventureFlow.ts`
 
+### 浏览背包和商店
+
+- 搜索支持名称和物品标识，忽略英文大小写、全半角差异及首尾空格。只搜索当前背包分类或已展示的商店商品，输入内容不发送到 Habitica。
+- 背包用方向键移动选择，Home 和 End 跳到首尾。Tab 可直接离开物品格。
+- 商店的「仅看可购」按当前账户快照和商品限制筛选。提交购买时仍会重新校验。
+- 搜索框内按 Esc 清空输入，再按一次返回角色。确认窗打开时，Esc 先处理确认窗。
+- 在仓库根目录运行 `npm run build` 后运行 `npm run verify:adventure`，用虚构账户检查桌面和移动端。
+
 ## 2. 数据流
 
 1. 面板发出购买、施放或装备动作。

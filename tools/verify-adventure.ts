@@ -324,8 +324,89 @@ try {
     await shadow.locator('.adventure-sheet .primary').click();
     await page.waitForFunction(() => demo.view.adventure.overlay.hidden);
     assert.equal(await page.evaluate(() => demo.actions()), 1);
-    await shadow.locator('.bag-entry').click();
+    const pending = await page.evaluate(async () => {
+      const { view, state, user, content, shops } = demo;
+      const panel = view.adventure;
+      const load = panel.onLoad;
+      view.update({ state, user, adventure: { shops } });
+      let fail!: (error: Error) => void;
+      panel.onLoad = () =>
+        new Promise<void>((_, reject) => {
+          fail = reject;
+        });
+      const previous = panel.navigate('bag');
+      const retry = view.root.querySelector<HTMLElement>('.bag-detail .shop-retry')!;
+      const hidden = retry.getClientRects().length === 0;
+      await panel.navigate('home');
+      fail(new Error('过期请求'));
+      await previous;
+      const stale = view.root.querySelector('.adventure-status')!.textContent;
+      panel.onLoad = async () => {
+        throw new Error('读取失败');
+      };
+      await panel.navigate('bag');
+      panel.onLoad = async () => {
+        view.update({ state, user, adventure: { content, shops } });
+        panel.onLoad = load;
+      };
+      return { hidden, stale };
+    });
+    assert.deepEqual(pending, { hidden: true, stale: '' });
+    await shadow.getByRole('button', { name: '重新读取背包' }).click();
     await verifyTouchTargets('.adventure-bag .back, .bag-tabs button');
+    const bagSearch = shadow.getByRole('searchbox', { name: '搜索背包物品' });
+    const selectedSlot = shadow.locator('.bag-slot[aria-pressed="true"]');
+    const checkFocus = async (selector: string) =>
+      assert.equal(
+        await shadow.locator(selector).evaluate((el) => el.matches(':focus')),
+        true,
+        selector,
+      );
+    await bagSearch.evaluate((el) => {
+      (el as HTMLInputElement).value = 'niu';
+      el.dispatchEvent(new InputEvent('input', { isComposing: true }));
+    });
+    assert.equal(await shadow.locator('button.bag-slot').count(), 10);
+    await bagSearch.fill('  ＭＩＬＫ  ');
+    assert.equal(await shadow.locator('.bag-detail h3').textContent(), '牛奶');
+    await verifyTouchTargets('.adventure-bag .catalog-search input, .adventure-bag .catalog-clear');
+    await bagSearch.fill('不存在');
+    assert.equal(await shadow.locator('.bag-grid').isVisible(), false);
+    assert.match(await shadow.locator('.bag-detail').innerText(), /没找到/);
+    await bagSearch.press('Escape');
+    assert.equal(await bagSearch.inputValue(), '');
+    await bagSearch.evaluate((el) =>
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          isComposing: true,
+          bubbles: true,
+          composed: true,
+        }),
+      ),
+    );
+    assert.equal(await bagSearch.isVisible(), true);
+    await bagSearch.press('Escape');
+    await checkFocus('.bag-entry');
+    await shadow.locator('.bag-entry').click();
+    await selectedSlot.press('Home');
+    await selectedSlot.press('ArrowDown');
+    const slots = shadow.locator('button.bag-slot');
+    assert.equal(
+      await selectedSlot.getAttribute('data-key'),
+      await slots.nth(4).getAttribute('data-key'),
+    );
+    await selectedSlot.press('ArrowRight');
+    assert.equal(
+      await selectedSlot.getAttribute('data-key'),
+      await slots.nth(5).getAttribute('data-key'),
+    );
+    await checkFocus('.bag-slot.selected');
+    await selectedSlot.press('Home');
+    await shadow.locator('.toast').waitFor({ state: 'hidden' });
+    await shadow.locator('.card').screenshot({
+      path: path.join(root, mobile ? 'dist/dev/bag-mobile.png' : 'dist/dev/bag-desktop.png'),
+    });
     assert.equal(await shadow.locator('.bag-slot[aria-label]').count(), 10);
     await shadow.getByRole('button', { name: '食物', exact: true }).click();
     assert.equal(await shadow.locator('.bag-slot[aria-label]').count(), 3);
@@ -366,11 +447,25 @@ try {
     await page.waitForFunction(() => demo.view.adventure.overlay.hidden);
     assert.equal(await shadow.locator('.bag-slot[aria-label*="已装备"]').count(), wornCount);
     assert.equal(await layerCount(), layersBefore);
+    await checkFocus('.bag-slot.selected');
     assert.equal(await page.evaluate(() => demo.actions()), 3);
     await shadow.getByRole('button', { name: '全部', exact: true }).click();
     await shadow.locator('.adventure-bag .back').click();
     await shadow.locator('.shop-entry').click();
     assert.equal(await shadow.locator('.product').count(), 5);
+    const shopSearch = shadow.getByRole('searchbox', { name: '搜索本店商品' });
+    const available = shadow.getByRole('button', { name: '仅看可购' });
+    await shopSearch.fill('药水');
+    await verifyTouchTargets(
+      '.adventure-shop .catalog-search input, .adventure-shop .catalog-search button',
+    );
+    assert.equal(await shadow.locator('.product').count(), 1);
+    await shadow.getByRole('button', { name: '清空搜索' }).click();
+    await checkFocus('.adventure-shop input');
+    await shadow.locator('.toast').waitFor({ state: 'hidden' });
+    await shadow.locator('.card').screenshot({
+      path: path.join(root, mobile ? 'dist/dev/shop-mobile.png' : 'dist/dev/shop-desktop.png'),
+    });
     // Each price carries the official currency art plus the currency word, so a
     // gem price can never be mistaken for a gold price at a glance.
     const prices = await page.evaluate(() =>
@@ -414,6 +509,10 @@ try {
         blocked: card.querySelector('.gap')?.textContent || '',
       };
     });
+    await available.click();
+    assert.equal(await shadow.locator('.product[data-currency="gems"], .product .gap').count(), 0);
+    assert.ok((await shadow.locator('.product').count()) > 0);
+    await available.click();
     assert.equal(gemArt.currency, 'gems');
     assert.match(gemArt.icon, /\/Pet_Currency_Gem2x\.png$/);
     assert.equal(gemArt.alt, '宝石');

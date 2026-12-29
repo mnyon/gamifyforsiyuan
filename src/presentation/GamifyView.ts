@@ -230,15 +230,19 @@ export class GamifyView {
         this.close();
     };
     this.escape = (event) => {
-      if (this.progressRecovery.isOpen) return;
-      if (event.key === 'Escape' && !this.card.hidden) {
-        if (this.mapPanel.closeActions(true)) return;
-        if (this.mapPanel.exitImmersive()) return;
-        if (this.mapPanel.close(true)) return;
-        if (this.coinSkinSettings.close(true)) return;
-        this.close();
-        this.opener?.focus();
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+      if (this.progressRecovery.isOpen || this.card.hidden) return;
+      if (this.mapPanel.closeActions(true)) return;
+      if (this.mapPanel.exitImmersive()) return;
+      if (this.mapPanel.close(true)) return;
+      if (this.coinSkinSettings.close(true)) return;
+      if (!this.isSettings && this.adventure.page !== 'home') {
+        event.preventDefault();
+        void this.adventure.navigate('home');
+        return;
       }
+      this.close();
+      this.opener?.focus();
     };
     document.addEventListener('pointerdown', this.outside);
     document.addEventListener('keydown', this.escape);

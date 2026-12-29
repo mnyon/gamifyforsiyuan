@@ -110,8 +110,36 @@
   font-size: 12px;
   box-shadow: 0 4px 16px #a8e8c914;
 }
+.settings label[for^='connection-'] {
+  font-size: 13px;
+  margin: 16px 0 0;
+}
+.settings .credential-hint:not(:empty) {
+  margin-top: 7px;
+  font-size: 12px;
+  color: #ffbbb6;
+}
+:host([data-theme='light']) .settings .credential-hint:not(:empty) {
+  color: #9b2b26;
+}
+.settings input[aria-invalid='true']:not([type='checkbox']) {
+  border-color: #df7670;
+}
+.settings .connection-sharing {
+  padding: 12px;
+  margin-bottom: 18px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+}
+.connection-sharing .sound {
+  margin: 0;
+}
+.settings .connection-sharing:has(input:checked) {
+  border-color: #c58c47;
+  background: #d6974914;
+}
 .settings p.privacy {
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.8;
   margin: 13px 0 0;
 }

@@ -1,3 +1,4 @@
+import catalog from './styles.catalog.css';
 import shell from './styles.shell.css';
 import flow from './styles.flow.css';
 import controls from './styles.controls.css';
@@ -32,6 +33,7 @@ export const PLUGIN_CSS = [
   adventureDetails,
   layout,
   shopPrices,
+  catalog,
   coin,
   skins,
   map,

@@ -11,7 +11,7 @@
 
 ## 2. 数据流
 
-1. 设置面板提交 User ID、API Token 和声音偏好。
+1. 设置面板先在本地校验 User ID 和 API Token，标出格式错误并聚焦第一处。通过后提交凭据和偏好。
 2. `ConnectionFlow.saveConnection()` 根据同步开关选择本机或共享保存。
 3. 连接时先校验格式，再读取 `/user`，创建或复用专用习惯。
 4. 账号和习惯别名先写入进度，再保存凭据并建立 `HabiticaClient`。
@@ -40,6 +40,8 @@
 - 测试模式不得连接 Habitica 或发送真实请求。
 
 ## 5. 测试
+
+运行 `npm run build` 后执行 `npm run verify:map`，其中包含虚构账户的表单校验和连接重试检查。
 
 - `tests/connection.test.ts`
 - `tests/connection-flow.test.ts`
