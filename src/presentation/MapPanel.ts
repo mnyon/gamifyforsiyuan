@@ -86,6 +86,7 @@ export class MapPanel {
     worldLayoutStore?: SemanticLayoutStore,
     story?: Story,
     readingDirector?: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>,
+    private readonly history?: import('../features/world/adapters/LocalWorldHistory.js').LocalWorldHistory,
     cafeNarrator?: Pick<CafeMapNarrator, 'lineFor'>,
   ) {
     this.cache = new MapCache(PERSISTENT_CACHE_TTL, cacheStore);
@@ -132,8 +133,11 @@ export class MapPanel {
         (message) => this.say(message),
         cafeNarrator,
       );
-    this.atlasView = new MapAtlasView(this.panel, new MapRegionalLoader(this.generator), (id) =>
-      this.regionNavigation.openRegion(id),
+    this.atlasView = new MapAtlasView(
+      this.panel,
+      new MapRegionalLoader(this.generator),
+      (id) => this.regionNavigation.openRegion(id),
+      history,
     );
     this.result = new MapResultView(this.panel, this.mapViewport, (svg, chronicle) => {
       this.lastSvg = svg;
@@ -231,6 +235,7 @@ export class MapPanel {
       setAtlas: (atlas) => {
         this.currentAtlas = atlas;
       },
+      observeWorld: (atlas) => history?.index(atlas),
       renderFilters: (atlas) => this.filterControls.render(atlas),
       hideFilters: () => this.filterControls.hide(),
       setLoading: (value) => this.mapViewport.setLoading(value),
@@ -446,6 +451,7 @@ export class MapPanel {
   }
 
   destroy(): void {
+    this.history?.stop();
     this.atlasView.close();
     this.evolution.close();
     this.clearRefreshTimer();

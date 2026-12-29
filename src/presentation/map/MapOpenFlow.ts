@@ -48,6 +48,7 @@ export interface MapOpenFlowOptions {
   setCommand(command?: GenerateWorldMapCommand): void;
   setSnapshot(snapshot: MapSnapshot): void;
   setAtlas(atlas: NoteAtlas | undefined): void;
+  observeWorld?(atlas: NoteAtlas): void;
   renderFilters(atlas: NoteAtlas): void;
   hideFilters(): void;
   setLoading(value: boolean): void;
@@ -415,6 +416,7 @@ export class MapOpenFlow {
         references: atlas.referenceCount ?? atlas.references.length,
       });
 
+      options.observeWorld?.(atlas);
       const finalLayoutDigest = semantic?.signature ?? semanticCache.layoutDigest;
       const finalFingerprintKey = fingerprintDigest
         ? mapFingerprintCacheKey(fingerprintDigest, {

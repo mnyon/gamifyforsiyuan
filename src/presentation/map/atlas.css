@@ -104,3 +104,46 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.world-history {
+  margin: 10px 0;
+  border-block: 1px solid #96734866;
+}
+.world-history summary {
+  padding: 12px 6px;
+  cursor: pointer;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+.history-sheet {
+  padding: 6px 10px 12px;
+}
+.history-sheet strong {
+  font-size: 16px;
+}
+.history-sheet p {
+  font-size: 12px;
+  color: #6c5339;
+  line-height: 1.65;
+}
+.history-sheet ol {
+  padding: 0;
+  list-style: none;
+  max-height: 32vh;
+  overflow: auto;
+}
+.history-sheet li {
+  border-left: 2px solid #b79763;
+  padding: 8px 14px;
+  line-height: 1.6;
+}
+.history-sheet time {
+  display: block;
+  color: #725537;
+  font-size: 12px;
+}
+.history-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}

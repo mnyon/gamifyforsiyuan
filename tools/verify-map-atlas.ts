@@ -33,6 +33,15 @@ export async function verifyMapAtlas(page: Page, directory: string): Promise<voi
   assert.equal(await previous.isDisabled(), true);
   assert.ok(await dialog.getByRole('heading', { name: '卷首记' }).isVisible());
   assert.ok(await dialog.locator('.map-atlas-spread section p').count());
+  const history = dialog.locator('.world-history');
+  await history.locator('summary').click();
+  await history.locator('li').first().waitFor();
+  assert.ok((await history.locator('li').count()) >= 1);
+  await history.getByRole('button', { name: '暂停记录' }).click();
+  await history.getByText(/已暂停/).waitFor();
+  await history.getByRole('button', { name: '继续记录' }).click();
+  await dialog.screenshot({ path: path.join(directory, 'world-history.png') });
+  await history.locator('summary').click();
   const overview = await preview();
   assert.match(overview, /map-legend-sheet/);
   assert.match(overview, /map-settlement-city/);
