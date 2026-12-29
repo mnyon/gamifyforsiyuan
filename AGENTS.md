@@ -2,6 +2,8 @@
 
 Gamify for SiYuan 把 Habitica 角色、奖励、任务委托和笔记地图放进思源笔记侧栏。
 
+涉及地图、角色、咖啡屋、记忆与创作工具时先读 [Vast Soul 设计原则](docs/vision/vast-soul.md)与[实施路线图](docs/roadmap.md)。保持无输入框、离线可用、用户作品与安装包分离。区分已交付功能和设计目标。
+
 ## 修改前按任务查阅
 
 | 要改什么 | 先看哪里 |
