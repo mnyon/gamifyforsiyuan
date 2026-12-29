@@ -8,6 +8,12 @@
 - 金币外观：`src/presentation/coin-skins/CoinSkinSettings.ts`、`CoinSkinPreferences.ts`
 - 插件协调：`src/plugin/adventureFlow.ts`
 
+### 主面板
+
+- 点按「今日活跃」或用键盘聚焦后按 Enter 展开，查看新增、删除字数和已确认的待办完成数。在该行按 Esc 收起。统计和波形同时刷新，沿用[活动记录](progress.md)的统计口径。
+- [经验和法力条](../../src/features/companion/presentation/ResourceMeters.ts)按五等分显示，刻度只用于估读。升级差额向上取整。法力上限未知时显示「—」，不沿用上次上限。
+- `npm run verify:adventure` 使用虚构账户检查键盘、触屏、明暗主题和资源上限变化，截图保存在 `dist/dev/dashboard-*.png`。
+
 ### 浏览背包和商店
 
 - 搜索支持名称和物品标识，忽略英文大小写、全半角差异及首尾空格。只搜索当前背包分类或已展示的商店商品，输入内容不发送到 Habitica。

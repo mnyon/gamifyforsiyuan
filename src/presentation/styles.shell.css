@@ -289,27 +289,13 @@ h2 {
 .vitals {
   padding: 0 26px 17px;
 }
-.bar-label {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: var(--muted);
-  margin-bottom: 6px;
-}
-.track {
-  height: 6px;
-  background: #ffffff0b;
-  border-radius: 8px;
-  overflow: hidden;
-}
-.track span {
-  display: block;
-  height: 100%;
-  width: 0;
-  border-radius: inherit;
-  transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-}
 .coins {
+  padding: 4px 0 9px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  overflow-wrap: anywhere;
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
@@ -319,8 +305,10 @@ h2 {
 .coins > span:first-child {
   color: #d9bf86;
 }
-.coins b {
-  font-weight: 500;
+.coins .gold {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold-ink);
 }
 .notice {
   padding: 0 26px 10px;

@@ -1,12 +1,33 @@
 import {
-  activityFlow,
   activityFlowFromDays,
   type ActivityFlow,
 } from '../../features/progress/domain/ActivityFlow.js';
-import type { ActivityLedgerSnapshot } from '../../features/progress/domain/ActivityLedger.js';
+import { calendarDay } from '../../features/progress/domain/TodoProgress.js';
+import {
+  localActivityDays,
+  type ActivityLedgerSnapshot,
+} from '../../features/progress/domain/ActivityLedger.js';
 import type { ProgressState } from '../../features/progress/domain/types.js';
 import { calculateMotion, drawFlow } from './FlowRenderer.js';
 import { resolveFlowProfile, type FlowProfile } from './profiles.js';
+
+export const FLOW_DISCLOSURE = `
+  <details class="flow-vitals">
+    <summary>
+      <strong>今日活跃</strong>
+      <span class="flow-band" role="img" aria-label="活跃强度：静水"><canvas class="flow-canvas" aria-hidden="true"></canvas></span>
+      <span class="flow-state"></span>
+    </summary>
+    <div class="flow-detail">
+      <div class="flow-counts">
+        <span>新增<b class="flow-inserted"></b></span>
+        <span>删除<b class="flow-deleted"></b></span>
+        <span>完成待办<b class="flow-todos"></b></span>
+      </div>
+      <p>和近期相比，今天增删的文字越多，水波越高。完成待办会给水波添一点暖色。</p>
+      <small>打开面板和每个整点刷新 · 波形不影响奖励</small>
+    </div>
+  </details>`;
 
 const HOUR_MS = 3600000;
 const FRAME_MS = 1000 / 30;
@@ -63,6 +84,14 @@ export class SilkWaves {
     this.canvas = canvas;
     this.ctx = ctx;
     this.stateLabel = stateLabel;
+    const details = band.closest('details');
+    if (details)
+      details.onkeydown = (event) => {
+        if (event.key !== 'Escape' || event.isComposing || !details.open) return;
+        event.preventDefault();
+        details.open = false;
+        details.querySelector('summary')?.focus();
+      };
     this.band.dataset.profile = this.profile.id;
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(this.onResize);
@@ -102,6 +131,8 @@ export class SilkWaves {
     if (this.enabled === enabled) return;
     this.enabled = enabled;
     if (!enabled) {
+      const details = this.band.closest('details');
+      if (details) details.open = false;
       this.stop();
       return;
     }
@@ -128,11 +159,16 @@ export class SilkWaves {
 
   private refresh(now = Date.now()) {
     this.lastRefresh = now;
-    this.flow = this.activity
-      ? activityFlowFromDays(this.activity.days, now)
-      : this.state
-        ? activityFlow(this.state, now)
-        : EMPTY_FLOW;
+    const days = this.activity?.days ?? (this.state ? localActivityDays(this.state, now) : {});
+    this.flow = activityFlowFromDays(days, now);
+    const today = days[calendarDay(now)];
+    const counts = this.band.closest('details')?.querySelector('.flow-counts');
+    if (counts) {
+      for (const key of ['inserted', 'deleted', 'todos'] as const) {
+        const element = counts.querySelector('.flow-' + key);
+        if (element) element.textContent = (today?.[key] ?? 0) + (key === 'todos' ? ' 项' : ' 字');
+      }
+    }
     this.applyFlow();
     this.draw();
   }

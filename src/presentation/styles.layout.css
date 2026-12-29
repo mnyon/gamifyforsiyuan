@@ -70,23 +70,6 @@
 .vitals {
   padding: 0 22px 0;
 }
-.extra-vital {
-  margin-top: 10px;
-}
-.xp span {
-  background: #eac787;
-}
-.mp span {
-  background: #a0aae9;
-}
-.coins {
-  padding: 10px 0 13px;
-  border-bottom: 1px solid var(--line);
-}
-.coins .gold {
-  font-size: 14px;
-  color: #eac787;
-}
 .avatar.has-mount {
   width: 135px;
   height: 135px;
@@ -126,6 +109,11 @@
   letter-spacing: 2px;
   color: var(--muted);
   margin: 16px 0 11px;
+}
+.skill-section .section-label {
+  margin: 9px 0 7px;
+  font-size: 12px;
+  font-weight: 600;
 }
 .skills {
   grid-template-columns: repeat(4, minmax(0, 1fr));

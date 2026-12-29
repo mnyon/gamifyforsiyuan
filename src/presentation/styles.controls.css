@@ -275,9 +275,6 @@
   --purple: #8765b0;
   color-scheme: light;
 }
-:host([data-theme='light']) .track {
-  background: #3823490c;
-}
 :host([data-theme='light']) .settings input:not([type='checkbox']) {
   background: #fff;
   border-color: #35244720;

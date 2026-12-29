@@ -37,7 +37,8 @@ export interface AdventureSnapshot {
   testMode?: boolean;
   guild?: GuildSnapshot;
 }
-import { assetURL, resourceLimits } from '../application/projections.js';
+import { mountResources, updateResources } from './ResourceMeters.js';
+import { assetURL } from '../application/projections.js';
 import { SkillPanel } from './SkillPanel.js';
 import { ShopPanel } from './ShopPanel.js';
 import { BagPanel } from './BagPanel.js';
@@ -123,16 +124,7 @@ export class AdventureView {
     required(this.root, '.scene').append(bag);
     this.bagButton = bag;
     bag.onclick = () => this.navigate('bag');
-    const vitals = required(this.root, '.vitals');
-    for (const [kind, label] of [
-      ['xp', '✦ 经验值'],
-      ['mp', '◆ 法力值'],
-    ]) {
-      const row = document.createElement('div');
-      row.className = 'extra-vital';
-      row.innerHTML = `<div class="bar-label"><span>${label}</span><span class="${kind}-text"></span></div><div class="track ${kind}"><span></span></div>`;
-      vitals.insertBefore(row, vitals.querySelector('.coins'));
-    }
+    mountResources(this.root);
     this.element = document.createElement('div');
     this.element.className = 'adventure';
     this.element.innerHTML = `<section class="skill-section"><div class="section-label"><span>职业技能</span></div><div class="skills"></div><p class="skill-guidance" hidden>任务和成员定向技能暂不可施放。</p></section><section class="adventure-shop" hidden><button class="back">← 返回角色</button><div class="shop-top"><div><span class="eyebrow">THE TRAVELER'S GOODS</span><h2>旅人商店</h2></div><span class="shop-gold"><span class="currency-label">金币</span><span class="currency-value"></span></span></div><div class="market-panorama"><img data-src="${this.base}market_banner_npc-crop.png" alt="商人 Alex"><span class="merchant-name">◆ Alex ◆</span></div><div class="equipment-shelf"><div class="products"></div></div><p class="shop-state" role="status"></p></section><section class="adventure-bag" hidden><button class="back">← 返回角色</button><div class="bag-heading bag-heading-merged"><div class="bag-title-art">${PACK_ART}</div><div class="bag-title-copy"><span class="label">YOUR ADVENTURE KIT</span><h2>冒险背包</h2></div><span class="bag-total"></span><span class="bag-heading-star" aria-hidden="true">✧</span></div><div class="bag-tabs" role="group" aria-label="背包分类"></div><div class="bag-grid"></div><div class="bag-detail" aria-live="polite"></div></section><p class="adventure-status" role="status"></p>`;
@@ -385,21 +377,7 @@ export class AdventureView {
       }
     }
     if (!user) return;
-    const limits = resourceLimits(user, content);
-    for (const [kind, current, max] of [
-      ['xp', user.stats?.exp || 0, limits.xp],
-      ['mp', user.stats?.mp || 0, limits.mp],
-    ] as const) {
-      this.text(`.${kind}-text`, `${Math.floor(current)} / ${max === null ? '—' : max}`);
-      const bar = required(this.root, `.${kind}`);
-      required(bar, 'span').style.width =
-        `${max ? Math.max(0, Math.min(100, (current / max) * 100)) : 0}%`;
-      bar.setAttribute('role', 'progressbar');
-      bar.setAttribute('aria-label', kind === 'xp' ? '经验值' : '法力值');
-      bar.setAttribute('aria-valuenow', String(current));
-      bar.setAttribute('aria-valuemin', '0');
-      if (max !== null) bar.setAttribute('aria-valuemax', String(max));
-    }
+    updateResources(this.root, user, content);
     this.skills.update();
     const signature = JSON.stringify([
       user.stats,

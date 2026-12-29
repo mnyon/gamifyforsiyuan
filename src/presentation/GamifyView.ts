@@ -42,7 +42,7 @@ import { editingApproach } from '../features/progress/domain/ActivityProgress.js
 import { CaretLight } from './CaretLight.js';
 import { RewardEffects } from './RewardEffects.js';
 import { SceneFeedback } from './SceneFeedback.js';
-import { SilkWaves } from './flow/SilkWaves.js';
+import { FLOW_DISCLOSURE, SilkWaves } from './flow/SilkWaves.js';
 import { PetChat } from './PetChat.js';
 import { SceneSky } from './sky.js';
 import { avatarSignature, buildAvatar } from './avatar.js';
@@ -133,7 +133,7 @@ export class GamifyView {
               <button type="button" class="habitica-entry" aria-controls="connection-settings">Habitica 角色 ›</button>
             </div>
           </div>
-          <div class="vitals" hidden><div class="flow-vitals"><div class="bar-label"><span>活跃强度</span><span class="flow-state"></span></div><div class="flow-band" role="img" aria-label="活跃强度：静水"><canvas class="flow-canvas" aria-hidden="true"></canvas></div></div><div class="coins"><span>◈ <b class="gold">0</b> <span class="gold-label">金币</span></span><span class="level"></span></div></div>
+          <div class="vitals" hidden>${FLOW_DISCLOSURE}<div class="coins"><span>◈ <b class="gold">0</b> <span class="gold-label">金币</span></span><span class="level"></span></div></div>
           <div class="notice" role="status"></div>
         </div>
         <form class="settings" id="connection-settings" hidden autocomplete="off"></form>
