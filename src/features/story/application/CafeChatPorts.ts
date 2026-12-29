@@ -36,6 +36,7 @@ export interface CafeReactionLogStore {
 }
 
 export interface CafePreferences {
+  cadence?: import('./CafeDirector.js').Cadence;
   replyEnabled: boolean;
   shareMemory: boolean;
   shareReadingWindow: boolean;
@@ -98,6 +99,7 @@ export interface CafeNoticeStore {
 export type CafeReadingWindow = () => readonly (string | { pageId: string; lastAt: number })[];
 
 export interface CafeChatDeps {
+  inspiration?: import('./CafeDirector.js').CafeInspiration;
   journal: CafeJournalStore;
   memory: CafeMemoryStore;
   traces: CafeReactionLogStore;

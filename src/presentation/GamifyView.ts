@@ -204,6 +204,12 @@ export class GamifyView {
     );
     if (story) {
       this.storyRoom = new StoryRoom(this.root, story, {
+        inspiration: {
+          history: () => {
+            const state = history.read();
+            return state.paused ? [] : state.entries;
+          },
+        },
         cafeJournal,
         cafeMemory,
         cafeReactionLog,

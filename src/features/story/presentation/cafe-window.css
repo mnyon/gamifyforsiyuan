@@ -250,3 +250,20 @@
     grid-template-rows: 43% minmax(0, 1fr);
   }
 }
+
+.cafe-bookmark {
+  color: #efce9d;
+  font: 12px/1.8 var(--cafe-sans);
+  border-top: 1px solid #e1b26144;
+}
+.cafe-bookmark summary {
+  cursor: pointer;
+  line-height: 44px;
+}
+.cafe-bookmark p {
+  overflow-wrap: anywhere;
+}
+.story-room .cafe-bookmark button {
+  min-height: 44px;
+  color: #f1d1b0;
+}

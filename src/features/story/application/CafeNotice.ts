@@ -29,6 +29,7 @@ export interface CafeNoticeDeps {
   store: CafeNoticeStore;
   newId: () => string;
   now?: () => number;
+  cadence?: () => import('./CafeDirector.js').Cadence;
   threshold?: number;
   cooldownMs?: number;
 }
@@ -62,6 +63,9 @@ export class CafeNoticeTracker {
     if (input.deleted + insertedDelta <= 0) return undefined;
     const designated = input.designatedPageId ?? input.pageId;
     if (!designated || input.pageId !== designated) return undefined;
+    const cadence = this.deps.cadence?.();
+    if (cadence === 'quiet') return undefined;
+    const delay = cadence ? (cadence === 'lively' ? 4 : 12) * 3600000 : this.cooldownMs;
     const now = this.now();
     let triggered: CafeNoticePending | undefined;
     await this.deps.store.update((current) => {
@@ -79,8 +83,7 @@ export class CafeNoticeTracker {
             };
       const deleted = base.deleted + input.deleted;
       const inserted = (base.inserted ?? 0) + insertedDelta;
-      const cooling =
-        base.lastTriggeredAt !== undefined && now - base.lastTriggeredAt < this.cooldownMs;
+      const cooling = base.lastTriggeredAt !== undefined && now - base.lastTriggeredAt < delay;
       if (deleted + inserted < this.threshold || cooling)
         return { ...current, progress: { ...base, deleted, ...(inserted > 0 && { inserted }) } };
       const count = base.count + 1;

@@ -226,7 +226,7 @@ export default class GamifyForSiYuan extends Plugin {
         this.diagnostics
           ? (JSON.parse(this.diagnostics.export(this.diagnosticFlow.context())) as unknown)
           : undefined,
-      model: !this.testMode,
+      model: false,
     });
     this.cafeNoticeFlow = attachCafeNotice(this, this.readingStore!, this.cafe);
     this.readingFlow.start();

@@ -59,9 +59,13 @@ export function createCafeRuntime(options: CafeRuntimeOptions): CafeRuntime {
   const preferences = new LocalCafePreferences(options.key, options.storage, options.locks);
   const mapLines = new LocalCafeMapLines(options.key, options.storage, options.locks);
   const notice = new LocalCafeNotice(options.key, options.storage, options.locks);
-  const noticeTracker = new CafeNoticeTracker({ store: notice, newId: createUuid });
+  const noticeTracker = new CafeNoticeTracker({
+    store: notice,
+    newId: createUuid,
+    cadence: () => preferences.read().cadence ?? 'natural',
+  });
   const pageReader = new SiYuanCafePageReader(new SiYuanKernelClient());
-  const model = options.model === false ? undefined : new SiYuanCafeReply();
+  const model = options.model === true ? new SiYuanCafeReply() : undefined;
   const narrator = new CafeMapNarrator({
     memories: memory,
     preferences,

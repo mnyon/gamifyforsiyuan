@@ -457,3 +457,41 @@ test('a pending notice never repeats a saved title after page access is revoked'
   assert.doesNotMatch(JSON.stringify(chat.currentEntries), /旧标题/);
   assert.equal(chat.currentEntries.filter((entry) => entry.kind === 'girl').length, 1);
 });
+
+test('a later visit weaves a bridge from observed changes and respects a corrected impression', async () => {
+  const s = stores();
+  const day = 86400000;
+  const history = () => [
+    {
+      at: s.now() - 4 * day,
+      notebooks: 2,
+      links: 2,
+      pages: 2,
+      bridges: 0,
+      oldest: null,
+      newest: null,
+    },
+    { at: s.now() - day, notebooks: 2, links: 3, pages: 2, bridges: 1, oldest: null, newest: null },
+  ];
+  const deps = { inspiration: { history } };
+  const first = openChat(s, deps);
+  await first.start();
+  assert.equal(first.impression, undefined);
+  s.advance(day);
+  const next = openChat(s, deps);
+  await next.start();
+  assert.equal(next.impression?.theme, 'threads');
+  assert.match(next.impression!.reason, /净增 1/);
+  const remembered = next.currentEntries.map((e) => e.id);
+  await next.correctImpression();
+  assert.equal(next.impression, undefined);
+  assert.equal(
+    s.memories.some((e) => e.entryId && remembered.includes(e.entryId)),
+    false,
+  );
+  assert.equal(next.currentEntries[0].event, 'dismissed:threads');
+  s.advance(day);
+  const later = openChat(s, deps);
+  await later.start();
+  assert.equal(later.impression, undefined);
+});

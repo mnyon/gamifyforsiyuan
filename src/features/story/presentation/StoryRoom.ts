@@ -33,6 +33,7 @@ import {
 } from './StoryRoomDom.js';
 
 interface StoryRoomActions {
+  inspiration?: import('../application/CafeDirector.js').CafeInspiration;
   cafeJournal?: CafeJournalStore;
   cafeMemory?: CafeMemoryStore;
   cafeReactionLog?: CafeReactionLogStore;
@@ -275,6 +276,7 @@ export class StoryRoom {
       existing ??
       new CafeConversation(
         {
+          inspiration: this.actions.inspiration,
           journal: this.actions.cafeJournal!,
           memory: this.actions.cafeMemory!,
           traces: this.actions.cafeReactionLog!,

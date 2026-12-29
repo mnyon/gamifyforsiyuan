@@ -74,3 +74,19 @@
 .cafe-settings .form-status {
   margin-top: 0;
 }
+
+.cafe-cadence {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.cafe-cadence select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  min-height: 44px;
+}

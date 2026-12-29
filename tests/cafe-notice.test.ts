@@ -282,3 +282,24 @@ test('edit flow uses the map invitation page, title memory and live delivery', a
   assert.ok(notices.state.pending);
   assert.equal(refreshed, 2);
 });
+
+test('quiet mode skips collection and natural mode spaces notices across twelve hours', async () => {
+  const { store } = noticeStore();
+  let now = 1;
+  let cadence: 'quiet' | 'natural' | 'lively' = 'quiet';
+  const tracker = new CafeNoticeTracker({
+    store,
+    newId: () => String(now),
+    now: () => now,
+    cadence: () => cadence,
+  });
+  const edit = { pageId: 'x', deleted: 200 };
+  assert.equal(await tracker.recordEdit(edit), undefined);
+  assert.equal(store.read().progress.count, 0);
+  cadence = 'natural';
+  assert.ok(await tracker.recordEdit(edit));
+  now += 4 * 3600000;
+  assert.equal(await tracker.recordEdit(edit), undefined);
+  cadence = 'lively';
+  assert.ok(await tracker.recordEdit(edit));
+});

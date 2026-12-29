@@ -40,6 +40,7 @@ export class CafeConversation {
   readonly book = new WindowBook(this.element);
   private readonly echo: CafeEchoStream;
   private readonly status = document.createElement('div');
+  private readonly bookmark = document.createElement('details');
   private visits: readonly CafeVisit[] = [];
   private pending?: Promise<void>;
   private preferences: CafePreferences;
@@ -107,9 +108,12 @@ export class CafeConversation {
       statusLine,
       this.visibility,
       this.echo.element,
+      this.bookmark,
       this.book.element,
       this.status,
     );
+    this.bookmark.className = 'cafe-bookmark';
+    this.bookmark.hidden = true;
     this.syncPreferences();
     this.updateStatus();
     this.updateControls();
@@ -154,6 +158,24 @@ export class CafeConversation {
       this.preferences.developerTools ? this.traceViews() : [],
       this.memoryEcho(),
     );
+    const impression = this.chat.impression;
+    this.bookmark.hidden = !impression;
+    this.bookmark.replaceChildren();
+    if (impression) {
+      const summary = document.createElement('summary');
+      summary.textContent = '书签 · 她想起了什么';
+      const reason = document.createElement('p');
+      reason.textContent = '编年史里写着，' + impression.reason + ' 故事是她的联想。';
+      const dismiss = cafeButton('这次联想不合适', () => {
+        this.perform(async () => {
+          this.visits = await this.chat.correctImpression();
+          this.bookmark.open = false;
+          this.render(false);
+          this.echo.focus();
+        }, '暂时无法更新这条联想。');
+      });
+      this.bookmark.append(summary, reason, dismiss);
+    }
     this.book.update(
       windowPages(this.visits, this.chat.visitId, this.preferences),
       this.preferences.shareMemory,

@@ -1,3 +1,4 @@
+import { storyTitles } from './CafeDirector.js';
 import type { CafeVisit, CafeEntry } from './CafeJournal.js';
 import type { CafePreferences } from './CafeChatPorts.js';
 
@@ -8,6 +9,7 @@ export interface WindowPage {
   words: string;
 }
 const titles: Record<string, string> = {
+  ...storyTitles,
   'moment:first-visit': '第一次见面',
   'moment:opened-page': '夹在地图里的书签',
   'moment:recall': '折过的那一页',

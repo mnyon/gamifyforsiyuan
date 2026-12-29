@@ -26,6 +26,7 @@ export class CafeSettings {
   private readonly memoryToggle: HTMLInputElement;
   private readonly readingToggle: HTMLInputElement;
   private readonly developerToggle: HTMLInputElement;
+  private readonly cadence = document.createElement('select');
   private readonly records = document.createElement('div');
   private readonly status = document.createElement('div');
   private preferences: CafePreferences;
@@ -67,6 +68,16 @@ export class CafeSettings {
     developerNote.className = 'privacy';
     developerNote.textContent =
       '打开「显示开发工具」后，咖啡屋里才会出现「她能看到什么」的快速面板和页面预览。';
+    const cadenceLabel = document.createElement('label');
+    cadenceLabel.className = 'cafe-cadence';
+    cadenceLabel.append('主动留话', this.cadence);
+    this.cadence.append(
+      new Option('安静 · 不主动提醒', 'quiet'),
+      new Option('自然 · 间隔至少 12 小时', 'natural'),
+      new Option('活跃 · 间隔至少 4 小时', 'lively'),
+    );
+    this.cadence.onchange = () =>
+      this.save({ ...this.preferences, cadence: this.cadence.value as CafePreferences['cadence'] });
     this.records.className = 'cafe-records';
     this.status.className = 'form-status';
     this.status.setAttribute('role', 'status');
@@ -75,6 +86,7 @@ export class CafeSettings {
       note,
       memory.label,
       reading.label,
+      cadenceLabel,
       developer.label,
       developerNote,
       this.records,
@@ -85,6 +97,7 @@ export class CafeSettings {
 
   refresh(): void {
     this.preferences = this.deps.preferences.read();
+    this.cadence.value = this.preferences.cadence ?? 'natural';
     this.memoryToggle.checked = this.preferences.shareMemory;
     this.readingToggle.checked = this.preferences.shareReadingWindow;
     this.developerToggle.checked = this.preferences.developerTools;
@@ -104,6 +117,7 @@ export class CafeSettings {
   private async save(next: CafePreferences): Promise<void> {
     if (this.pending) return;
     this.pending = true;
+    this.cadence.disabled = true;
     const previous = this.preferences;
     try {
       await this.deps.preferences.update(() => next);
@@ -112,6 +126,7 @@ export class CafeSettings {
       this.status.textContent = '已保存。';
     } catch {
       this.preferences = previous;
+      this.cadence.value = previous.cadence ?? 'natural';
       this.memoryToggle.checked = previous.shareMemory;
       this.readingToggle.checked = previous.shareReadingWindow;
       this.developerToggle.checked = previous.developerTools;
@@ -119,6 +134,7 @@ export class CafeSettings {
       this.status.textContent = '设置暂时没能保存。';
     } finally {
       this.pending = false;
+      this.cadence.disabled = false;
       this.onChange?.();
     }
   }
@@ -194,6 +210,7 @@ export class CafeSettings {
       this.status.textContent = '暂时没能删除记录。';
     } finally {
       this.pending = false;
+      this.cadence.disabled = false;
       this.onChange?.();
     }
   }

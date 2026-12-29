@@ -523,6 +523,48 @@ export async function verifyReadingCafe(
   await room.getByRole('button', { name: '出门' }).click();
 
   await setPresence({ ...presence(), item: null });
+  await page.evaluate(() => {
+    const now = Date.now();
+    localStorage.setItem(
+      'verify-cafe-story:cafe-journal',
+      JSON.stringify({
+        version: 1,
+        visits: [
+          {
+            id: 'old',
+            startedAt: now - 86400000,
+            entries: [{ id: 'e', kind: 'action', text: '下雨了。' }],
+          },
+        ],
+      }),
+    );
+    const a = {
+      at: now - 3600000,
+      notebooks: 2,
+      pages: 40,
+      links: 5,
+      oldest: null,
+      newest: null,
+      bridges: 1,
+    };
+    localStorage.setItem(
+      'preview:world-history:v1',
+      JSON.stringify({
+        version: 1,
+        paused: false,
+        entries: [a, { ...a, at: now - 50, links: 7, bridges: 3 }],
+      }),
+    );
+  });
+  await remount('verify-cafe-story');
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await room.getByText(/两岸的灯/).waitFor();
+  await room.locator('.cafe-bookmark summary').click();
+  await room.getByText(/净增 2 条/).waitFor();
+  await room.screenshot({ path: path.join(previewDirectory, 'cafe-thread.png') });
+  await room.getByRole('button', { name: '这次联想不合适' }).click();
+  await room.getByText('她把这张纸收了起来。').waitFor();
+  await room.getByRole('button', { name: '出门' }).click();
   await remount('verify-reading-cafe-empty');
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   assert.equal(await room.getByRole('button', { name: '去看看这一页' }).count(), 0);

@@ -1,3 +1,4 @@
+import { decideCafeMoment, type CafeDecision } from './CafeDirector.js';
 import { openingWords } from '../domain/CafeVoice.js';
 import {
   cafeMemorySourceConversation,
@@ -37,6 +38,7 @@ const sitAction = '她把杯子挪近了些。你们一起听了一会儿窗外�
 /** One cafe visit: journal entries, derived memories, statistical reactions and traces. */
 export class CafeChat {
   readonly visitId: string;
+  private decision?: CafeDecision;
   private readonly visit: CafeJournalVisit;
   private readonly now: () => number;
   private readonly newId: () => string;
@@ -162,6 +164,26 @@ export class CafeChat {
       if (!pending) this.visits = this.deps.journal.read();
       return this.visits;
     }
+    if (
+      !pending &&
+      opening.id === 'reunion' &&
+      this.deps.inspiration &&
+      preferences.shareReadingWindow &&
+      preferences.shareMemory
+    ) {
+      let samples: ReturnType<typeof this.deps.inspiration.history> = [];
+      try {
+        samples = this.deps.inspiration.history();
+      } catch {
+        /* A damaged optional index does not block visits. */
+      }
+      const decision = decideCafeMoment(priorVisits, samples, now, preferences);
+      if (decision) {
+        await this.record(decision.entries);
+        this.decision = decision;
+        return this.visits;
+      }
+    }
     const voice =
       !pending &&
       preferences.replyEnabled &&
@@ -194,6 +216,43 @@ export class CafeChat {
     }
     await this.record(lines, opening.memory?.id);
     this.recalledId = opening.memory?.id;
+    return this.visits;
+  }
+
+  get impression() {
+    if (
+      !this.decision ||
+      !this.deps.preferences.read().shareMemory ||
+      !this.deps.preferences.read().shareReadingWindow
+    )
+      return;
+    if (this.currentEntries.at(-1)?.event !== 'opening-voice') return;
+    return this.decision;
+  }
+
+  async correctImpression() {
+    const decision = this.impression;
+    if (!decision) return this.visits;
+    const ids = new Set(this.currentEntries.map((e) => e.id));
+    const replacement: CafeEntry = {
+      id: this.newId(),
+      kind: 'action',
+      text: '她把这张纸收了起来。',
+      event: 'dismissed:' + decision.theme,
+    };
+    await this.deps.journal.update((visits) =>
+      visits.map((v) =>
+        v.id !== this.visitId
+          ? v
+          : { ...v, entries: [replacement, ...v.entries.filter((e) => !ids.has(e.id))] },
+      ),
+    );
+    this.visits = this.deps.journal.read();
+    this.decision = undefined;
+    await this.deps.memory.update((entries) =>
+      entries.filter((e) => !e.entryId || !ids.has(e.entryId)),
+    );
+    await this.deps.traces.remove(ids);
     return this.visits;
   }
 
@@ -316,7 +375,7 @@ export class CafeChat {
     now: number,
     recalledId?: string,
   ): Promise<void> {
-    if (!entries.length) return;
+    if (!entries.length || !this.deps.preferences.read().shareMemory) return;
     const memories = entries.map((entry) => {
       const tags = extractKeywords(entry.text, [], 3);
       const emotion = cafeEmotionScore(entry.text);
