@@ -40,4 +40,4 @@
 | WorldChronicle | 由 ChronicleFacts 与 `defaultChronicle.json` 确定性生成的世界志摘要和正文。 |
 | atlas editor | 开发命令 `npm run chronicle:editor` 启动的本地世界志素材编辑器。 |
 | world snapshot | 可导入/导出的地图生成快照，含种子、语义和选项。 |
-| 旅人地图册 | 主面板左下角的世界地图入口。 |
+| 世界地图 | 主面板场景左下角的地图入口。下方的世界志提供图册和区域附记。 |

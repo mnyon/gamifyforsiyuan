@@ -43,6 +43,11 @@ export class MapReadingRoute {
     this.result = required(panel, '.map-reading-route-result');
     this.status = required(this.result, '.map-reading-route-status');
     this.list = required(this.result, 'ol');
+    required(panel, '[data-exit-route]').onclick = () => {
+      this.setActive(false);
+      this.options.onToggle();
+      required(panel, '.map-actions summary').focus();
+    };
     this.toggle.onclick = () => {
       const active = !this.active;
       this.setActive(active);
@@ -90,7 +95,9 @@ export class MapReadingRoute {
 
   private setActive(active: boolean): void {
     this.toggle.setAttribute('aria-expanded', String(active));
-    this.toggle.textContent = active ? '退出路线' : '阅读路线';
+    required(this.panel, '[data-exit-route]').hidden = !active;
+    this.toggle.hidden = active || !this.svg;
+    if (active) (required(this.panel, '.map-actions') as HTMLDetailsElement).open = false;
     this.selector.hidden = !active;
     this.result.hidden = !active;
     this.selector.value = '';

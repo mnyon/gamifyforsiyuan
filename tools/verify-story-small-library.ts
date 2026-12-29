@@ -11,7 +11,7 @@ function remount(page: Page, workspace: string): Promise<void> {
 
 export async function verifyEmptyLibrary(page: Page): Promise<void> {
   await remount(page, 'verify-empty-library');
-  await page.getByRole('button', { name: '展开旅人地图册' }).click();
+  await page.getByRole('button', { name: '展开世界地图' }).click();
 
   const panel = page.locator('.map-panel');
   await panel.getByText('没有采集到笔记，无法生成地图。').waitFor();
@@ -21,7 +21,7 @@ export async function verifyEmptyLibrary(page: Page): Promise<void> {
 
 export async function verifySingleNoteLibrary(page: Page, noteId: string): Promise<void> {
   await remount(page, 'verify-single-note-library');
-  await page.getByRole('button', { name: '展开旅人地图册' }).click();
+  await page.getByRole('button', { name: '展开世界地图' }).click();
 
   const panel = page.locator('.map-panel');
   await panel

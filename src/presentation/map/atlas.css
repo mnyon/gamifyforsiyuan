@@ -95,3 +95,12 @@
     padding-inline: 7px;
   }
 }
+
+.map-atlas .atlas-visit {
+  display: block;
+  margin: 12px auto;
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

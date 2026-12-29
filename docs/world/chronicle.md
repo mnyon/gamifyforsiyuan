@@ -75,16 +75,14 @@ npm run chronicle:editor
 
 ## 6. 面板展示
 
-地图下方显示折叠式「世界志」：
+从地图下方的「世界志」进入羊皮纸图册，卷首记展示摘要与最多三段正文。区域页可以直接回到地图探索。
 
-- 收起时显示一行摘要。
-- 展开后最多三段正文。
 - 图片和 SVG 导出保持纯地图，不包含世界志文字。
 - 筛选、缓存和快照载入都会重新渲染同一份事实对应的文字。
 
 ## 7. 验证
 
 - `tests/world-chronicle.test.ts`：配置校验、事实排序、确定性渲染、缓存事实校验。
-- `npm run verify:chronicle`：用虚构快照检查面板中的折叠摘要、正文和纯地图导出边界。
+- `npm run verify:chronicle`：用虚构快照检查图册开关、焦点恢复、摘要、正文和纯地图导出边界。
 - `npm run typecheck`、`npm run typecheck:tools`、`npm run typecheck:tests`。
 - `npm run check` 与 `npm run build`。

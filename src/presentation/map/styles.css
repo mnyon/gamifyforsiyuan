@@ -1,3 +1,7 @@
+/* Keep the floating café lamp from intercepting map controls. */
+.card:has(.map-panel:not([hidden])) {
+  z-index: 3;
+}
 .map-panel {
   --map-control-paper: #f4ecd8;
   --map-control-active: #e8d9b9;
@@ -71,26 +75,56 @@
 details[open] > .map-control {
   background: var(--map-control-active);
 }
-.map-panel :is(.map-control, .map-zoom button, .map-chronicle summary):focus-visible {
+.map-panel :is(.map-control, .map-zoom button):focus-visible {
   outline: 2px solid var(--map-control-paper);
   outline-offset: 1px;
   box-shadow: 0 0 0 2px var(--map-control-ink);
 }
 .map-reference-actions {
-  /* Both controls share the first row. The open legend uses the full width below them. */
   display: grid;
-  flex: 0 0 auto;
+  grid-template-columns: 52px 1fr auto;
   align-items: start;
-  margin-top: 7px;
+  gap: 6px;
+  margin-top: 8px;
 }
-.map-reference-actions > * {
-  grid-area: 1 / 1;
+.map-reference-actions .map-legend {
+  grid-area: 1 / 1 / 2 / -1;
 }
 .map-reference-actions > button {
-  justify-self: end;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 8px;
+  min-height: 34px;
+  font-weight: 600;
 }
-.map-reference-actions:has(> [hidden] + [hidden]) {
+.map-reference-actions .map-legend summary {
+  min-height: 34px;
+  align-content: center;
+}
+.map-reference-actions > button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.map-reference-actions [data-region-index] {
+  grid-column: 2;
+  justify-self: center;
+}
+.map-reference-actions [data-open-atlas] {
+  grid-column: 3;
+}
+.map-reference-actions:not(:has(> :not([hidden]))) {
   display: none;
+}
+.map-current-region {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .map-exploration-controls {
   display: flex;
@@ -117,17 +151,6 @@ details[open] > .map-control {
 .map-reading-route-start[hidden],
 .map-reading-route-result[hidden] {
   display: none;
-}
-.map-region-navigation select,
-.map-reading-route-start {
-  min-width: 0;
-  max-width: 100%;
-}
-.map-region-navigation select {
-  grid-column: 2;
-}
-.map-region-navigation > button[hidden] + select {
-  grid-column: 1 / -1;
 }
 .map-reading-route-start {
   flex: 0 0 auto;
@@ -484,75 +507,15 @@ details[open] > .map-control {
   font-size: 12px;
   color: var(--muted);
 }
-.map-chronicle {
-  margin-top: 8px;
-  border: 1px solid var(--map-control-line);
-  border-radius: 8px;
-  background: var(--map-control-paper);
-  color: var(--map-control-ink);
-}
-.map-chronicle summary {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 7px 9px;
-  cursor: pointer;
-  list-style: none;
-  font-size: 12px;
-  line-height: 1.45;
-}
-.map-chronicle summary:hover {
-  background: var(--map-control-active);
-}
-.map-chronicle summary::-webkit-details-marker {
-  display: none;
-}
-.map-chronicle summary::before {
-  content: '›';
-  flex: 0 0 auto;
-  color: inherit;
-  transition: transform 120ms ease;
-}
-.map-chronicle[open] summary::before {
-  transform: rotate(90deg);
-}
-.map-chronicle-kicker {
-  flex: 0 0 auto;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-.map-chronicle-summary {
-  min-width: 0;
-  overflow: hidden;
-  color: inherit;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.map-chronicle-body {
-  padding: 0 10px 2px;
-  border-top: 1px solid var(--map-control-line);
-}
-.map-chronicle-body p {
-  margin: 8px 0;
-  font-family: 'Times New Roman', serif;
-  font-size: 12px;
-  line-height: 1.7;
-  color: inherit;
-}
 :host(.mobile) .map-toggle,
 :host(.mobile) .map-control,
 :host(.mobile) .map-reading-route-result button,
-:host(.mobile) .map-chronicle summary,
 :host(.mobile) .map-zoom button {
   min-height: 44px;
   min-width: 44px;
 }
-:host(.mobile) summary.map-control,
-:host(.mobile) .map-chronicle summary {
+:host(.mobile) summary.map-control {
   align-content: center;
-}
-:host(.mobile) .map-chronicle summary {
-  align-items: center;
 }
 @keyframes map-spin {
   to {

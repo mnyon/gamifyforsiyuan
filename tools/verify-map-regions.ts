@@ -10,7 +10,7 @@ export async function verifyMapRegions(
 ): Promise<void> {
   const panel = page.locator('.map-panel');
   const stage = panel.locator('.map-stage');
-  const selector = panel.getByRole('combobox', { name: '探索区域' });
+  const selector = panel.locator('[data-region-index]');
   const mount = async (key: string): Promise<void> => {
     await page.evaluate((key) => Reflect.get(window, '__remountMapView')(key), key);
     await page.locator('.map-toggle').click();
@@ -26,6 +26,22 @@ export async function verifyMapRegions(
   await panel.screenshot({ path: path.join(directory, 'regional-overview.png') });
   assert.equal(await stage.locator('.map-regional-town').count(), 0);
 
+  await selector.press('Enter');
+  const query = panel.getByRole('searchbox', { name: '搜索区域名称' });
+  await query.fill('不存在的区域');
+  assert.equal(await panel.locator('.region-options button').count(), 0);
+  await query.press('Escape');
+  assert.equal(await query.inputValue(), '');
+  await query.fill('ｂＯＯＫ 1');
+  assert.equal(await panel.locator('.region-options button').count(), 1);
+  await query.press('ArrowDown');
+  assert.ok(await panel.locator('.region-options button').evaluate((el) => el.matches(':focus')));
+  await panel
+    .locator('.region-index')
+    .screenshot({ path: path.join(directory, 'region-index.png') });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  assert.ok(await selector.evaluate((el) => el.matches(':focus')));
   await verifyZoomDiscovery(page, regionId, path.join(directory, 'regional-scroll.png'));
 
   await panel.getByRole('button', { name: '放大地图' }).click();
@@ -91,7 +107,7 @@ export async function verifyZoomDiscovery(page: Page, regionId: string, screensh
   const panel = page.locator('.map-panel');
   const stage = panel.locator('.map-stage');
   const svg = stage.locator('.map-canvas > svg');
-  const selector = panel.getByRole('combobox', { name: '探索区域' });
+  const selector = panel.locator('[data-region-index]');
   const entrance = stage.locator(`[data-map-action="${regionId}"]`);
   assert.ok(await entrance.isVisible());
   const box = await entrance.boundingBox();
@@ -107,7 +123,8 @@ export async function verifyZoomDiscovery(page: Page, regionId: string, screensh
   );
   const town = stage.locator('.map-regional-town').first();
   await town.waitFor();
-  assert.equal(await selector.inputValue(), '');
+  assert.equal(await selector.isVisible(), true);
+  assert.equal(await panel.locator('.map-region-navigation').isVisible(), false);
   assert.equal(await svg.getAttribute('viewBox'), zoomedView);
   assert.equal(
     await panel.getByRole('button', { name: '返回大陆总览', exact: true }).isVisible(),

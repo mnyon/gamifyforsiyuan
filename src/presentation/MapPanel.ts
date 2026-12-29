@@ -132,7 +132,9 @@ export class MapPanel {
         (message) => this.say(message),
         cafeNarrator,
       );
-    this.atlasView = new MapAtlasView(this.panel, new MapRegionalLoader(this.generator));
+    this.atlasView = new MapAtlasView(this.panel, new MapRegionalLoader(this.generator), (id) =>
+      this.regionNavigation.openRegion(id),
+    );
     this.result = new MapResultView(this.panel, this.mapViewport, (svg, chronicle) => {
       this.lastSvg = svg;
       this.evolution.setCurrent(this.lastCommand);
@@ -233,7 +235,6 @@ export class MapPanel {
       hideFilters: () => this.filterControls.hide(),
       setLoading: (value) => this.mapViewport.setLoading(value),
       clear: () => this.clearDrawing(),
-      clearChronicle: () => this.result.clearChronicle(),
       scheduleRefresh: (plan) => this.scheduleRefresh(plan),
       markRefreshed: () => {
         this.refreshDirty = false;
@@ -439,7 +440,6 @@ export class MapPanel {
     this.panel.hidden = true;
     this.trigger.setAttribute('aria-expanded', 'false');
     this.clearDrawing();
-    this.result.clearChronicle();
     this.onToggle(false);
     if (restoreFocus) this.trigger.focus();
     return true;
@@ -469,7 +469,6 @@ export class MapPanel {
     this.storySemantics = undefined;
     this.panel.hidden = true;
     this.readingMap?.clear();
-    this.result.clearChronicle();
     this.mapViewport.destroy();
     this.trigger.disabled = false;
     this.trigger.onclick = null;

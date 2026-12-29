@@ -81,7 +81,7 @@ export async function verifyConnectionOnboarding(page: Page): Promise<void> {
   await toolbar.click();
   await page.getByRole('heading', { name: '演示旅人' }).waitFor();
   assert.equal(await character.isVisible(), false);
-  assert.equal(await page.getByRole('button', { name: '展开旅人地图册' }).isVisible(), true);
+  assert.equal(await page.getByRole('button', { name: '展开世界地图' }).isVisible(), true);
   await visitCafe();
   await page.getByRole('button', { name: '收起卡片' }).tap();
   assert.equal(await cafe.isVisible(), false);

@@ -9,15 +9,16 @@ import { createWorldSnapshot } from '../src/features/world/application/snapshot/
 export async function verifyMapAtlas(page: Page, directory: string): Promise<void> {
   const panel = page.locator('.map-panel');
   const stage = panel.locator('.map-stage');
-  const open = panel.getByRole('button', { name: '翻阅地图册', exact: true });
-  const dialog = panel.getByRole('dialog', { name: '羊皮纸地图册' });
+  const open = panel.getByRole('button', { name: '世界志', exact: true });
+  const dialog = panel.getByRole('dialog', { name: '世界志' });
   const contents = dialog.getByRole('combobox', { name: '目录' });
   const previous = dialog.getByRole('button', { name: '上一页' });
   const next = dialog.getByRole('button', { name: '下一页' });
   const clouds = dialog.getByRole('checkbox', { name: '页边淡云' });
   const image = dialog.getByRole('img');
   const preview = () => readAtlasMap(image);
-  await panel.getByRole('combobox', { name: '探索区域' }).selectOption({ label: 'Book 1' });
+  await panel.locator('[data-region-index]').click();
+  await panel.getByRole('button', { name: 'Book 1', exact: true }).click();
   await stage.locator('.map-regional-town').first().waitFor();
   const position = () => stage.locator('.map-canvas > svg').getAttribute('viewBox');
   const originalPosition = await position();
@@ -30,7 +31,7 @@ export async function verifyMapAtlas(page: Page, directory: string): Promise<voi
   ]);
   assert.equal(await clouds.isChecked(), false);
   assert.equal(await previous.isDisabled(), true);
-  assert.ok(await dialog.getByRole('heading', { name: '世界志' }).isVisible());
+  assert.ok(await dialog.getByRole('heading', { name: '卷首记' }).isVisible());
   assert.ok(await dialog.locator('.map-atlas-spread section p').count());
   const overview = await preview();
   assert.match(overview, /map-legend-sheet/);
@@ -113,7 +114,16 @@ export async function verifyMapAtlas(page: Page, directory: string): Promise<voi
   await image.evaluate((element: HTMLImageElement) => element.decode());
   assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth));
   await dialog.screenshot({ path: path.join(directory, 'atlas-mobile.png') });
-  await dialog.getByRole('button', { name: '返回地图' }).click();
+  await next.click();
+  await dialog.getByRole('button', { name: '在地图上探索「Book 1」' }).click();
+  assert.equal(await dialog.isVisible(), false);
+  await panel.locator('.map-status').filter({ hasText: '正在查看「Book 1」' }).waitFor();
+  await panel.getByRole('button', { name: '区域索引' }).click();
+  assert.equal(
+    await panel.locator('.region-options button').first().getAttribute('aria-current'),
+    'location',
+  );
+  await page.keyboard.press('Escape');
   await page.setViewportSize(viewport);
 }
 
@@ -147,8 +157,8 @@ export async function verifyIslandAtlas(page: Page, directory: string): Promise<
   );
   const panel = page.locator('.map-panel');
   await panel.getByRole('status').filter({ hasText: '已载入快照' }).waitFor();
-  await panel.getByRole('button', { name: '翻阅地图册', exact: true }).click();
-  const dialog = panel.getByRole('dialog', { name: '羊皮纸地图册' });
+  await panel.getByRole('button', { name: '世界志', exact: true }).click();
+  const dialog = panel.getByRole('dialog', { name: '世界志' });
   const image = dialog.getByRole('img');
   const islandMap = await readAtlasMap(image);
   assert.match(islandMap, /长潮群岛/);

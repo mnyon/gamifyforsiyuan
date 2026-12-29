@@ -5,7 +5,7 @@ import {
   type WorldRect,
 } from '../../features/world/domain/SpatialPrimitives.js';
 import type { GenerateWorldMapCommand } from '../../features/world/application/generation/ChartSpec.js';
-import type { SemanticRegion } from '../../features/world/application/semantics/WorldSemantics.js';
+import { MapRegionIndex } from './MapRegionIndex.js';
 import type { RegionalNote } from '../../features/world/application/semantics/RegionalNotes.js';
 import type { MapViewport, MapViewPosition } from './MapViewport.js';
 import { mappedRegions } from './MapRegionalLoader.js';
@@ -38,7 +38,7 @@ interface RegionNavigationOptions {
 /** Switch between the world drawing and a local view of that same map. */
 export class MapRegionNavigation {
   private readonly element: HTMLElement;
-  private readonly selector: HTMLSelectElement;
+  private readonly index: MapRegionIndex;
   private readonly back: HTMLButtonElement;
   private readonly directory: HTMLDetailsElement;
   private readonly exportButton: HTMLElement;
@@ -60,7 +60,7 @@ export class MapRegionNavigation {
     private readonly options: RegionNavigationOptions,
   ) {
     this.element = required(panel, '.map-region-navigation');
-    this.selector = required(this.element, 'select') as HTMLSelectElement;
+    this.index = new MapRegionIndex(panel, (id) => this.openRegion(id));
     this.back = required(this.element, 'button') as HTMLButtonElement;
     this.directory = required(panel, '.map-regional-notes') as HTMLDetailsElement;
     this.exportButton = required(panel, '[data-export-image]');
@@ -69,10 +69,6 @@ export class MapRegionNavigation {
     });
     this.guide = required(panel, '.map-first-guide');
     required(this.guide, 'button').onclick = () => this.dismissGuide();
-    this.selector.onchange = () => {
-      if (this.selector.value) void this.enter(this.selector.value);
-      else this.returnToWorld();
-    };
     this.back.onclick = () => this.returnToWorld();
     viewport.stageElement.addEventListener(
       'dblclick',
@@ -115,10 +111,9 @@ export class MapRegionNavigation {
     }
     this.world = { svg, command };
     this.locations = mapRegionLocations(this.viewport.stageElement, command);
-    this.selector.replaceChildren(new Option('进入区域…', ''), ...regions.map(regionOption));
-    this.element.hidden = false;
+    this.index.reset(regions);
     showRegionEntrances(this.viewport.stageElement, this.locations);
-    if (!this.guideSeen) this.showGuide('滚轮放大可发现附近笔记，点击笔记图标打开原文。');
+    if (!this.guideSeen) this.showGuide('点区域名进入，放大查看附近笔记。');
   }
 
   clear(): void {
@@ -133,6 +128,7 @@ export class MapRegionNavigation {
     this.worldPosition = undefined;
     this.directories.setPages([]);
     this.guide.hidden = true;
+    this.index.reset([]);
     this.element.hidden = true;
     this.back.hidden = true;
     this.renderNotes([]);
@@ -203,9 +199,8 @@ export class MapRegionNavigation {
     }
   }
 
-  private openRegion(regionId: string): void {
-    this.selector.value = regionId;
-    if (this.selector.value) void this.enter(regionId);
+  openRegion(regionId: string): void {
+    void this.enter(regionId);
   }
 
   private showGuide(text: string): void {
@@ -220,7 +215,7 @@ export class MapRegionNavigation {
 
   private async enter(regionId: string): Promise<void> {
     const world = this.world;
-    const name = this.selector.selectedOptions[0]?.textContent;
+    const name = this.index.name(regionId);
     if (!world || !name) return;
     this.cancelExploration();
     this.worldPosition ??= this.viewport.viewPosition();
@@ -228,6 +223,8 @@ export class MapRegionNavigation {
     this.controller?.abort();
     const controller = new AbortController();
     this.controller = controller;
+    this.element.hidden = false;
+    required(this.element, '.map-current-region').textContent = name;
     this.back.hidden = false;
     this.viewport.setLoading(true);
     this.options.say(`正在读取「${name}」的目录和引用……`);
@@ -238,6 +235,7 @@ export class MapRegionNavigation {
           : await this.options.load(world.command, regionId, controller.signal);
       if (controller.signal.aborted) return;
       if (!result.regionalFrame) throw new Error('Missing regional frame');
+      this.index.visited(regionId);
       this.lastRegion = { id: regionId, result };
       this.viewport.show(result.svg);
       this.viewport.focusRegion(result.regionalFrame);
@@ -269,11 +267,12 @@ export class MapRegionNavigation {
     this.worldPosition = undefined;
     this.directories.setPages([]);
     this.options.onDrawingChange();
-    this.selector.value = '';
+    this.element.hidden = true;
+    this.index.current = undefined;
     this.back.hidden = true;
     this.renderNotes([]);
     this.updateExportLabel(false);
-    if (focus) this.selector.focus({ preventScroll: true });
+    if (focus) this.index.trigger.focus({ preventScroll: true });
     this.options.say('正在查看地图总览');
   }
 
@@ -306,8 +305,4 @@ export class MapRegionNavigation {
       }),
     );
   }
-}
-
-function regionOption({ id, name }: SemanticRegion): HTMLOptionElement {
-  return new Option(name, id);
 }

@@ -584,7 +584,7 @@ try {
   await page.locator('.map-toggle').click();
   await page
     .locator('.map-status')
-    .filter({ hasText: /8417 篇笔记/ })
+    .filter({ hasText: /^(已生成|已从缓存加载) · 8417 篇笔记/ })
     .waitFor();
   await verifyZoomDiscovery(page, notebooks[0], path.join(root, 'dist/dev/large-map-scroll.png'));
   assert.deepEqual(errors, []);
@@ -625,7 +625,7 @@ try {
       assert.ok(fits, 'One-line map header and touch targets fit at 320px');
       const reference = panel.locator('.map-reference-actions');
       const legend = reference.locator('summary');
-      const atlas = reference.locator('button');
+      const atlas = reference.locator('[data-open-atlas]');
       const [legendBox, atlasBox] = await Promise.all([legend.boundingBox(), atlas.boundingBox()]);
       assert.ok(
         legendBox && atlasBox && Math.abs(legendBox.y - atlasBox.y) < 0.5,
@@ -635,9 +635,7 @@ try {
       for (const target of [
         legend,
         atlas,
-        panel.locator('.map-region-navigation select'),
-        panel.locator('[data-reading-route]'),
-        panel.locator('details.map-chronicle:not([hidden]) summary'),
+        panel.locator('[data-region-index]'),
         ...(await panel.locator('.map-zoom button').all()),
       ]) {
         const box = await target.boundingBox();
@@ -647,7 +645,7 @@ try {
         );
       }
       await legend.click();
-      assert.ok(await reference.locator('svg').isVisible());
+      assert.ok(await reference.locator('.map-legend-content svg').isVisible());
       assert.ok(await atlas.isVisible());
       await legend.click();
       await panel.screenshot({

@@ -18,7 +18,7 @@ export async function verifyMapReadingRoute(page: Page, fixture: RouteFixture): 
   const list = panel.getByRole('list', { name: '沿途站点' });
   const routeButton = panel.getByRole('button', { name: '阅读路线', exact: true });
   const exitButton = panel.getByRole('button', { name: '退出路线', exact: true });
-  const region = panel.getByRole('combobox', { name: '探索区域' });
+  const region = panel.locator('[data-region-index]');
   const viewBox = () => stage.locator('.map-canvas > svg').getAttribute('viewBox');
   const original = await viewBox();
   const writes = await page.evaluate(() => ({ ...Reflect.get(window, '__mapWrites') }));
@@ -64,6 +64,7 @@ export async function verifyMapReadingRoute(page: Page, fixture: RouteFixture): 
     );
   };
 
+  await panel.locator('.map-actions summary').click();
   await routeButton.click();
   await selector.selectOption(fixture.world.at(-1)!);
   await panel.getByText('这篇笔记没有指向当前地图其他聚落的引用。', { exact: true }).waitFor();
@@ -82,8 +83,10 @@ export async function verifyMapReadingRoute(page: Page, fixture: RouteFixture): 
   assert.equal(await stops.count(), 0);
   assert.equal(await viewBox(), original);
 
-  await region.selectOption(fixture.regionId);
+  await region.click();
+  await panel.locator(`[data-region-id="${fixture.regionId}"]`).click();
   await stage.locator('.map-regional-town').first().waitFor();
+  await panel.locator('.map-actions summary').click();
   await routeButton.click();
   assert.ok(
     !(

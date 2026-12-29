@@ -90,3 +90,74 @@
     max-height: 12rem;
   }
 }
+
+/* Searchable region directory */
+.region-index {
+  width: min(390px, calc(100vw - 24px));
+  padding: 16px;
+  background: var(--map-control-paper);
+  border: 1px solid var(--map-control-line);
+  border-radius: 16px;
+  color: var(--map-control-ink);
+  color-scheme: light;
+  box-shadow: 0 16px 60px #1c132355;
+}
+.region-index::backdrop {
+  background: #19172488;
+}
+.region-index-head,
+.region-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.region-index-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+.region-index input {
+  width: 100%;
+  margin: 12px 0 6px;
+  padding: 10px;
+  min-height: 44px;
+  background: #fffaf0;
+  color: inherit;
+  border: 1px solid #b7a482;
+  border-radius: 8px;
+  font-size: 16px;
+}
+.region-index small {
+  font-size: 12px;
+  color: #715639;
+}
+.region-options {
+  margin-top: 8px;
+  max-height: min(46dvh, 380px);
+  overflow: auto;
+}
+.region-options button {
+  width: 100%;
+  padding: 10px;
+  min-height: 46px;
+  border: 0;
+  border-bottom: 1px solid #98785342;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+}
+.region-options button span {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.region-options small {
+  flex: none;
+}
+.region-options button:is(:hover, [aria-current], :focus-visible) {
+  background: var(--map-control-active);
+}
+.region-index :is(input, button):focus-visible {
+  outline: 2px solid #72552e;
+  outline-offset: -2px;
+}

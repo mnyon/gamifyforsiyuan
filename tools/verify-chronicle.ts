@@ -121,7 +121,7 @@ try {
       () => {
         const details = document
           .querySelector('#gamify-for-siyuan-view')
-          ?.shadowRoot?.querySelector<HTMLDetailsElement>('.map-chronicle');
+          ?.shadowRoot?.querySelector<HTMLDetailsElement>('[data-open-atlas]');
         return !!details && !details.hidden;
       },
       undefined,
@@ -154,7 +154,7 @@ try {
           hasSvg: Boolean(view?.mapPanel?.lastSvg),
           hasSnapshot: Boolean(view?.mapPanel?.snapshot),
           status: root?.querySelector<HTMLElement>('.map-status')?.textContent,
-          chronicleHidden: root?.querySelector<HTMLDetailsElement>('.map-chronicle')?.hidden,
+          chronicleHidden: root?.querySelector<HTMLDetailsElement>('[data-open-atlas]')?.hidden,
         };
       }),
     );
@@ -170,46 +170,29 @@ try {
     ).__chronicleView;
     await view.mapPanel.open();
   });
-  const result = await page.evaluate(() => {
-    const root = document.querySelector('#gamify-for-siyuan-view')?.shadowRoot;
-    const details = root?.querySelector<HTMLDetailsElement>('.map-chronicle');
-    const summary = root?.querySelector<HTMLElement>('.map-chronicle-summary')?.textContent ?? '';
-    const paragraphs = [
-      ...(root?.querySelectorAll<HTMLElement>('.map-chronicle-body p') ?? []),
-    ].map((item) => item.textContent ?? '');
-    const svg = root?.querySelector<SVGSVGElement>('.map-canvas > svg')?.outerHTML ?? '';
-    return {
-      hidden: details?.hidden ?? true,
-      open: details?.open ?? false,
-      summary,
-      paragraphs,
-      svgContainsSummary: Boolean(summary && svg.includes(summary)),
-    };
-  });
-  assert.equal(result.hidden, false);
-  assert.equal(result.open, false);
-  assert.ok(result.summary.length > 0);
-  assert.ok(result.paragraphs.length >= 2 && result.paragraphs.length <= 3);
-  assert.equal(result.svgContainsSummary, false);
-  await page.evaluate(() => {
-    const details = document
-      .querySelector('#gamify-for-siyuan-view')
-      ?.shadowRoot?.querySelector<HTMLDetailsElement>('.map-chronicle');
-    if (details) details.open = true;
-  });
+  const book = page.getByRole('dialog', { name: '世界志' });
+  assert.equal(await book.isVisible(), false);
+  await page.locator('[data-open-atlas]').click();
+  await book.waitFor();
+  const summary = await book.locator('.map-atlas-summary').innerText();
+  const paragraphs = await book
+    .locator('.map-atlas-spread section p:not(.map-atlas-summary)')
+    .allTextContents();
+  assert.ok(summary.length > 0);
+  assert.ok(paragraphs.length >= 2 && paragraphs.length <= 3);
   assert.equal(
-    await page.evaluate(
-      () =>
-        document
-          .querySelector('#gamify-for-siyuan-view')
-          ?.shadowRoot?.querySelector<HTMLDetailsElement>('.map-chronicle')?.open,
-    ),
-    true,
+    await page
+      .locator('.map-canvas > svg')
+      .evaluate((el, text) => el.outerHTML.includes(text), summary),
+    false,
   );
+  await page.keyboard.press('Escape');
+  assert.equal(await book.isVisible(), false);
+  assert.ok(await page.locator('[data-open-atlas]').evaluate((el) => el.matches(':focus')));
   assert.deepEqual(errors, []);
   console.log('Chronicle UI passed');
-  console.log(result.summary);
-  console.log(result.paragraphs.join('\n'));
+  console.log(summary);
+  console.log(paragraphs.join('\n'));
   await context.close();
 } finally {
   await browser.close();

@@ -48,15 +48,16 @@ export class MapAtlasView {
   constructor(
     panel: HTMLElement,
     private readonly loader: MapRegionalLoader,
+    private readonly enterRegion: (id: string) => void,
   ) {
     this.dialog.className = 'map-atlas';
     this.dialog.setAttribute('aria-labelledby', 'map-atlas-heading');
     this.dialog.innerHTML = `
       <header>
-        <h3 id="map-atlas-heading">羊皮纸地图册</h3>
+        <h3 id="map-atlas-heading">世界志</h3>
         <button type="button" class="secondary" data-return>返回地图</button>
       </header>
-      <nav aria-label="翻阅地图册">
+      <nav aria-label="翻阅世界志">
         <div class="map-atlas-turn">
           <label>目录 <select></select></label>
           <button type="button" class="secondary" data-previous>上一页</button>
@@ -128,7 +129,7 @@ export class MapAtlasView {
     this.folios.set(0, {
       title: OVERVIEW,
       svg: world.svg,
-      heading: world.chronicle ? '世界志' : undefined,
+      heading: world.chronicle ? '卷首记' : undefined,
       summary: world.chronicle?.summary,
       paragraphs: world.chronicle?.paragraphs,
     });
@@ -151,7 +152,21 @@ export class MapAtlasView {
 
   private show(folio: AtlasFolio): void {
     this.imageUrl = URL.createObjectURL(new Blob([folio.svg], { type: 'image/svg+xml' }));
-    this.page.append(renderAtlasFolio(folio, this.imageUrl));
+    const article = renderAtlasFolio(folio, this.imageUrl);
+    const region = this.regions[this.index - 1];
+    if (region && this.edition === this.current) {
+      const visit = document.createElement('button');
+      visit.type = 'button';
+      visit.className = 'map-control atlas-visit';
+      visit.textContent = '在地图上探索「' + region.name + '」';
+      visit.onclick = () => {
+        const active = this.edition === this.current;
+        this.close();
+        if (active) this.enterRegion(region.id);
+      };
+      article.append(visit);
+    }
+    this.page.append(article);
     this.status.textContent = '';
     this.updateCollected();
   }
@@ -215,7 +230,7 @@ export class MapAtlasView {
     if (!edition) return;
     const pages = [...this.folios].sort(([a], [b]) => a - b).map(([, folio]) => folio);
     const worldTitle = edition.chronicle?.title ?? edition.title;
-    const title = worldTitle ? `${worldTitle} · 羊皮纸地图册` : '羊皮纸地图册';
+    const title = worldTitle ? `${worldTitle} · 世界志` : '世界志';
     try {
       downloadMapFile(createAtlasFile(title, pages, this.clouds.checked), 'note-world-atlas.html');
       this.status.textContent = `已导出 ${pages.length} 页地图册。`;

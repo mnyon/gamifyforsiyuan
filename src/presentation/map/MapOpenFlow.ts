@@ -52,7 +52,6 @@ export interface MapOpenFlowOptions {
   hideFilters(): void;
   setLoading(value: boolean): void;
   clear(): void;
-  clearChronicle(): void;
   scheduleRefresh(plan: MapRefreshPlan): void;
   markRefreshed(): void;
 }
@@ -273,7 +272,6 @@ export class MapOpenFlow {
       });
       if (!atlas.pages.length) {
         options.clear();
-        options.clearChronicle();
         options.setLoading(false);
         options.setAtlas(undefined);
         options.hideFilters();
@@ -449,7 +447,6 @@ export class MapOpenFlow {
         return;
       }
       options.clear();
-      options.clearChronicle();
       options.setLoading(false);
       options.say(mapErrorMessage(error, { phase }));
     }
