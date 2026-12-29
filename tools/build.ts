@@ -155,4 +155,5 @@ if (!process.argv.includes('--skip-package')) {
     Buffer.concat([...chunks, directory, end]),
   );
 }
+if (!testBuild && !process.argv.includes('--skip-package')) await import('./studio/build.js');
 console.log(`Built ${out}`);

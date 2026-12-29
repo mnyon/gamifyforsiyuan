@@ -4,7 +4,7 @@
  * Builds the character card, settings, scene entries and feature slots, then
  * exposes narrow update methods consumed by the plugin composition root.
  */
-import { LocalWorldHistory } from '../features/world/adapters/LocalWorldHistory.js';
+import { mountWorldContent } from './WorldContent.js';
 import { required } from './elements.js';
 import { ConnectionSettings } from './ConnectionSettings.js';
 import { CafeSettings } from './CafeSettings.js';
@@ -183,7 +183,10 @@ export class GamifyView {
         this.renderCardSection(open);
       },
     );
-    const history = new LocalWorldHistory(landscapeScope ?? 'preview');
+    const { history, inspiration } = mountWorldContent(
+      landscapeScope ?? 'preview',
+      this.cafeSettings?.element,
+    );
     this.mapPanel = new MapPanel(
       this.root,
       this,
@@ -204,12 +207,7 @@ export class GamifyView {
     );
     if (story) {
       this.storyRoom = new StoryRoom(this.root, story, {
-        inspiration: {
-          history: () => {
-            const state = history.read();
-            return state.paused ? [] : state.entries;
-          },
-        },
+        inspiration,
         cafeJournal,
         cafeMemory,
         cafeReactionLog,

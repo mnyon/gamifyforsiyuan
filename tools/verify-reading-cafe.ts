@@ -565,6 +565,54 @@ export async function verifyReadingCafe(
   await room.getByRole('button', { name: '这次联想不合适' }).click();
   await room.getByText('她把这张纸收了起来。').waitFor();
   await room.getByRole('button', { name: '出门' }).click();
+  await page.getByRole('button', { name: '连接设置' }).click();
+  const shelf = page.locator('.pack-shelf');
+  await shelf.locator('summary').click();
+  const addPack = async (value: unknown) =>
+    shelf.locator('input').setInputFiles({
+      name: 'pack.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(value)),
+    });
+  await addPack({ version: 2 });
+  await shelf.getByText(/格式不兼容/).waitFor();
+  await addPack({
+    kind: 'vast-soul',
+    version: 1,
+    name: '虚构故事',
+    beats: [{ theme: 'threads', action: '她摊开地图。', words: '两座桥之间有一条河。' }],
+  });
+  await shelf.getByRole('button', { name: '启用' }).click();
+  await shelf.getByRole('button', { name: '停用' }).waitFor();
+  await shelf.locator('section summary').click();
+  await shelf.screenshot({ path: path.join(previewDirectory, 'story-pack.png') });
+  await page.getByRole('button', { name: '连接设置' }).click();
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'verify-pack:cafe-journal',
+      JSON.stringify({
+        version: 1,
+        visits: [
+          {
+            id: 'previous',
+            startedAt: Date.now() - 86400000,
+            entries: [{ kind: 'action', id: 'previous-entry', text: '落雨。' }],
+          },
+        ],
+      }),
+    ),
+  );
+  await remount('verify-pack');
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await room.getByText('两座桥之间有一条河。').waitFor();
+  await room.getByRole('button', { name: '出门' }).click();
+  await page.getByRole('button', { name: '连接设置' }).click();
+  await shelf.locator('summary').first().click();
+  await shelf.getByRole('button', { name: '停用' }).click();
+  await shelf.getByRole('button', { name: '移除' }).click();
+  await shelf.getByRole('button', { name: '确认移除' }).click();
+  await shelf.getByText('尚未导入作品。').waitFor();
+  await page.getByRole('button', { name: '连接设置' }).click();
   await remount('verify-reading-cafe-empty');
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   assert.equal(await room.getByRole('button', { name: '去看看这一页' }).count(), 0);

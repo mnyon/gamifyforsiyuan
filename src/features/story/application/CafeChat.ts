@@ -177,7 +177,13 @@ export class CafeChat {
       } catch {
         /* A damaged optional index does not block visits. */
       }
-      const decision = decideCafeMoment(priorVisits, samples, now, preferences);
+      const decision = decideCafeMoment(
+        priorVisits,
+        samples,
+        now,
+        preferences,
+        this.deps.inspiration.packs?.(),
+      );
       if (decision) {
         await this.record(decision.entries);
         this.decision = decision;

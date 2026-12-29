@@ -22,6 +22,8 @@
     "verify:semantic": "node --import tsx tools/verify-semantic-layout.ts",
     "verify:map": "node --import tsx tools/verify-map-open.ts",
     "chronicle:editor": "node --import tsx tools/chronicle-editor-server.ts",
+    "studio:build": "node --import tsx tools/studio/build.ts",
+    "verify:studio": "node --import tsx tools/studio/verify.ts",
     "story:editor": "node --import tsx tools/story-editor-server.ts",
     "character:preview": "node --import tsx tools/character-preview-server.ts",
     "art:convert": "node --import tsx tools/art-convert.ts",

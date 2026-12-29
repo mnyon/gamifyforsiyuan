@@ -1,3 +1,4 @@
+import type { StoryPack, Theme } from '../domain/StoryPack.js';
 import type { CafeVisit, CafeEntry } from './CafeJournal.js';
 import type { CafePreferences } from './CafeChatPorts.js';
 
@@ -13,6 +14,7 @@ export interface WorldSample {
 }
 export interface CafeInspiration {
   history(): readonly WorldSample[];
+  packs?(): readonly StoryPack[];
 }
 export type Cadence = 'quiet' | 'natural' | 'lively';
 export const hours = 3600000;
@@ -21,7 +23,7 @@ export const storyTitles: Record<string, string> = {
   'moment:press': '书页间的叶子',
   'moment:margin': '余下的空白',
 };
-type Theme = 'threads' | 'press' | 'margin';
+
 interface Candidate {
   theme: Theme;
   priority: number;
@@ -91,6 +93,7 @@ export function decideCafeMoment(
   samples: readonly WorldSample[],
   now: number,
   prefs: CafePreferences,
+  packs: readonly StoryPack[] = [],
 ): CafeDecision | undefined {
   if (
     !prefs.shareMemory ||
@@ -122,9 +125,16 @@ export function decideCafeMoment(
         return [];
       if (previous && previous.startedAt >= at) return [];
       if (previous && now - previous.startedAt < 72 * hours) return [];
-      const stage = prior.length % stories[theme].length;
+      const custom = packs.flatMap((pack) =>
+        pack.beats.filter((b) => b.theme === theme).map((beat) => ({ name: pack.name, beat })),
+      );
+      const stage = prior.length % (custom.length || stories[theme].length);
       if (previous && now - previous.startedAt < 14 * 24 * hours) candidate.priority += 2;
-      const [action, words] = stories[theme][stage];
+      const selected = custom[stage];
+      const [action, words] = selected
+        ? [selected.beat.action, selected.beat.words]
+        : stories[theme][stage];
+      if (selected) candidate.reason += ' 内容包「' + selected.name + '」。';
       if (
         history.some(
           (v) => now - v.startedAt < 28 * 24 * hours && v.entries.some((e) => e.text === words),

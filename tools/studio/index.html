@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  />
+  <title>窗边拾句 · Vast Soul</title>
+  <style>
+    /* styles */
+  </style>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 46 40" aria-hidden="true">
+          <path fill="#35655b" d="M3 8h32l8 21H8z" />
+          <path fill="#dfb669" d="M10 29h32v4H11zM14 11h2l6 18h-2z" />
+          <path fill="#f9e3b6" d="M27 12l2 5 6 2-5 2-1 5-3-5-6-2 5-2z" />
+          <path fill="#b74a54" d="M30 30h5v9l-3-2-2 2z" /></svg
+        ><span>窗边拾句<small>VAST SOUL</small></span>
+      </div>
+      <nav>
+        <button id="backup">备份草稿</button><button id="restore">导入文件</button
+        ><input id="file" hidden type="file" accept=".json,application/json" /><button
+          id="publish"
+          class="solid"
+        >
+          导出内容包
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <div>
+          <small>创作手记 / 本机离线</small
+          ><input id="title" maxlength="48" aria-label="作品名" placeholder="给作品起个名字" />
+        </div>
+        <div role="status" id="status"></div>
+      </section>
+      <div class="layout">
+        <aside>
+          <button class="new" id="add">＋ 记下一个碎片</button
+          ><input type="search" placeholder="查找碎片" aria-label="查找碎片" id="search" />
+          <div id="list"></div>
+        </aside>
+        <section class="paper">
+          <div class="top"><small id="number"></small><button id="duplicate">另存一份</button></div>
+          <label
+            >先写下这一句<textarea
+              id="words"
+              rows="4"
+              maxlength="280"
+              placeholder="想起什么就写什么，半句话也可以。"
+            ></textarea>
+          </label>
+          <details id="compose">
+            <summary>编排这一幕</summary>
+            <label
+              >适合出现的时刻<select id="theme">
+                <option value="">还没想好</option>
+              </select></label
+            >
+            <label
+              >她在做什么<textarea
+                id="action"
+                rows="2"
+                maxlength="120"
+                placeholder="她把折好的纸船放在杯碟旁。"
+              ></textarea>
+            </label>
+            <label class="check"><input id="include" type="checkbox" /> 收入本次内容包</label>
+          </details>
+          <div class="bottom">
+            <button id="up">上移</button><button id="down">下移</button
+            ><button id="remove">删除碎片</button>
+          </div>
+        </section>
+        <section class="preview">
+          <small>✦　窗边试读</small>
+          <svg
+            viewBox="0 0 240 132"
+            role="img"
+            aria-label="窗外的山丘与桌上的信笺"
+            shape-rendering="crispEdges"
+          >
+            <path fill="#393952" d="M0 0h240v132H0z" />
+            <path fill="#756384" d="M0 45h30V35h13v6h45v12h20v12h60V45h26V35h46v77H0z" />
+            <circle fill="#ffdc92" cx="174" cy="30" r="15" />
+            <path fill="#24283d" d="M0 48l60 24 43-12 54 17 64-32 19 12v60H0z" />
+            <path
+              stroke="#f6c378"
+              stroke-width="4"
+              d="M55 80h5m4 0h4m45 4h9m45-8h4m5 0h5m26-11h5M93 28h3M31 20h3"
+            />
+            <path
+              fill="#2a1d27"
+              d="M8 0h9v110H8zm66 0h5v110h-5zm80 0h5v110h-5zm67 0h8v110h-8zM0 53h240v5H0z"
+            />
+            <path fill="#ab6a4b" d="M0 97h240v35H0z" />
+            <path fill="#774337" d="M0 104h240v4H0zM0 122h240v2H0z" />
+            <path fill="#f4d9a3" d="M97 106l78-5 20 18-88 7z" />
+            <path fill="#487969" d="M45 80h38l-5 29H50z" />
+            <path fill="none" stroke="#487969" stroke-width="5" d="M80 85h10v15H80" />
+            <path stroke="#fff0d6" stroke-width="2" fill="none" d="M58 75l-4-9 4-8m10 16-3-6 3-7" />
+            <path stroke="#5c3833" stroke-width="3" d="M124 112l64-23" />
+          </svg>
+          <div id="condition"></div>
+          <p id="stage"></p>
+          <blockquote id="line"></blockquote>
+        </section>
+      </div>
+      <footer>
+        草稿只保存在当前浏览器。移动文件、换设备或清理浏览器前，请备份草稿。导出仅包含勾选的时刻。
+      </footer>
+    </main>
+    <script>
+      /* studio */
+    </script>
+  </body>
+</html>
