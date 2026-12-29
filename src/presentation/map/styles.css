@@ -526,3 +526,14 @@ details[open] > .map-control {
   inset: 0;
   border-radius: 0;
 }
+
+.map-story-card .story-follow {
+  margin-inline-start: 6px;
+  border-style: dashed;
+}
+.map-reading-route-result li small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 0 7px 5px;
+}

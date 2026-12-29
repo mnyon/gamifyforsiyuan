@@ -33,6 +33,23 @@ export class MapReadingRoute {
   private places = new Map<string, ReadingRoutePlace>();
   private notebooks: readonly string[] = [];
   private controller?: AbortController;
+  private invitation?: { id: string; accept: () => void };
+  /** Previewing a path is not a visit. Accept only on a successful open of its source. */
+  follow(pageId: string, accept: () => void) {
+    if (!this.svg || !this.places.has(pageId)) return false;
+    this.setActive(true);
+    this.options.onToggle();
+    this.selector.value = pageId;
+    this.selector.focus();
+    void this.plan(pageId, { id: pageId, accept });
+    return true;
+  }
+  opened(pageId: string) {
+    if (!this.invitation || this.invitation.id !== pageId) return;
+    const { accept } = this.invitation;
+    this.invitation = undefined;
+    accept();
+  }
 
   constructor(
     private readonly panel: HTMLElement,
@@ -106,6 +123,7 @@ export class MapReadingRoute {
   }
 
   private clearRoute(): void {
+    this.invitation = undefined;
     this.controller?.abort();
     this.controller = undefined;
     this.layer?.remove();
@@ -114,7 +132,10 @@ export class MapReadingRoute {
     this.status.textContent = '';
   }
 
-  private async plan(pageId: string): Promise<void> {
+  private async plan(
+    pageId: string,
+    invitation?: { id: string; accept: () => void },
+  ): Promise<void> {
     this.clearRoute();
     const svg = this.svg;
     if (!this.active || !svg || !this.places.has(pageId)) {
@@ -133,6 +154,7 @@ export class MapReadingRoute {
         this.status.textContent = '这篇笔记没有指向当前地图其他聚落的引用。';
         return;
       }
+      this.invitation = invitation;
       const { layer, badges } = drawReadingRoute(svg, stations);
       this.layer = layer;
       this.options.fitRoute([...stations, ...badges]);
@@ -149,10 +171,20 @@ export class MapReadingRoute {
               this.status.textContent = '暂时无法打开这篇笔记。';
           };
           item.append(button);
+          if (index > 0) {
+            const note = document.createElement('small');
+            const edge = links.find(
+              (l) => l.sourceId === stations[index - 1].pageId && l.targetId === station.pageId,
+            );
+            note.textContent = edge?.directCount ? '上页引用了这篇笔记' : '上页引用了这里的内容块';
+            item.append(note);
+          }
           return item;
         }),
       );
-      this.status.textContent = '虚线表示笔记引用，从起点按编号阅读。';
+      this.status.textContent = invitation
+        ? '她把书签放在第一站。打开起点后，沿着虚线走走吧。'
+        : '虚线表示笔记引用，从起点按编号阅读。';
     } catch {
       if (!controller.signal.aborted) {
         this.selector.value = '';

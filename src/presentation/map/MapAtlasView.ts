@@ -2,7 +2,7 @@
  * Opens a read-only edition of the current map. Regional pages are generated on
  * demand and belong to this dialog's session, along with its export selection.
  */
-import { mountHistory } from './MapHistory.js';
+import { mountHistory, mountTravelNotes, type TravelNotes } from './MapHistory.js';
 import type { WorldChronicle } from '../../features/world/application/chronicle/RenderWorldChronicle.js';
 import type { SemanticRegion } from '../../features/world/application/semantics/WorldSemantics.js';
 import type { NoteAtlas } from '../../features/world/domain/NoteAtlas.js';
@@ -51,6 +51,7 @@ export class MapAtlasView {
     private readonly loader: MapRegionalLoader,
     private readonly enterRegion: (id: string) => void,
     history?: import('../../features/world/adapters/LocalWorldHistory.js').LocalWorldHistory,
+    notes?: TravelNotes,
   ) {
     this.dialog.className = 'map-atlas';
     this.dialog.setAttribute('aria-labelledby', 'map-atlas-heading');
@@ -75,6 +76,7 @@ export class MapAtlasView {
       <button type="button" class="secondary" data-retry hidden>重试区域页</button>
       <div class="map-atlas-page"></div>`;
     panel.append(this.dialog);
+    if (notes) mountTravelNotes(this.dialog, notes);
     if (history) mountHistory(this.dialog, history);
     this.trigger = panel.querySelector<HTMLButtonElement>('[data-open-atlas]')!;
     this.contents = required(this.dialog, 'select');

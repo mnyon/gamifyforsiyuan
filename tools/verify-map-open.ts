@@ -11,7 +11,7 @@ import { verifyMapReadingRoute } from './verify-map-reading-route.js';
 import { verifyMapEvolution } from './verify-map-evolution.js';
 import { verifyIslandAtlas, verifyMapAtlas } from './verify-map-atlas.js';
 import { verifyReadingCafe } from './verify-reading-cafe.js';
-import { verifyReadingMap } from './verify-reading-map.js';
+import { verifyReadingMap, verifyGuidedRoute } from './verify-reading-map.js';
 import { verifyConnectionOnboarding } from './verify-connection-onboarding.js';
 import { verifyEmptyLibrary, verifySingleNoteLibrary } from './verify-story-small-library.js';
 import type {
@@ -540,6 +540,7 @@ try {
     .locator('.map-panel')
     .getByRole('button', { name: '返回大陆总览', exact: true })
     .click();
+  await verifyGuidedRoute(page, path.join(root, 'dist/dev'), worldRoute[0]);
   await verifyMapReadingRoute(page, {
     world: worldRoute,
     regional: regionalRoute,

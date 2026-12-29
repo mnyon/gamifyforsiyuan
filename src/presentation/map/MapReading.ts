@@ -34,6 +34,7 @@ export class MapReading {
     private readonly openNote: (pageId: string) => boolean,
     private readonly say?: (message: string) => void,
     private readonly narrator?: Pick<CafeMapNarrator, 'lineFor'>,
+    private readonly follow?: (id: string, accept: () => void) => boolean,
   ) {
     this.card.className = 'map-story-card map-reading-card';
     this.card.hidden = true;
@@ -177,6 +178,8 @@ export class MapReading {
     open.textContent = '去读这一页';
     open.onclick = () => {
       open.disabled = true;
+      const guide = this.card.querySelector<HTMLButtonElement>('.story-follow');
+      if (guide) guide.disabled = true;
       let opened = false;
       try {
         opened = this.openNote(presence.item.pageId);
@@ -185,6 +188,7 @@ export class MapReading {
       }
       if (!opened) {
         status.textContent = '这一页暂时打不开了。';
+        if (guide) guide.disabled = false;
         open.disabled = false;
         return;
       }
@@ -195,11 +199,38 @@ export class MapReading {
         },
         () => {
           status.textContent = '已打开笔记。这次邀约暂时没能记下来。';
+          if (guide) guide.disabled = false;
           open.disabled = false;
         },
       );
     };
-    this.card.append(speaker, line, copy, open, status);
+    this.card.append(speaker, line, copy, open);
+    const outgoing = this.semantics?.routes.filter(
+      (route) =>
+        route.kind === 'reference' &&
+        route.sourcePageId === presence.item.pageId &&
+        route.targetPageId !== presence.item.pageId,
+    );
+    if (this.follow && outgoing?.length) {
+      const guide = document.createElement('button');
+      guide.type = 'button';
+      guide.className = 'map-control story-follow';
+      guide.textContent = '沿着她的书签走';
+      guide.onclick = () => {
+        const started = this.follow?.(presence.item.pageId, () => {
+          void this.director.consumeMap(presence.characterId, presence.item.pageId).then(
+            () => {
+              this.say?.('已记下这次阅读邀约。');
+              if (this.stage && this.semantics) void this.show(this.stage, this.semantics);
+            },
+            () => this.say?.('已打开笔记。这次邀约暂时没能记下来。'),
+          );
+        });
+        if (!started) status.textContent = '当前视野没有可走的路线。';
+      };
+      this.card.append(guide);
+    }
+    this.card.append(status);
     this.card.hidden = false;
     this.activeTrigger = trigger;
     trigger.setAttribute('aria-expanded', 'true');

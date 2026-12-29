@@ -613,6 +613,24 @@ export async function verifyReadingCafe(
   await shelf.getByRole('button', { name: '确认移除' }).click();
   await shelf.getByText('尚未导入作品。').waitFor();
   await page.getByRole('button', { name: '连接设置' }).click();
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  const keepsake = room.getByRole('button', { name: '翻看绿线轴的手记' });
+  await keepsake.click();
+  await room.locator('.window-journal').getByText('两座桥之间有一条河。').waitFor();
+  await room.screenshot({ path: path.join(previewDirectory, 'cafe-keepsake.png') });
+  await room.getByRole('button', { name: '出门' }).click();
+  await page.locator('.map-toggle').click();
+  await page.getByRole('button', { name: '世界志', exact: true }).click();
+  await page.locator('.travel-notes summary').click();
+  await page
+    .locator('.travel-notes')
+    .getByText(/两座桥之间有一条河/)
+    .waitFor();
+  await page
+    .locator('.map-atlas')
+    .screenshot({ path: path.join(previewDirectory, 'travel-notes.png') });
+  await page.keyboard.press('Escape');
+  await page.locator('.map-panel [data-close]').click();
   await remount('verify-reading-cafe-empty');
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   assert.equal(await room.getByRole('button', { name: '去看看这一页' }).count(), 0);

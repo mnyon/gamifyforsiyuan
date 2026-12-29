@@ -60,3 +60,16 @@ test('the journal omits private player entries, legacy chat and unrelated action
   ]);
   assert.deepEqual(windowPages(visits, 'now', { ...enabled, shareReadingWindow: false }), []);
 });
+
+test('past story moments leave one kind of keepsake while hidden reading history leaves nothing', () => {
+  const visits = [
+    visit('1', 1, '小桥', 'threads'),
+    visit('2', 2, '叶子', 'press'),
+    visit('3', 3, '纸船', 'margin'),
+  ];
+  assert.deepEqual(
+    windowPages(visits, 'now', enabled).map((p) => p.keepsake),
+    ['margin', 'press', 'threads'],
+  );
+  assert.deepEqual(windowPages(visits, 'now', { ...enabled, shareReadingWindow: false }), []);
+});

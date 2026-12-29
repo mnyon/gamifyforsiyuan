@@ -1,4 +1,5 @@
 import type { WindowPage } from '../application/WindowJournal.js';
+import { keepsakeButton } from './CafeKeepsakes.js';
 import { cafeButton } from './CafeEchoStream.js';
 
 const bookArt = `<svg aria-hidden="true" viewBox="0 0 46 36" shape-rendering="crispEdges">
@@ -15,6 +16,7 @@ const bookArt = `<svg aria-hidden="true" viewBox="0 0 46 36" shape-rendering="cr
 export class WindowBook {
   readonly trigger = cafeButton('', () => this.toggle());
   readonly element = document.createElement('section');
+  readonly shelf = document.createElement('div');
   private readonly page = document.createElement('article');
   private readonly older = cafeButton('更早', () => this.turn(this.index + 1));
   private readonly newer = cafeButton('更近', () => this.turn(this.index - 1));
@@ -23,6 +25,7 @@ export class WindowBook {
   private index = 0;
   private enabled = true;
   constructor(private readonly corner: HTMLElement) {
+    this.shelf.className = 'cafe-keepsakes';
     this.trigger.className = 'window-book';
     this.trigger.innerHTML = bookArt + '<span>窗边手记</span>';
     this.trigger.setAttribute('aria-controls', 'window-journal');
@@ -54,11 +57,24 @@ export class WindowBook {
         (p, i) =>
           p.at === this.pages[i].at &&
           p.words === this.pages[i].words &&
-          p.action === this.pages[i].action,
+          p.action === this.pages[i].action &&
+          p.keepsake === this.pages[i].keepsake,
       )
     )
       return;
     this.pages = pages;
+    const seen = new Set<string>();
+    this.shelf.replaceChildren();
+    for (const [index, page] of pages.entries()) {
+      if (!page.keepsake || seen.has(page.keepsake)) continue;
+      seen.add(page.keepsake);
+      const control = keepsakeButton(page.keepsake, () => {
+        if (this.element.hidden) this.toggle();
+        this.turn(index);
+        this.page.focus({ preventScroll: true });
+      });
+      this.shelf.append(control);
+    }
     this.enabled = enabled;
     if (!this.element.hidden)
       this.turn(

@@ -5,6 +5,8 @@ import type { CafePreferences } from './CafeChatPorts.js';
 export interface WindowPage {
   at: number;
   title: string;
+  fromMap?: boolean;
+  keepsake?: 'threads' | 'press' | 'margin';
   action?: string;
   words: string;
 }
@@ -55,6 +57,10 @@ export function windowPages(
       seen.add(entry.text.trim());
       pages.push({
         at: visit.startedAt,
+        ...(opening && moment === 'moment:opened-page' ? { fromMap: true } : {}),
+        ...(opening && moment && Object.hasOwn(storyTitles, moment)
+          ? { keepsake: moment.slice(7) as WindowPage['keepsake'] }
+          : {}),
         title: opening ? titles[moment!] : '桌上的纸条',
         words: entry.text,
         action: opening ? visit.entries.find((e) => e.kind === 'action')?.text : undefined,

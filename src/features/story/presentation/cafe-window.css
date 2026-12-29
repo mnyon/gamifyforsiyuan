@@ -267,3 +267,47 @@
   min-height: 44px;
   color: #f1d1b0;
 }
+
+.cafe-keepsakes {
+  position: absolute;
+  z-index: 3;
+  right: 3%;
+  bottom: 5%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.story-room .cafe-keepsakes button {
+  width: 44px;
+  height: 44px;
+  padding: 5px;
+  background: #2418218a;
+  border: 1px solid #f0c78b65;
+  border-radius: 8px;
+}
+.cafe-keepsakes svg {
+  width: 100%;
+  filter: drop-shadow(1px 3px 1px #160d1a);
+}
+.story-room .cafe-keepsakes button:is(:hover, :focus-visible) {
+  background: #5c3f30;
+  border-color: #ffdb96;
+}
+.cafe-panorama .cafe-keepsakes {
+  flex-direction: row;
+  right: 6%;
+  bottom: 10%;
+}
+@media (max-width: 640px), (max-height: 520px) {
+  .story-room .cafe-keepsakes {
+    right: 2%;
+    bottom: 3%;
+    max-height: calc(100% - 61px);
+    overflow-y: auto;
+    flex-direction: column;
+    scrollbar-width: thin;
+  }
+  .cafe-keepsakes button {
+    flex: none;
+  }
+}

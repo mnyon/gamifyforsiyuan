@@ -33,7 +33,7 @@ export async function verifyMapAtlas(page: Page, directory: string): Promise<voi
   assert.equal(await previous.isDisabled(), true);
   assert.ok(await dialog.getByRole('heading', { name: '卷首记' }).isVisible());
   assert.ok(await dialog.locator('.map-atlas-spread section p').count());
-  const history = dialog.locator('.world-history');
+  const history = dialog.locator('.world-history:not(.travel-notes)');
   await history.locator('summary').click();
   await history.locator('li').first().waitFor();
   assert.ok((await history.locator('li').count()) >= 1);

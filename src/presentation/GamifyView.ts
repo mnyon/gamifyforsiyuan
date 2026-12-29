@@ -183,9 +183,11 @@ export class GamifyView {
         this.renderCardSection(open);
       },
     );
-    const { history, inspiration } = mountWorldContent(
+    const { history, inspiration, notes } = mountWorldContent(
       landscapeScope ?? 'preview',
       this.cafeSettings?.element,
+      cafeJournal,
+      cafePreferences,
     );
     this.mapPanel = new MapPanel(
       this.root,
@@ -204,6 +206,7 @@ export class GamifyView {
       readingDirector,
       history,
       cafeNarrator,
+      notes,
     );
     if (story) {
       this.storyRoom = new StoryRoom(this.root, story, {

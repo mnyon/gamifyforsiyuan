@@ -160,6 +160,9 @@ export class CafeConversation {
     );
     const impression = this.chat.impression;
     this.bookmark.hidden = !impression;
+    this.bookmark.ontoggle = () => {
+      if (this.bookmark.open) this.bookmark.scrollIntoView({ block: 'nearest' });
+    };
     this.bookmark.replaceChildren();
     if (impression) {
       const summary = document.createElement('summary');

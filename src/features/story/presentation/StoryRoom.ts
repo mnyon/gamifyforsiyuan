@@ -295,7 +295,7 @@ export class StoryRoom {
     this.cafeConversation = conversation;
     this.room.classList.add('story-room-conversing', 'story-room-sidebar');
     this.dialogue.setAttribute('aria-label', '窗边此刻');
-    this.scene.append(this.expand, conversation.book.trigger);
+    this.scene.append(this.expand, conversation.book.trigger, conversation.book.shelf);
     for (const svg of this.scene.querySelectorAll('.story-room-background,.story-ambience'))
       svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
     setPanorama(this.room, this.expand, false);
@@ -313,7 +313,6 @@ export class StoryRoom {
     else conversation.restore(focus);
   }
 
-  /** Append a notice live when her corner is visible; otherwise ask the host to queue it. */
   async deliverCafeNotice(pending: { text: string; expression: string }): Promise<boolean> {
     const conversation = this.cafeConversation;
     if (!this.room.open || !conversation || !this.dialogue.contains(conversation.element))
@@ -366,6 +365,7 @@ export class StoryRoom {
     setPanorama(this.room, this.expand, false);
     this.expand.remove();
     this.cafeConversation?.book.trigger.remove();
+    this.cafeConversation?.book.shelf.remove();
     this.room.classList.remove('story-room-conversing');
     this.cafeConversation = undefined;
     this.dialogue.hidden = true;

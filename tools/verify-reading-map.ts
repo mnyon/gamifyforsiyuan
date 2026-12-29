@@ -136,3 +136,46 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
   });
   await panel.locator('[data-close]').click();
 }
+
+export async function verifyGuidedRoute(page: Page, previewDirectory: string, origin: string) {
+  const panel = page.locator('.map-panel');
+  await page.evaluate((id) => {
+    const host = window as unknown as ReadingMapWindow;
+    host.__setReadingMapPresences({
+      'cafe-regular': {
+        characterId: 'cafe-regular',
+        item: {
+          id: 'guide',
+          characterId: 'cafe-regular',
+          pageId: id,
+          reason: 'emotional',
+          score: 0.8,
+        },
+        selectedAt: 3,
+      },
+    });
+  }, origin);
+  await panel.locator('[data-close]').click();
+  await page.locator('.map-toggle').click();
+  const marker = panel.getByRole('button', { name: /查看少女/ });
+  const card = panel.locator('.map-reading-card');
+  const openedNotes = () =>
+    page.evaluate(() => (window as unknown as ReadingMapWindow).__mapOpenedNotes);
+  await marker.click();
+  const guided = card.getByRole('button', { name: '沿着她的书签走' });
+  const beforeRoute = (await openedNotes()).length;
+  await guided.click();
+  await panel.getByText(/她把书签放在第一站/).waitFor();
+  assert.equal((await openedNotes()).length, beforeRoute);
+  await panel.screenshot({ path: path.join(previewDirectory, 'guided-reading.png') });
+  await panel.getByRole('button', { name: '退出路线' }).click();
+  await marker.click();
+  await guided.click();
+  const first = panel.locator('.map-reading-route-result ol button').first();
+  await first.click();
+  await panel.getByText('已记下这次阅读邀约。').waitFor();
+  assert.equal((await openedNotes()).at(-1), origin);
+  await panel.getByRole('button', { name: '退出路线' }).click();
+
+  await page.evaluate(() => (window as unknown as ReadingMapWindow).__setReadingMapPresences({}));
+}

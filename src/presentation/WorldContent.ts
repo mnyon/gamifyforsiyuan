@@ -1,9 +1,16 @@
+import type { ViewOptions } from './types.js';
+import { windowPages } from '../features/story/application/WindowJournal.js';
 import { LocalWorldHistory } from '../features/world/adapters/LocalWorldHistory.js';
 import { LocalStoryPacks } from '../features/story/adapters/LocalStoryPacks.js';
 import { mountPackShelf } from '../features/story/presentation/PackShelf.js';
 import type { CafeInspiration } from '../features/story/application/CafeDirector.js';
 
-export function mountWorldContent(scope: string, settings?: HTMLElement) {
+export function mountWorldContent(
+  scope: string,
+  settings?: HTMLElement,
+  journal?: ViewOptions['cafeJournal'],
+  preferences?: ViewOptions['cafePreferences'],
+) {
   const history = new LocalWorldHistory(scope);
   const library = new LocalStoryPacks(scope);
   if (settings) mountPackShelf(settings, library);
@@ -14,5 +21,13 @@ export function mountWorldContent(scope: string, settings?: HTMLElement) {
     },
     packs: () => library.active(),
   };
-  return { history, inspiration };
+  const notes = () => {
+    if (!preferences || !journal) return [];
+    const access = preferences.read();
+    if (!access.shareMemory || !access.shareReadingWindow) return [];
+    return windowPages(journal.read(), '', access)
+      .filter((p) => p.keepsake || p.fromMap)
+      .slice(0, 12);
+  };
+  return { history, inspiration, notes };
 }

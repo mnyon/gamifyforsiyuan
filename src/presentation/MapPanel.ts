@@ -88,6 +88,7 @@ export class MapPanel {
     readingDirector?: Pick<ReadingDirector, 'resolveMap' | 'consumeMap'>,
     private readonly history?: import('../features/world/adapters/LocalWorldHistory.js').LocalWorldHistory,
     cafeNarrator?: Pick<CafeMapNarrator, 'lineFor'>,
+    notes?: import('./map/MapHistory.js').TravelNotes,
   ) {
     this.cache = new MapCache(PERSISTENT_CACHE_TTL, cacheStore);
     this.worldSeed = new MapWorldSeed(worldSeedStore);
@@ -132,12 +133,14 @@ export class MapPanel {
         },
         (message) => this.say(message),
         cafeNarrator,
+        (id, accept) => this.readingRoute.follow(id, accept),
       );
     this.atlasView = new MapAtlasView(
       this.panel,
       new MapRegionalLoader(this.generator),
       (id) => this.regionNavigation.openRegion(id),
       history,
+      notes,
     );
     this.result = new MapResultView(this.panel, this.mapViewport, (svg, chronicle) => {
       this.lastSvg = svg;
@@ -285,7 +288,10 @@ export class MapPanel {
 
   private openMapNote(pageId: string): boolean {
     const opened = this.view.openNote(pageId);
-    if (opened && this.readingRoute.active) this.mapViewport.exitImmersive();
+    if (opened && this.readingRoute.active) {
+      this.readingRoute.opened(pageId);
+      this.mapViewport.exitImmersive();
+    }
     return opened;
   }
 

@@ -62,3 +62,33 @@ export function mountHistory(dialog: HTMLDialogElement, history: LocalWorldHisto
   history.subscribe(render);
   dialog.addEventListener('close', () => (section.open = false));
 }
+
+export type TravelNotes = () => readonly { title: string; at: number; words: string }[];
+export function mountTravelNotes(dialog: HTMLDialogElement, read: TravelNotes) {
+  const section = document.createElement('details');
+  section.className = 'world-history travel-notes';
+  section.innerHTML =
+    '<summary>旅人札记</summary><div class="history-sheet"><p>摘自窗边手记，仅在此处翻阅，不写入离线图册。</p><ol></ol></div>';
+  required(dialog, 'nav').after(section);
+  const list = required(section, 'ol');
+  section.ontoggle = () => {
+    list.replaceChildren();
+    if (!section.open) return;
+    try {
+      for (const note of read()) {
+        const li = document.createElement('li');
+        const date = document.createElement('time');
+        date.textContent = new Date(note.at).toLocaleDateString('zh-CN') + ' · ' + note.title;
+        li.append(date, note.words);
+        list.append(li);
+      }
+      if (!list.children.length) list.textContent = '这一页还空着。';
+    } catch {
+      list.textContent = '这次没能翻开手记。';
+    }
+  };
+  dialog.addEventListener('close', () => {
+    section.open = false;
+    list.replaceChildren();
+  });
+}
