@@ -37,7 +37,7 @@ interface StoryRoomActions {
   cafeReactionLog?: CafeReactionLogStore;
   cafePreferences?: CafePreferencesStore;
   cafePageReader?: CafePageReader;
-  cafeReadingWindow?: () => readonly string[];
+  cafeReadingWindow?: import('../application/CafeChatPorts.js').CafeReadingWindow;
   cafeReply?: CafeReply;
   cafeNotice?: CafeNoticeStore;
   onCafeNoticeChange?: () => void;
@@ -291,6 +291,8 @@ export class StoryRoom {
       conversation.start({
         regularMapReadingOpened: this.presence?.regularMapReadingOpened,
         mapReadingPageId: this.presence?.mapReadingPageId,
+        mapReadingAt: this.presence?.mapReadingAt,
+        mapReadingReason: this.presence?.mapReadingReason,
         hasRecentWriting: this.presence?.hasRecentWriting,
       });
     else conversation.restore(focus);

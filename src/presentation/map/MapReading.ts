@@ -1,3 +1,4 @@
+import { mapInvitation } from '../../features/story/domain/CafeVoice.js';
 import type { ReadingDirector } from '../../features/story/application/ReadingDirector.js';
 import type { CafeMapNarrator } from '../../features/story/application/CafeMapNarrator.js';
 import type { ReadingCharacterId } from '../../features/story/domain/ReadingTypes.js';
@@ -148,13 +149,14 @@ export class MapReading {
     const title = settlement.title || '这一页';
     line.textContent =
       (firstReading && visual.firstReadingLine?.replaceAll('{title}', () => title)) ||
-      `我停在「${title}」旁边。`;
+      mapInvitation(presence.item.reason, title);
     if (presence.characterId === 'cafe-regular' && this.narrator) {
       void this.narrator
         .lineFor({
           characterId: presence.characterId,
           pageId: presence.item.pageId,
           selectedAt: presence.selectedAt,
+          revisitTitle: firstReading ? undefined : title,
         })
         .then(
           (text) => {

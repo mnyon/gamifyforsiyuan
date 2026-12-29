@@ -45,7 +45,7 @@ export interface CafeRuntimeOptions {
   journal?: CafeJournalStore;
   version: string;
   testMode: boolean;
-  readingWindow: () => readonly string[];
+  readingWindow: import('../features/story/application/CafeChatPorts.js').CafeReadingWindow;
   diagnostics: () => unknown;
   model?: boolean;
 }

@@ -105,7 +105,7 @@ export interface ViewOptions {
   cafeReactionLog?: import('../features/story/application/CafeChatPorts.js').CafeReactionLogStore;
   cafePreferences?: import('../features/story/application/CafeChatPorts.js').CafePreferencesStore;
   cafePageReader?: import('../features/story/application/CafeChatPorts.js').CafePageReader;
-  cafeReadingWindow?: () => readonly string[];
+  cafeReadingWindow?: import('../features/story/application/CafeChatPorts.js').CafeReadingWindow;
   cafeReply?: import('../features/story/application/CafeReply.js').CafeReply;
   cafeNarrator?: Pick<
     import('../features/story/application/CafeMapNarrator.js').CafeMapNarrator,

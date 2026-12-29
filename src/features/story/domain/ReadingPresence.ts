@@ -13,6 +13,8 @@ export interface CafePresence {
   itemOpened?: boolean;
   regularMapReadingOpened?: boolean;
   mapReadingPageId?: string;
+  mapReadingAt?: number;
+  mapReadingReason?: import('./ReadingTypes.js').ReadingItemReason;
   hasRecentWriting?: boolean;
 }
 

@@ -101,6 +101,7 @@ test('a first visit opens with a moment and a reply records words, reaction, mem
     [
       ['reaction', '☕'],
       ['action', '她抬头看见了你，把杯子往旁边挪了挪。'],
+      ['girl', '你也喜欢靠窗坐吗？这边能听清雨点落在篷上的声音。'],
     ],
   );
   const result = await chat.say('今天下雨了，有点累。');
@@ -251,7 +252,7 @@ test('a configured model reply replaces the local reaction and records its memor
     ['player', 'girl', 'action'],
   );
   assert.equal(
-    chat.currentEntries.find(({ kind }) => kind === 'girl')?.text,
+    chat.currentEntries.find(({ kind, event }) => kind === 'girl' && !event)?.text,
     '我听见你刚才那句了。',
   );
   assert.equal(state.traces.length, 1);
@@ -345,4 +346,114 @@ test('a live notice appends her line to the current visit and writes a memory', 
       ({ kind, text }) => kind === 'girl-word' && text === '你把刚才那一段改了又改。我都看见了。',
     ),
   );
+});
+
+test('only distinct reading days strengthen a page and repeated cafe visits do not repeat its story', async () => {
+  const state = stores();
+  const day = 86_400_000;
+  let lastAt = state.now();
+  const deps = {
+    readingWindow: () => [{ pageId: 'rain', lastAt }],
+    pages: { read: async () => [{ pageId: 'rain', title: '雨：夜', text: '窗边的灯' }] },
+  };
+  await openChat(state, deps).start();
+  const first = state.memories.find((entry) => entry.pageId === 'rain')!;
+  state.advance(day);
+  const idle = openChat(state, deps);
+  await idle.start();
+  assert.equal(idle.recalledMemory(), undefined);
+  assert.equal(state.memories.find((entry) => entry.id === first.id)?.readingDays, 1);
+  lastAt = state.now();
+  const second = openChat(state, deps);
+  await second.start();
+  assert.equal(second.recalledMemory()?.id, first.id);
+  assert.equal(second.recalledMemory()?.readingDays, 2);
+  assert.equal(second.recalledMemory()?.title, '雨：夜');
+  assert.match(second.currentEntries.at(-1)!.text, /又见到这页/);
+  state.advance(day);
+  lastAt = state.now();
+  const quiet = openChat(state, deps);
+  await quiet.start();
+  assert.equal(quiet.recalledMemory(), undefined);
+  state.advance(2 * day);
+  const later = openChat(state, deps);
+  await later.start();
+  assert.equal(later.recalledMemory()?.readingDays, 3);
+  await later.savePreferences({ ...state.preferences, shareReadingWindow: false });
+  assert.equal(later.recalledMemory(), undefined);
+  assert.deepEqual(later.pageList(), []);
+});
+
+test('a consumed map invitation gets one matching line and leaves room for other moments', async () => {
+  const state = stores();
+  const context = {
+    regularMapReadingOpened: true,
+    mapReadingAt: state.now(),
+    mapReadingReason: 'structure-gap' as const,
+    hasRecentWriting: true,
+  };
+  const first = openChat(state);
+  await first.start(context);
+  assert.match(first.currentEntries.at(-1)!.text, /书签/);
+  state.advance(1000);
+  const second = openChat(state);
+  await second.start(context);
+  assert.equal(second.currentEntries[0]?.event, 'moment:recent-writing');
+  state.advance(1000);
+  const third = openChat(state);
+  await third.start(context);
+  assert.equal(third.currentEntries[0]?.event, 'moment:reunion');
+  assert.ok(!third.currentEntries.some((entry) => entry.kind === 'girl'));
+});
+
+test('forgetting the source removes her later recollection and its derived memories', async () => {
+  const state = stores();
+  const first = openChat(state);
+  await first.start();
+  await first.say('今天下雨了，有点累。');
+  const player = first.currentEntries.find((entry) => entry.kind === 'player')!;
+  const second = openChat(state);
+  await second.start();
+  assert.equal(second.recalledMemory()?.entryId, player.id);
+  await second.forget(first.visitId, player.id);
+  assert.equal(second.recalledMemory(), undefined);
+  assert.equal(second.currentEntries.length, 0);
+  assert.equal(
+    state.memories.some((entry) => entry.visitId === second.visitId),
+    false,
+  );
+});
+
+test('turning off memory keeps the current page visible without making a lasting note', async () => {
+  const state = stores({ shareMemory: false });
+  const chat = openChat(state, {
+    readingWindow: () => [{ pageId: 'page', lastAt: state.now() }],
+    pages: { read: async () => [{ pageId: 'page', title: '日出', text: '摘录' }] },
+  });
+  await chat.start();
+  assert.equal(chat.pageList()[0]?.title, '日出');
+  assert.equal(
+    state.memories.some((entry) => entry.kind === 'note'),
+    false,
+  );
+  assert.deepEqual(chat.memoryList(), []);
+});
+
+test('a pending notice never repeats a saved title after page access is revoked', async () => {
+  const state = stores({ shareReadingWindow: false });
+  let notice: CafeNoticeState = {
+    progress: { pageId: 'p', deleted: 0, count: 1 },
+    pending: { id: 'n', text: '《旧标题》', pageId: 'p', expression: 'quiet', createdAt: 1 },
+  };
+  const chat = openChat(state, {
+    notice: {
+      read: () => notice,
+      update: async (change) => {
+        notice = change(notice);
+      },
+    },
+  });
+  await chat.start({ hasRecentWriting: true });
+  assert.doesNotMatch(JSON.stringify(chat.currentEntries), /旧标题/);
+  assert.equal(chat.currentEntries.filter((entry) => entry.kind === 'girl').length, 1);
 });

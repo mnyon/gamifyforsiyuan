@@ -12,12 +12,12 @@ export const defaultReadingCharacters: ReadingCharacterVisuals = {
 export function readingReasonCopy(reason: ReadingItem['reason']): string {
   switch (reason) {
     case 'structure-gap':
-      return '这页堆了很多块，却没有足够的路标。';
+      return '这页段落较多，标题较少。';
     case 'visual-density':
-      return '这页有图片或表格，可以先从那里看起。';
+      return '这页有图片或表格。';
     case 'emotional':
-      return '这页读起来有些沉。';
+      return '想读时再翻开就好。';
     case 'recent':
-      return '这页你最近翻过，也许可以再看一眼。';
+      return '最近读写过的页面。';
   }
 }

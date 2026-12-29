@@ -221,7 +221,7 @@ export default class GamifyForSiYuan extends Plugin {
       journal: cafeWorkspace.journal,
       version: PLUGIN_VERSION,
       testMode: this.testMode,
-      readingWindow: () => this.readingDirector?.readingWindowPages() ?? [],
+      readingWindow: () => this.readingDirector?.readingActivity() ?? [],
       diagnostics: () =>
         this.diagnostics
           ? (JSON.parse(this.diagnostics.export(this.diagnosticFlow.context())) as unknown)

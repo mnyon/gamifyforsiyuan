@@ -43,7 +43,7 @@ function noticeStore(initial?: CafeNoticeState) {
 
 test('notice lines use the page title when known and rotate deterministically', () => {
   assert.match(cafeNoticeLine('雨天', 1), /《雨天》/);
-  assert.equal(cafeNoticeLine('雨天', 1), cafeNoticeLine('雨天', 3));
+  assert.equal(cafeNoticeLine('雨天', 1), cafeNoticeLine('雨天', 4));
   assert.notEqual(cafeNoticeLine('雨天', 1), cafeNoticeLine('雨天', 2));
   assert.match(cafeNoticeLine(undefined, 1), /刚才那一段/);
 });
@@ -89,12 +89,15 @@ test('deleted characters only count on the designated page and trigger at the th
   assert.equal(state.state.progress.lastTriggeredAt, 1000);
   assert.deepEqual(triggered, {
     id: 'notice-1',
-    text: '你把《雨天》里的那一段改了又改。我都看见了。',
+    text: '《雨天》里的那一段，你又动过笔了。我有时也会为了半句话，坐上好一会儿。',
     expression: 'looking-room',
     createdAt: 1000,
     pageId: 'page-a',
   });
-  assert.equal(triggered?.text.length, '你把《雨天》里的那一段改了又改。我都看见了。'.length);
+  assert.equal(
+    triggered?.text.length,
+    '《雨天》里的那一段，你又动过笔了。我有时也会为了半句话，坐上好一会儿。'.length,
+  );
   assert.ok(cafeNoticeEditThreshold >= 100);
 });
 
@@ -117,7 +120,10 @@ test('cooldown holds new notices back and a later trigger refreshes the single p
   assert.equal(refreshed?.id, 'notice-2');
   assert.equal(state.state.pending?.id, 'notice-2');
   assert.equal(state.state.progress.count, 2);
-  assert.notEqual(refreshed?.text, '你把《雨天》里的那一段改了又改。我都看见了。');
+  assert.notEqual(
+    refreshed?.text,
+    '《雨天》里的那一段，你又动过笔了。我有时也会为了半句话，坐上好一会儿。',
+  );
   await tracker.clearPending('notice-2');
   assert.equal(state.state.pending, undefined);
 });
@@ -247,7 +253,15 @@ test('edit flow uses the map invitation page, title memory and live delivery', a
       },
     },
   };
-  const flow = new CafeNoticeFlow(host, readingStore, tracker, memory);
+  let shareReadingWindow = true;
+  const flow = new CafeNoticeFlow(host, readingStore, tracker, memory, {
+    read: () => ({
+      shareMemory: true,
+      shareReadingWindow,
+      developerTools: false,
+      replyEnabled: true,
+    }),
+  });
   flow.recordEdits('page-b', [{ id: 'block-b', inserted: 0, deleted: 120 }]);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(delivered.length, 0);
@@ -259,10 +273,12 @@ test('edit flow uses the map invitation page, title memory and live delivery', a
   assert.equal(notices.state.pending, undefined);
   assert.equal(refreshed, 1);
 
+  shareReadingWindow = false;
   deliverResult = false;
   flow.recordEdits('page-a', [{ id: 'block-a', inserted: 0, deleted: 120 }]);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(delivered.length, 2);
+  assert.doesNotMatch(String(delivered[1]), /雨天/);
   assert.ok(notices.state.pending);
   assert.equal(refreshed, 2);
 });

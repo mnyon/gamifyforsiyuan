@@ -154,3 +154,80 @@ test('the map narrator stays silent without a model, without page sharing or on 
     undefined,
   );
 });
+
+test('map reasons coalesce concurrent requests and cannot cross privacy changes', async () => {
+  const state = deps();
+  const input = { characterId: 'cafe-regular', pageId: 'page-rain', selectedAt: 9 };
+  let calls = 0;
+  const narrator = new CafeMapNarrator({
+    memories: state.memoryStore,
+    preferences: state.preferenceStore,
+    pages: state.pages,
+    lines: state.lineStore,
+    reason: async (turn) => {
+      calls++;
+      return turn.memories.length ? '有记忆' : '仅页面';
+    },
+  });
+  assert.deepEqual(await Promise.all([narrator.lineFor(input), narrator.lineFor(input)]), [
+    '有记忆',
+    '有记忆',
+  ]);
+  assert.equal(calls, 1);
+  await state.preferenceStore.update((p) => ({ ...p, shareMemory: false }));
+  assert.equal(await narrator.lineFor(input), '仅页面');
+  await state.preferenceStore.update((p) => ({ ...p, shareReadingWindow: false }));
+  assert.equal(await narrator.lineFor(input), undefined);
+  assert.equal(calls, 2);
+});
+
+test('a delayed model line is discarded when page sharing changes mid-request', async () => {
+  const state = deps();
+  const narrator = new CafeMapNarrator({
+    memories: state.memoryStore,
+    preferences: state.preferenceStore,
+    pages: state.pages,
+    lines: state.lineStore,
+    reason: async () => {
+      await state.preferenceStore.update((p) => ({ ...p, shareReadingWindow: false }));
+      return '应丢弃';
+    },
+  });
+  assert.equal(
+    await narrator.lineFor({ characterId: 'cafe-regular', pageId: 'page-rain', selectedAt: 7 }),
+    undefined,
+  );
+  assert.equal(state.lines.length, 0);
+});
+
+test('a familiar settlement gets a local line without reading the note or contacting a model', async () => {
+  const state = deps();
+  const narrator = new CafeMapNarrator({
+    memories: {
+      ...state.memoryStore,
+      read: () => [
+        {
+          ...state.memoryStore.read()[0]!,
+          kind: 'note',
+          source: 'reading',
+          pageId: 'rain',
+          readingDays: 3,
+        },
+      ],
+    },
+    preferences: state.preferenceStore,
+    lines: state.lineStore,
+    pages: { read: async () => assert.fail('should not read a page') },
+    reason: async () => assert.fail('should not contact the model'),
+  });
+  const input = {
+    characterId: 'cafe-regular',
+    selectedAt: 1,
+    pageId: 'rain',
+    revisitTitle: '雨天',
+  };
+  assert.match((await narrator.lineFor(input))!, /「雨天」这条路/);
+  assert.equal(state.lines.length, 0);
+  await state.preferenceStore.update((p) => ({ ...p, shareReadingWindow: false }));
+  assert.equal(await narrator.lineFor(input), undefined);
+});

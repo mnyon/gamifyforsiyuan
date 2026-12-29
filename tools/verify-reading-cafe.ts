@@ -123,6 +123,10 @@ export async function verifyReadingCafe(
   await page.getByRole('button', { name: '去咖啡屋' }).press('Enter');
   const echo = room.locator('.cafe-echo');
   await echo.getByText('她抬头看见了你，把杯子往旁边挪了挪。').waitFor();
+  await echo
+    .locator('.cafe-echo-girl')
+    .getByText(/你也喜欢靠窗坐吗/)
+    .waitFor();
   await verifyGirlPortrait(room);
   assert.equal(await room.locator('.story-reading').isVisible(), false);
   assert.equal(await room.locator('.cafe-corner-title').textContent(), '她的角落');
@@ -174,10 +178,16 @@ export async function verifyReadingCafe(
 
   // Later visit moments: opened page, recent writing and reunion.
   await remount('verify-reading-cafe-girl');
-  await setPresence({ ...presence(), regularMapReadingOpened: true });
+  await setPresence({
+    ...presence(),
+    regularMapReadingOpened: true,
+    mapReadingReason: 'structure-gap',
+  });
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await echo.getByText('她注意到你翻开了她在地图上推荐的那一页。').waitFor();
   await echo.locator('.cafe-echo-emoji').getByText('📖', { exact: true }).waitFor();
+  await echo.locator('.cafe-echo-girl').getByText(/书签/).waitFor();
+  await room.screenshot({ path: path.join(previewDirectory, 'cafe-map-voice.png') });
   await room.getByRole('button', { name: '出门' }).click();
 
   await remount('verify-reading-cafe-girl');
@@ -237,12 +247,13 @@ export async function verifyReadingCafe(
   await remount('verify-reading-cafe-recall');
   await setPresence(presence());
   await page.getByRole('button', { name: '去咖啡屋' }).click();
-  await echo.getByText('她想起你上次说过的话。').waitFor();
+  await echo.getByText('她从书里抽出一张折过的纸。').waitFor();
+  await echo.locator('.cafe-echo-girl').getByText(/雨点/).waitFor();
   await echo
     .locator('.cafe-echo-memory')
     .getByText('「今天下雨了，我在窗边写了一会儿。」')
     .waitFor();
-  assert.equal(await room.locator('.cafe-status-extra').textContent(), '她等了你2天。');
+  assert.equal(await room.locator('.cafe-status-extra').textContent(), '距上次见面已有 2 天。');
   assert.equal(await echo.locator('button').count(), 0);
   assert.equal(await room.getByRole('button', { name: '查看上次来访' }).count(), 0);
   assert.equal(await room.getByRole('button', { name: '管理记录' }).count(), 0);
@@ -401,10 +412,10 @@ export async function verifyReadingCafe(
   );
   await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-notice.png') });
   await page.getByRole('button', { name: '去咖啡屋' }).click();
-  await room.getByText('刚才那一页又多了一段。我看见了。').waitFor();
+  await room.getByText('刚才那一页又长了一截。我的咖啡还没凉呢。').waitFor();
   assert.equal(
     await room.locator('.cafe-echo-girl').first().textContent(),
-    '刚才那一页又多了一段。我看见了。',
+    '刚才那一页又长了一截。我的咖啡还没凉呢。',
   );
   await room.getByRole('button', { name: '出门' }).click();
   assert.equal(

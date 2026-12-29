@@ -14,6 +14,10 @@ export interface CafeMemoryEntry {
   visitId?: string;
   pageId?: string;
   entryId?: string;
+  lastReadAt?: number;
+  readingDays?: number;
+  lastRecalledAt?: number;
+  title?: string;
 }
 
 export interface CafePageExcerpt {
@@ -38,6 +42,10 @@ export interface CafeMemoryMatch {
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
+}
+
+function validTime(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 function optionalString(value: unknown): boolean {
@@ -69,6 +77,10 @@ export function isCafeMemoryEntry(value: unknown): value is CafeMemoryEntry {
     Number.isFinite(value.createdAt) &&
     (!('visitId' in value) || optionalString(value.visitId)) &&
     (!('pageId' in value) || optionalString(value.pageId)) &&
+    (!('lastReadAt' in value) || validTime(value.lastReadAt)) &&
+    (!('lastRecalledAt' in value) || validTime(value.lastRecalledAt)) &&
+    (!('readingDays' in value) || (validTime(value.readingDays) && value.readingDays > 0)) &&
+    (!('title' in value) || optionalString(value.title)) &&
     (!('entryId' in value) || optionalString(value.entryId))
   );
 }
@@ -133,11 +145,19 @@ export function pageExcerptText(page: CafePageExcerpt): string {
 
 export function memoryFromPage(
   page: CafePageExcerpt,
-  options: { id: string; now: number; tags: readonly string[]; importance?: number },
+  options: {
+    id: string;
+    now: number;
+    tags: readonly string[];
+    importance?: number;
+    lastReadAt?: number;
+  },
 ): CafeMemoryEntry {
   return {
     id: options.id,
     kind: 'note',
+    title: page.title,
+    ...(options.lastReadAt !== undefined && { lastReadAt: options.lastReadAt, readingDays: 1 }),
     text: pageExcerptText(page),
     source: cafeMemorySourceReadingWindow,
     tags: options.tags,
@@ -157,7 +177,42 @@ export function upsertPageMemories(
     (entry) =>
       !(entry.source === cafeMemorySourceReadingWindow && entry.pageId && pages.has(entry.pageId)),
   );
-  return [...kept, ...incoming];
+  const byPage = new Map(
+    current
+      .filter((entry) => entry.source === cafeMemorySourceReadingWindow)
+      .map((entry) => [entry.pageId, entry]),
+  );
+  const refreshed = incoming.map((entry) => {
+    const previous = byPage.get(entry.pageId);
+    if (!previous) return entry;
+    if (entry.lastReadAt === undefined)
+      return {
+        ...previous,
+        text: entry.text,
+        title: entry.title,
+        tags: entry.tags,
+      };
+    const last = previous.lastReadAt;
+    if (last !== undefined && entry.lastReadAt < last) return previous;
+    // Opening the cafe again with unchanged reading activity is not a new reading.
+    const anotherDay =
+      last !== undefined &&
+      new Date(last).toDateString() !== new Date(entry.lastReadAt).toDateString();
+    const readingDays = (previous.readingDays ?? 1) + Number(anotherDay);
+    return {
+      ...entry,
+      id: previous.id,
+      createdAt: previous.createdAt,
+      readingDays,
+      importance: Math.max(
+        previous.importance,
+        entry.importance,
+        readingDays >= 2 ? Math.min(0.9, 0.6 + (readingDays - 2) * 0.05) : 0,
+      ),
+      ...(previous.lastRecalledAt !== undefined && { lastRecalledAt: previous.lastRecalledAt }),
+    };
+  });
+  return [...kept, ...refreshed];
 }
 
 /** Deleting a journal entry also forgets every memory derived from it. */
@@ -199,18 +254,25 @@ export function selectCafeMemories(
   entries: readonly CafeMemoryEntry[],
   limit = 5,
 ): readonly CafeMemoryEntry[] {
-  const matched = recallCafeMemory(query, entries, { limit, minSimilarity: 0.1 }).map(
-    ({ entry }) => entry,
+  const candidates = entries.filter(
+    (entry) => entry.kind !== 'action' && entry.kind !== 'reaction' && entry.kind !== 'opening',
   );
-  const seen = new Set(matched.map(({ id }) => id));
-  const result = [...matched];
-  const recent = [...entries].sort(
-    (left, right) => right.createdAt - left.createdAt || right.importance - left.importance,
+  const matched = recallCafeMemory(query, candidates, {
+    limit: candidates.length,
+    minSimilarity: 0.1,
+  }).map(({ entry }) => entry);
+  const seen = new Set<string>();
+  const result: CafeMemoryEntry[] = [];
+  const recent = [...candidates].sort(
+    (left, right) =>
+      (right.lastReadAt ?? right.createdAt) - (left.lastReadAt ?? left.createdAt) ||
+      right.importance - left.importance,
   );
-  for (const entry of recent) {
+  for (const entry of [...matched, ...recent]) {
     if (result.length >= limit) break;
-    if (seen.has(entry.id)) continue;
-    seen.add(entry.id);
+    const key = entry.text.replace(/\s+/g, ' ').trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
     result.push(entry);
   }
   return result.slice(0, limit);

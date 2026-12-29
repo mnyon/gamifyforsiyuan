@@ -58,6 +58,7 @@ export interface CafeOpeningInput {
 }
 
 export interface CafeOpening {
+  memory?: CafeMemoryEntry;
   id: CafeMomentId;
   expression: CafeExpression;
   emoji: string;
@@ -180,24 +181,34 @@ export function resolveCafeOpening(input: CafeOpeningInput): CafeOpening | undef
       .filter(
         (entry) =>
           entry.importance >= cafeRecallImportance &&
-          (entry.kind === 'player-word' || entry.kind === 'note'),
+          (entry.lastRecalledAt === undefined ||
+            input.now - entry.lastRecalledAt >= 3 * 86_400_000) &&
+          (entry.kind === 'player-word' || entry.kind === 'note' || entry.kind === 'remembered'),
       )
       .sort(
-        (left, right) => right.createdAt - left.createdAt || right.importance - left.importance,
+        (left, right) =>
+          (left.lastRecalledAt ?? 0) - (right.lastRecalledAt ?? 0) ||
+          right.importance - left.importance ||
+          (right.lastReadAt ?? right.createdAt) - (left.lastReadAt ?? left.createdAt),
       )[0];
     if (memory)
       return memory.kind === 'note' || memory.pageId
         ? {
             id: 'recall',
+            memory,
             expression: 'smiling',
             emoji: '📖',
-            action: '她想起你写过的那一页。',
+            action: '她想起你翻过的那一页。',
           }
         : {
             id: 'recall',
+            memory,
             expression: 'quiet',
             emoji: '💭',
-            action: '她想起你上次说过的话。',
+            action:
+              memory.kind === 'remembered'
+                ? '她想起以前记下的一件事。'
+                : '她从书里抽出一张折过的纸。',
           };
     const waited =
       input.lastVisitAt !== undefined && input.now - input.lastVisitAt >= cafeReunionGapMs;

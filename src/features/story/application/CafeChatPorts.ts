@@ -95,13 +95,15 @@ export interface CafeNoticeStore {
   update(change: (current: CafeNoticeState) => CafeNoticeState): Promise<void>;
 }
 
+export type CafeReadingWindow = () => readonly (string | { pageId: string; lastAt: number })[];
+
 export interface CafeChatDeps {
   journal: CafeJournalStore;
   memory: CafeMemoryStore;
   traces: CafeReactionLogStore;
   preferences: CafePreferencesStore;
   pages?: CafePageReader;
-  readingWindow?: () => readonly string[];
+  readingWindow?: CafeReadingWindow;
   reply?: CafeReply;
   notice?: CafeNoticeStore;
   now?: () => number;
@@ -111,6 +113,8 @@ export interface CafeChatDeps {
 export interface CafeChatContext {
   regularMapReadingOpened?: boolean;
   mapReadingPageId?: string;
+  mapReadingAt?: number;
+  mapReadingReason?: import('../domain/ReadingTypes.js').ReadingItemReason;
   hasRecentWriting?: boolean;
 }
 

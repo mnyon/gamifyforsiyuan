@@ -108,7 +108,10 @@ test('reading director limits map items to visible settlement pages and records 
   assert.equal((await test.director.resolveCafe())?.regularMapReadingOpened, undefined);
   await test.director.consumeMap('cafe-regular', item.pageId);
   assert.ok(test.state().presence.map['cafe-regular']?.consumedAt);
-  assert.equal((await test.director.resolveCafe())?.regularMapReadingOpened, true);
+  const followUp = await test.director.resolveCafe();
+  assert.equal(followUp?.regularMapReadingOpened, true);
+  assert.equal(followUp?.mapReadingReason, item.reason);
+  assert.equal(followUp?.mapReadingAt, test.state().presence.map['cafe-regular']?.consumedAt);
 });
 
 test('cafe offers writing conversation only after a recent edit', async () => {

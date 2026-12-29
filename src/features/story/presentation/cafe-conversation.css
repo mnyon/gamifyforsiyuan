@@ -86,7 +86,10 @@
   color: #f1e0c8;
   font-family: var(--cafe-serif);
 }
-.cafe-corner-header {
+.cafe-conversation .cafe-corner-header {
+  height: auto;
+  padding: 0;
+  border-bottom: 0;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -215,7 +218,8 @@
 }
 .cafe-echo-girl {
   color: #fbf0dc;
-  font-size: 1.02em;
+  font-size: 1.1em;
+  line-height: 1.9;
 }
 .cafe-echo-reaction {
   font-size: 1.5em;
@@ -228,6 +232,13 @@
   font-size: 0.86em;
 }
 .cafe-echo-memory {
+  position: relative;
+  margin: 2px 0 6px;
+  padding: 12px 18px 12px 14px;
+  background: linear-gradient(100deg, #ffcd801c, #ffc07406);
+  border-left: 2px solid #d5a367;
+  border-radius: 0 4px 4px 0;
+  overflow-wrap: anywhere;
   color: #f2d5a2;
   font-size: 0.98em;
   letter-spacing: 0.02em;

@@ -1,3 +1,4 @@
+import { openingWords } from '../domain/CafeVoice.js';
 import {
   cafeMemorySourceConversation,
   cafeMemorySourceReadingWindow,
@@ -60,12 +61,30 @@ export class CafeChat {
     return this.visit.entries(this.visits);
   }
 
+  private recalledId?: string;
+
+  recalledMemory() {
+    return this.recalledId
+      ? this.memoryList().find((entry) => entry.id === this.recalledId)
+      : undefined;
+  }
+
   memoryList(): readonly CafeMemoryEntry[] {
-    return this.deps.memory.read();
+    const prefs = this.deps.preferences.read();
+    if (!prefs.shareMemory) return [];
+    return this.deps.memory
+      .read()
+      .filter(
+        (entry) =>
+          prefs.shareReadingWindow ||
+          (entry.source !== cafeMemorySourceReadingWindow &&
+            !entry.pageId &&
+            entry.kind !== 'note'),
+      );
   }
 
   pageList(): readonly CafePageExcerpt[] {
-    return this.pages;
+    return this.deps.preferences.read().shareReadingWindow ? this.pages : [];
   }
 
   traceList(): readonly CafeReactionTrace[] {
@@ -74,31 +93,86 @@ export class CafeChat {
 
   async start(context: CafeChatContext = {}): Promise<readonly CafeVisit[]> {
     const now = this.now();
-    const preferences = this.deps.preferences.read();
-    await this.refreshPages(preferences);
+    await this.refreshPages(this.deps.preferences.read());
     const pending = await this.consumeNotice();
+    const preferences = this.deps.preferences.read();
     const priorVisits = this.deps.journal
       .read()
       .filter((visit) => visit.id !== this.visitId && visit.entries.length > 0);
-    const memories = preferences.shareMemory ? this.deps.memory.read() : [];
+    const sourceIds = new Set(
+      priorVisits.flatMap((visit) => visit.entries.map((entry) => entry.id)),
+    );
+    const recentlyRecalled = priorVisits.some(
+      (visit) =>
+        now - visit.startedAt < 30 * 60_000 &&
+        visit.entries.some((entry) => entry.event === 'moment:recall'),
+    );
+    const memories = this.memoryList().filter(
+      (entry) =>
+        entry.visitId !== this.visitId &&
+        (!entry.entryId || sourceIds.has(entry.entryId)) &&
+        (!entry.pageId || this.pages.some((page) => page.pageId === entry.pageId)),
+    );
+    const lastVisitAt = priorVisits.length
+      ? Math.max(...priorVisits.map((visit) => visit.startedAt))
+      : undefined;
+    const previous = preferences.shareMemory
+      ? [...priorVisits]
+          .reverse()
+          .find((visit) => visit.entries.some((entry) => entry.event === 'opening-voice'))
+          ?.entries.find((entry) => entry.event === 'opening-voice')
+      : undefined;
+    const mapOpened =
+      context.regularMapReadingOpened &&
+      (context.mapReadingAt === undefined ||
+        lastVisitAt === undefined ||
+        context.mapReadingAt > lastVisitAt);
+    const writingAlreadyMentioned = priorVisits.some(
+      (visit) =>
+        now - visit.startedAt < 6 * 3600_000 &&
+        visit.entries.some((entry) => entry.event === 'moment:recent-writing'),
+    );
     const opening = resolveCafeOpening({
       now,
       hasPriorVisit: priorVisits.length > 0,
-      lastVisitAt: priorVisits.length
-        ? Math.max(...priorVisits.map((visit) => visit.startedAt))
-        : undefined,
-      memories,
-      regularMapReadingOpened: context.regularMapReadingOpened,
-      mapReadingTitle: this.pages.find(({ pageId }) => pageId === context.mapReadingPageId)?.title,
-      hasRecentWriting: pending ? false : context.hasRecentWriting,
+      lastVisitAt,
+      memories: pending || recentlyRecalled ? [] : memories,
+      regularMapReadingOpened: mapOpened,
+      mapReadingTitle: this.pageList().find(({ pageId }) => pageId === context.mapReadingPageId)
+        ?.title,
+      hasRecentWriting:
+        preferences.shareReadingWindow &&
+        !pending &&
+        !writingAlreadyMentioned &&
+        context.hasRecentWriting,
     });
     if (pending)
-      await this.record([{ kind: 'girl', text: pending.text, expression: pending.expression }]);
+      await this.record([
+        {
+          kind: 'girl',
+          text:
+            pending.pageId && (!preferences.shareMemory || !preferences.shareReadingWindow)
+              ? '刚才那一页，你又写了一会儿。'
+              : pending.text,
+          expression: pending.expression,
+        },
+      ]);
     if (!opening) {
       if (!pending) this.visits = this.deps.journal.read();
       return this.visits;
     }
-    await this.record([
+    const voice =
+      !pending &&
+      preferences.replyEnabled &&
+      openingWords({
+        moment: opening.id,
+        now,
+        lastVisitAt,
+        memory: opening.memory,
+        reason: preferences.shareReadingWindow ? context.mapReadingReason : undefined,
+        previous: previous?.text,
+      });
+    const lines: NewEntry[] = [
       {
         kind: 'reaction',
         text: opening.emoji,
@@ -106,22 +180,27 @@ export class CafeChat {
         event: 'moment:' + opening.id,
       },
       { kind: 'action', text: opening.action },
-    ]);
+    ];
+    if (voice)
+      lines.push({
+        kind: 'girl',
+        text: voice,
+        event: 'opening-voice',
+        expression: opening.expression,
+      });
+    if (opening.memory?.entryId) {
+      for (const line of lines) line.recalls = opening.memory.entryId;
+    }
+    await this.record(lines, opening.memory?.id);
+    this.recalledId = opening.memory?.id;
     return this.visits;
   }
 
   async say(text: string): Promise<CafeSayResult> {
     const now = this.now();
     const preferences = this.deps.preferences.read();
-    const memories = preferences.shareMemory
-      ? this.deps.memory
-          .read()
-          .filter(
-            (entry) =>
-              preferences.shareReadingWindow || entry.source !== cafeMemorySourceReadingWindow,
-          )
-      : [];
-    const pages = preferences.shareReadingWindow ? this.pages : [];
+    const memories = this.memoryList();
+    const pages = this.pageList();
     const local = reactToCafeMessage({ text, now, memories, pages, currentVisitId: this.visitId });
     const turn = buildCafeReplyTurn({
       text,
@@ -219,16 +298,23 @@ export class CafeChat {
     await this.deps.preferences.update(() => next);
   }
 
-  private async record(entries: readonly NewEntry[]): Promise<readonly CafeEntry[]> {
+  private async record(
+    entries: readonly NewEntry[],
+    recalledId?: string,
+  ): Promise<readonly CafeEntry[]> {
     const now = this.now();
     const before = this.currentEntries.length;
     this.visits = await this.visit.record(entries);
     const recorded = this.currentEntries.slice(before);
-    await this.remember(recorded, now);
+    await this.remember(recorded, now, recalledId);
     return recorded;
   }
 
-  private async remember(entries: readonly CafeEntry[], now: number): Promise<void> {
+  private async remember(
+    entries: readonly CafeEntry[],
+    now: number,
+    recalledId?: string,
+  ): Promise<void> {
     if (!entries.length) return;
     const memories = entries.map((entry) => {
       const tags = extractKeywords(entry.text, [], 3);
@@ -241,15 +327,25 @@ export class CafeChat {
             : entry.kind === 'reaction'
               ? 0.3
               : 0.2;
-      return memoryFromEntry(entry, {
-        id: this.newId(),
-        visitId: this.visitId,
-        now,
-        tags,
-        importance,
-      });
+      return memoryFromEntry(
+        entry.event === 'opening-voice' ? { ...entry, kind: 'opening' } : entry,
+        {
+          id: this.newId(),
+          visitId: this.visitId,
+          now,
+          tags,
+          importance,
+        },
+      );
     });
-    await this.deps.memory.update((current) => [...current, ...memories]);
+    await this.deps.memory.update((current) => {
+      const updated = recalledId
+        ? current.map((entry) =>
+            entry.id === recalledId ? { ...entry, lastRecalledAt: now } : entry,
+          )
+        : current;
+      return [...updated, ...memories];
+    });
   }
 
   private async rememberNote(text: string, now: number, entryId?: string): Promise<void> {
@@ -259,7 +355,7 @@ export class CafeChat {
       text,
       source: cafeMemorySourceConversation,
       tags: extractKeywords(text, [], 3),
-      importance: 0.5,
+      importance: 0.65,
       createdAt: now,
       visitId: this.visitId,
       ...(entryId && { entryId }),
@@ -270,7 +366,16 @@ export class CafeChat {
   private async refreshPages(preferences: CafePreferences): Promise<void> {
     this.pages = [];
     if (!preferences.shareReadingWindow || !this.deps.pages || !this.deps.readingWindow) return;
-    const pageIds = [...new Set(this.deps.readingWindow())].slice(0, maxReadingWindowPages);
+    const activity = new Map(
+      this.deps
+        .readingWindow()
+        .map((item) =>
+          typeof item === 'string'
+            ? ([item, undefined] as const)
+            : ([item.pageId, item.lastAt] as const),
+        ),
+    );
+    const pageIds = [...activity.keys()].slice(0, maxReadingWindowPages);
     if (!pageIds.length) return;
     try {
       this.pages = await this.deps.pages.read(pageIds);
@@ -279,10 +384,16 @@ export class CafeChat {
       return;
     }
     const now = this.now();
+    if (!this.deps.preferences.read().shareReadingWindow) {
+      this.pages = [];
+      return;
+    }
+    if (!this.deps.preferences.read().shareMemory) return;
     const incoming = this.pages.map((page) =>
       memoryFromPage(page, {
         id: this.newId(),
         now,
+        lastReadAt: activity.get(page.pageId),
         tags: extractKeywords(page.title + ' ' + page.text, [], 4),
       }),
     );

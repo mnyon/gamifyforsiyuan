@@ -3,7 +3,6 @@ import { CafeChat, type CafeChatContext, type CafeChatDeps } from '../applicatio
 import type { CafeVisit } from '../application/CafeJournal.js';
 import type { CafePreferences } from '../application/CafeChatPorts.js';
 import type { StoryCodePortrait } from '../application/StoryContent.js';
-import { cafeRecallImportance } from '../domain/CafeReaction.js';
 import {
   cafeButton,
   CafeEchoStream,
@@ -147,30 +146,27 @@ export class CafeConversation {
 
   private updateStatus(): void {
     const pages = this.chat.pageList();
-    this.statusMain.textContent = pages.length ? `她正看着《${pages[0].title}》` : idleStatus;
+    const moment = this.chat.currentEntries.find((entry) =>
+      entry.event?.startsWith('moment:'),
+    )?.event;
+    if (moment === 'moment:recall') this.statusMain.textContent = '她把书摊在桌上，指尖压着页角。';
+    else if (moment === 'moment:opened-page')
+      this.statusMain.textContent = '她把地图折好，往你这边挪了挪。';
+    else this.statusMain.textContent = pages.length ? `她正看着《${pages[0].title}》` : idleStatus;
     const prior = this.visits.filter(
       (visit) => visit.id !== this.chat.visitId && visit.entries.length > 0,
     );
     const last = prior.length ? Math.max(...prior.map(({ startedAt }) => startedAt)) : undefined;
     const days = last === undefined ? 0 : Math.floor((Date.now() - last) / 86_400_000);
     this.statusExtra.hidden = days < 1;
-    this.statusExtra.textContent = days >= 1 ? `她等了你${days}天。` : '';
+    this.statusExtra.textContent = days >= 1 ? `距上次见面已有 ${days} 天。` : '';
   }
 
   private memoryEcho(): CafeEchoMemory | undefined {
     const entries = this.chat.currentEntries;
     const recallIndex = entries.findIndex((entry) => entry.event === 'moment:recall');
     if (recallIndex === -1) return undefined;
-    const memory = [...this.chat.memoryList()]
-      .filter(
-        (entry) =>
-          entry.visitId !== this.chat.visitId &&
-          entry.importance >= cafeRecallImportance &&
-          (entry.kind === 'player-word' || entry.kind === 'note'),
-      )
-      .sort(
-        (left, right) => right.createdAt - left.createdAt || right.importance - left.importance,
-      )[0];
+    const memory = this.chat.recalledMemory();
     if (!memory) return undefined;
     const anchor = entries[recallIndex + 1] ?? entries[recallIndex];
     if (memory.kind === 'note' || memory.pageId) {
@@ -178,10 +174,13 @@ export class CafeConversation {
         (memory.pageId
           ? this.chat.pageList().find((page) => page.pageId === memory.pageId)?.title
           : undefined) ??
+        memory.title ??
         memory.text.split('：')[0] ??
         memory.text;
       return { afterEntryId: anchor.id, text: `《${title}》` };
     }
+    if (memory.kind === 'remembered')
+      return { afterEntryId: anchor.id, text: shorten(memory.text, 60) };
     return { afterEntryId: anchor.id, text: `「${shorten(memory.text, 60)}」` };
   }
 
@@ -243,6 +242,7 @@ export class CafeConversation {
         await this.chat.savePreferences(next);
         this.preferences = next;
         this.syncPreferences();
+        this.render(false);
       },
       () => {
         revert();

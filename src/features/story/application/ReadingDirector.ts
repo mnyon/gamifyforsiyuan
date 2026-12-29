@@ -64,8 +64,13 @@ export class ReadingDirector {
         presence = { ...presence, regularMapReadingOpened: true };
       result = presence.cafe && {
         ...presence.cafe,
-        ...(regularMapReadingOpened && { regularMapReadingOpened }),
-        ...(openedPageId && { mapReadingPageId: openedPageId }),
+        ...(openedPageId && { regularMapReadingOpened: true }),
+        ...(openedPageId &&
+          mapReading && {
+            mapReadingPageId: openedPageId,
+            mapReadingAt: mapReading.consumedAt,
+            mapReadingReason: mapReading.item.reason,
+          }),
         ...(activeReadingEntries(current.readingWindow, now).some(({ edits }) => edits > 0) && {
           hasRecentWriting: true,
         }),
@@ -109,9 +114,7 @@ export class ReadingDirector {
     }));
   }
 
-  /** Page IDs currently inside the local reading history, newest first. */
-  readingWindowPages(): readonly string[] {
-    const now = this.clock.now();
-    return activeReadingEntries(this.store.read().readingWindow, now).map(({ pageId }) => pageId);
+  readingActivity() {
+    return activeReadingEntries(this.store.read().readingWindow, this.clock.now());
   }
 }

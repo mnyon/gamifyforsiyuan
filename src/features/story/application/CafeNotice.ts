@@ -3,28 +3,26 @@ import type { CafeNoticePending, CafeNoticeStore } from './CafeChatPorts.js';
 export const cafeNoticeEditThreshold = 120;
 export const cafeNoticeCooldownMs = 25 * 60 * 1000;
 
-const linesWithTitle: readonly ((title: string) => string)[] = [
-  (title) => `你把《${title}》里的那一段改了又改。我都看见了。`,
-  (title) => `《${title}》里的字又变了些，我都看见了。`,
-];
-
-const linesWithoutTitle: readonly (() => string)[] = [
-  () => '你把刚才那一段改了又改。我都看见了。',
-  () => '刚才那一页的字又变了些，我都看见了。',
-];
-
-/** One local, deterministic line for the notice that follows enough revisions. */
+// Only the edit counts and an allowed title are known. Never imply reading the draft.
 export function cafeNoticeLine(
   title: string | undefined,
   count: number,
   addedOnly = false,
 ): string {
-  if (addedOnly)
-    return title ? `《${title}》里又多了一段。我看见了。` : '刚才那一页又多了一段。我看见了。';
-  const index = Math.max(0, count - 1);
-  return title
-    ? linesWithTitle[index % linesWithTitle.length]!(title)
-    : linesWithoutTitle[index % linesWithoutTitle.length]!();
+  const page = title ? `《${title}》` : '刚才那一页';
+  const passage = title ? `《${title}》里的那一段` : '刚才那一段';
+  const lines = addedOnly
+    ? [
+        `${page}又长了一截。我的咖啡还没凉呢。`,
+        `${page}又多了些字。我把书签往后挪了一点。`,
+        `${page}还在往下写呀。那我再坐一会儿。`,
+      ]
+    : [
+        `${passage}，你又动过笔了。我有时也会为了半句话，坐上好一会儿。`,
+        `改${passage}的时候，有没有哪句舍不得删？我总是把它们留在纸背面。`,
+        `${passage}又变了些。要是我的草稿，纸上大概已经全是小箭头了。`,
+      ];
+  return lines[Math.max(0, count - 1) % lines.length]!;
 }
 
 export interface CafeNoticeDeps {

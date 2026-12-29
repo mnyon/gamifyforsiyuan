@@ -8,6 +8,7 @@ import {
   indexCafeMemory,
   memoryFromPage,
   recallCafeMemory,
+  selectCafeMemories,
   upsertPageMemories,
   type CafeMemoryEntry,
 } from '../src/features/story/domain/CafeMemory.js';
@@ -147,9 +148,10 @@ test('page memories refresh by page id instead of duplicating the same page', ()
   );
   const other = entry({ id: 'm3' });
   const merged = upsertPageMemories([first, other], [second]);
+  assert.equal(merged[1]?.text, second.text);
   assert.deepEqual(
     merged.map(({ id }) => id),
-    ['m3', 'm2'],
+    ['m3', 'm1'],
   );
 });
 
@@ -204,4 +206,33 @@ test('reaction log keeps a bounded history and removes traces of forgotten entri
     log.read().some(({ entryId }) => entryId === 'entry-204'),
     false,
   );
+});
+
+test('model context skips repeated opening lines and keeps distinct relevant memories', () => {
+  const values = [
+    entry({ id: 'a', kind: 'opening', text: '窗边的雨' }),
+    entry({ id: 'b', kind: 'action', text: '窗边的雨' }),
+    entry({ id: 'c', kind: 'reaction', text: '☔' }),
+    entry({ id: 'd', text: '  窗边的雨  ' }),
+    entry({ id: 'e', text: '窗边的雨' }),
+    entry({ id: 'f', text: '街灯' }),
+  ];
+  assert.deepEqual(
+    selectCafeMemories('窗边的雨', values, 2).map((item) => item.text.trim()),
+    ['窗边的雨', '街灯'],
+  );
+});
+
+test('older snapshots cannot replace a renamed page or create another day of reading', () => {
+  const note = (title: string, at: number) =>
+    memoryFromPage(
+      { title, pageId: 'rain', text: '' },
+      { id: title, now: at, lastReadAt: at, tags: [] },
+    );
+  const first = note('旧题', 1000);
+  const next = note('新题', 2000);
+  const updated = upsertPageMemories([first], [next]);
+  assert.equal(updated[0]?.readingDays, 1);
+  assert.equal(updated[0]?.title, '新题');
+  assert.deepEqual(upsertPageMemories(updated, [first]), updated);
 });
