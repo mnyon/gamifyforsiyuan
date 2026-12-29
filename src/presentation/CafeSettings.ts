@@ -38,6 +38,7 @@ export class CafeSettings {
     memoryStore: CafeMemoryStore,
     traces: CafeReactionLogStore,
     preferencesStore: CafePreferencesStore,
+    private readonly onChange?: () => void,
   ) {
     this.deps = { journal, memory: memoryStore, traces, preferences: preferencesStore };
     this.preferences = preferencesStore.read();
@@ -118,6 +119,7 @@ export class CafeSettings {
       this.status.textContent = '设置暂时没能保存。';
     } finally {
       this.pending = false;
+      this.onChange?.();
     }
   }
 
@@ -192,6 +194,7 @@ export class CafeSettings {
       this.status.textContent = '暂时没能删除记录。';
     } finally {
       this.pending = false;
+      this.onChange?.();
     }
   }
 }

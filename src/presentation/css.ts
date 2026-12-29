@@ -23,6 +23,7 @@ import guild from '../features/task/presentation/guild.css';
 import recovery from './styles.recovery.css';
 import story from '../features/story/presentation/story.css';
 import cafeEntry from '../features/story/presentation/cafe-entry.css';
+import cafeWindow from '../features/story/presentation/cafe-window.css';
 import cafeConversation from '../features/story/presentation/cafe-conversation.css';
 import cafeSettings from './cafe-settings.css';
 import mobile from './mobile.css';
@@ -53,6 +54,7 @@ export const PLUGIN_CSS = [
   story,
   cafeEntry,
   cafeConversation,
+  cafeWindow,
   cafeSettings,
   recovery,
   mobile,

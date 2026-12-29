@@ -1,0 +1,252 @@
+/* A single scene, with a book on the table and a wider reading view.
+   Scene controls remain outside the portrait and the narrative scroll area. */
+.story-room.story-room-sidebar.story-room-conversing[open] {
+  inset: 48px calc(var(--b3-ui-dock-width, 34px) + 12px) auto auto;
+  height: min(528px, calc(100dvh - 160px));
+  grid-template-rows: min(213px, 40%) minmax(0, 1fr);
+  border-radius: 15px;
+}
+.story-room-sidebar .story-room-scene .story-dialogue-portrait {
+  width: 41%;
+  left: 59%;
+}
+.story-room-sidebar .story-dialogue {
+  background:
+    radial-gradient(ellipse at 20% 0, #58352580, transparent 72%), linear-gradient(#33232a, #241a21);
+  overflow: auto;
+}
+.story-room-sidebar .story-room-exit,
+.story-room-sidebar .cafe-expand {
+  position: absolute;
+  top: 10px;
+  z-index: 4;
+  min-width: 44px;
+  min-height: 44px;
+  border-color: #f1ce944d;
+  background: #241924c9;
+  border-radius: 9px;
+}
+.story-room-sidebar .cafe-expand {
+  right: 10px;
+}
+.story-room-sidebar .window-book {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  position: absolute;
+  bottom: 6%;
+  left: 4%;
+  z-index: 3;
+  min-height: 44px;
+  color: #ffdfad;
+  font-size: 12px;
+  padding: 1px 8px 1px 3px;
+  border-radius: 6px;
+  border-color: #dfc49145;
+  background: #241b20ba;
+  box-shadow: 0 4px 12px #24171869;
+}
+.window-book svg {
+  width: 42px;
+  filter: drop-shadow(0 2px 2px #0007);
+}
+.story-room .window-book[aria-expanded='true'] {
+  background: #345549;
+  border-color: #dab776;
+}
+.story-room-sidebar .cafe-conversation {
+  padding: 20px 22px 18px;
+  gap: 12px;
+  overflow: auto;
+}
+.cafe-conversation .cafe-corner-header {
+  align-items: center;
+}
+.cafe-corner-title {
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cafe-corner-title::before {
+  content: '✦';
+  color: #dfab71;
+  font-size: 13px;
+}
+.cafe-conversation .cafe-status {
+  font-size: 13px;
+  color: #dabfa8;
+  margin: 0;
+}
+.cafe-conversation .cafe-echo {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  flex: 1 0 auto;
+  padding: 18px 0 4px;
+  gap: 16px 8px;
+  border-bottom: none;
+  overflow: visible;
+  color: #e7ccb6;
+}
+.cafe-echo .cafe-echo-line {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.cafe-echo .cafe-echo-line p {
+  margin: 0;
+}
+.cafe-echo .cafe-echo-reaction {
+  grid-column: 1;
+  font-size: 14px;
+  line-height: 24px;
+}
+.cafe-echo .cafe-echo-reaction + .cafe-echo-action {
+  grid-column: 2;
+}
+.cafe-echo .cafe-echo-action {
+  font-size: 14px;
+  line-height: 24px;
+}
+.cafe-echo .cafe-echo-girl {
+  font-size: 18px;
+  line-height: 1.9;
+  letter-spacing: 0.035em;
+}
+.cafe-echo .cafe-echo-memory {
+  font-size: 14px;
+}
+.cafe-conversation.reading-journal > :not(.window-journal, .cafe-conversation-status) {
+  display: none;
+}
+.cafe-conversation.reading-journal {
+  padding: 12px;
+}
+.window-journal {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 160px;
+  background: linear-gradient(90deg, #bc9167, #ecd2a5 3%, #f9ebcf 8%, #f6e2bd);
+  border-radius: 4px 12px 12px 4px;
+  color: #543527;
+  box-shadow:
+    0 6px 15px #160c1377,
+    inset 0 -3px #c79668;
+}
+.window-journal article {
+  position: relative;
+  overflow: auto;
+  padding: 20px 22px 8px 30px;
+  overflow-wrap: anywhere;
+}
+.window-journal article::before {
+  content: '';
+  position: absolute;
+  right: 22px;
+  top: 0;
+  width: 12px;
+  height: 28px;
+  background: #963f4f;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+}
+.window-journal h3 {
+  font-size: 19px;
+  margin: 6px 0 12px;
+}
+.window-journal small {
+  font-size: 12px;
+  color: #7e5339;
+}
+.window-journal article p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.window-journal blockquote {
+  margin: 12px 0;
+  font-size: 16px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+.window-journal nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 4px 10px 8px 16px;
+}
+.story-room .window-journal button {
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: #553528;
+  font-size: 13px;
+}
+.story-room .window-journal button:enabled:hover {
+  background: #9153341c;
+}
+.story-room .window-journal :focus-visible {
+  outline: 2px solid #825538;
+  outline-offset: -3px;
+}
+.story-room.story-room-sidebar.story-room-conversing.cafe-panorama[open] {
+  inset: 0;
+  margin: auto;
+  width: min(1000px, 96vw);
+  height: min(850px, 94dvh);
+  grid-template-rows: minmax(0, 1fr) minmax(242px, 34%);
+  box-shadow: 0 22px 64px #0c0615b3;
+}
+.cafe-panorama .story-room-scene .story-dialogue-portrait {
+  width: 31%;
+  max-height: 92%;
+}
+.cafe-panorama .cafe-conversation {
+  width: min(100%, 720px);
+  margin: auto;
+}
+.cafe-panorama .window-book {
+  bottom: 9%;
+  left: 12%;
+}
+@media (max-width: 640px) {
+  .story-room.story-room-sidebar.story-room-conversing[open] {
+    inset: 8px 8px auto;
+    width: auto;
+    height: min(510px, calc(100dvh - 16px));
+    grid-template-rows: min(49vw, 38%) minmax(0, 1fr);
+  }
+  .story-room-sidebar .cafe-conversation {
+    padding: 16px;
+  }
+  .story-room.story-room-sidebar.story-room-conversing.cafe-panorama[open] {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    grid-template-rows: minmax(0, 1fr) minmax(225px, 40%);
+  }
+  .cafe-panorama .story-room-scene .story-dialogue-portrait {
+    width: min(63%, 250px);
+  }
+  .cafe-panorama .window-book {
+    left: 4%;
+  }
+  .story-room .window-book {
+    display: grid;
+    gap: 0;
+    background: #241b20b0;
+    padding: 2px 5px;
+  }
+  .window-book svg {
+    width: 36px;
+    margin: auto;
+  }
+}
+@media (max-height: 500px) {
+  .story-room.story-room-sidebar.story-room-conversing[open],
+  .story-room.story-room-sidebar.story-room-conversing.cafe-panorama[open] {
+    inset: 4px 4px auto auto;
+    height: calc(100dvh - 8px);
+    grid-template-rows: 43% minmax(0, 1fr);
+  }
+}

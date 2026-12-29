@@ -147,7 +147,7 @@ export async function verifyReadingCafe(
   assert.ok(panelBox.width >= 340 && panelBox.width <= 400);
   assert.ok(panelBox.x > wideViewport.width * 0.5);
   assert.ok(Math.abs(sceneBox.width - cornerBox.width) < 2);
-  assert.ok(sceneBox.height >= 140 && sceneBox.height <= 200);
+  assert.ok(sceneBox.height >= 140 && sceneBox.height <= 220);
   assert.ok(sceneBox.y < cornerBox.y && cornerBox.height > sceneBox.height);
   assert.equal(await room.evaluate((node) => (node as HTMLDialogElement).matches(':modal')), false);
   assert.match(
@@ -160,7 +160,24 @@ export async function verifyReadingCafe(
     await room.locator('.story-room-background').evaluate((node) => getComputedStyle(node).filter),
     'none',
   );
+  const book = room.getByRole('button', { name: '窗边手记' });
+  const panorama = room.getByRole('button', { name: '全景', exact: true });
+  await book.click();
+  await room.getByText(/纸页还是空的/).waitFor();
+  await page.keyboard.press('Escape');
+  assert.ok(await book.evaluate((el) => el.matches(':focus')));
+  await panorama.click();
+  assert.ok(await room.evaluate((el) => el.matches(':modal')));
+  await book.click();
+  await page.keyboard.press('Escape');
+  assert.ok(await room.evaluate((el) => el.matches(':modal')));
+  assert.ok((await room.boundingBox())!.width > panelBox.width);
+  await room.screenshot({ path: path.join(previewDirectory, 'cafe-panorama.png') });
   await page.setViewportSize({ width: 320, height: 720 });
+  await room.screenshot({ path: path.join(previewDirectory, 'cafe-panorama-mobile.png') });
+  await page.keyboard.press('Escape');
+  await panorama.waitFor();
+  assert.equal(await room.evaluate((el) => el.matches(':modal')), false);
   const conversation = room.locator('.cafe-conversation');
   assert.equal(await conversation.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
   await room.screenshot({
@@ -173,6 +190,14 @@ export async function verifyReadingCafe(
   assert.equal(await room.isVisible(), false);
   await page.getByRole('button', { name: '进入咖啡屋' }).click();
   await echo.getByText('她朝你笑了笑。').waitFor();
+  await book.click();
+  await room
+    .locator('.window-journal blockquote')
+    .filter({ hasText: /你也喜欢靠窗坐吗/ })
+    .waitFor();
+  assert.equal(await echo.isVisible(), false);
+  await room.screenshot({ path: path.join(previewDirectory, 'cafe-window-journal.png') });
+  await room.getByRole('button', { name: '合上手记' }).click();
   await page.getByRole('button', { name: '收起咖啡屋' }).click();
   assert.equal(await room.isVisible(), false);
 
@@ -194,6 +219,14 @@ export async function verifyReadingCafe(
   await setPresence({ ...presence(), hasRecentWriting: true });
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await echo.getByText('她看见你最近又写了一些。').waitFor();
+  await book.press('Enter');
+  const earlier = room.getByRole('button', { name: '更早', exact: true });
+  const later = room.getByRole('button', { name: '更近', exact: true });
+  assert.ok(await earlier.isEnabled());
+  await earlier.click();
+  assert.ok(await later.isEnabled());
+  await later.click();
+  await page.keyboard.press('Escape');
   await echo.locator('.cafe-echo-emoji').getByText('✍️', { exact: true }).waitFor();
   await room.getByRole('button', { name: '出门' }).click();
 
@@ -346,6 +379,23 @@ export async function verifyReadingCafe(
   await room.screenshot({
     path: path.join(previewDirectory, 'story-cafe-reading-developer.png'),
   });
+  const panelMemory = visibility.getByRole('checkbox', { name: '她的记忆' });
+  await panelMemory.uncheck();
+  await page.waitForFunction(
+    () =>
+      (window as unknown as ReadingCafeWindow).__gamifyCafe.summary().preferences.shareMemory ===
+      false,
+  );
+  await book.click();
+  await room.getByText('已暂停使用记忆。').waitFor();
+  assert.equal(await room.locator('.window-journal article p').innerText(), '');
+  await book.click();
+  await panelMemory.check();
+  await page.waitForFunction(
+    () =>
+      (window as unknown as ReadingCafeWindow).__gamifyCafe.summary().preferences.shareMemory ===
+      true,
+  );
   const panelReading = visibility.getByRole('checkbox', { name: '最近读写的页面' });
   await panelReading.uncheck();
   await page.waitForFunction(
@@ -437,12 +487,17 @@ export async function verifyReadingCafe(
   const liveEcho = room.locator('.cafe-echo');
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await liveEcho.getByText('她抬头看见了你，把杯子往旁边挪了挪。').waitFor();
+  await book.click();
   const delivered = await page.evaluate(() =>
     (window as unknown as ReadingCafeWindow).__deliverCafeNotice(
       '你把刚才那一段改了又改。我都看见了。',
     ),
   );
   assert.equal(delivered, true);
+  assert.ok(await room.locator('.window-journal').isVisible());
+  await book.click();
+  assert.equal(await liveEcho.locator('.cafe-echo-girl').count(), 1);
+  assert.equal(await liveEcho.locator('.cafe-echo-action').count(), 0);
   await liveEcho.getByText('你把刚才那一段改了又改。我都看见了。').waitFor();
   await verifyGirlPortrait(room);
   await room.getByRole('button', { name: '出门' }).click();

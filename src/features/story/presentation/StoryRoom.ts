@@ -27,6 +27,7 @@ import {
   place,
   reflectStoryLamp,
   setRoomSidebar,
+  setPanorama,
   storyRoomButton as button,
   type EditorFocus,
 } from './StoryRoomDom.js';
@@ -53,6 +54,9 @@ export class StoryRoom {
   private readonly guestActions = document.createElement('div');
   private readonly reading = document.createElement('section');
   private readonly dialogue = document.createElement('section');
+  private readonly expand = button('全景', 'cafe-expand', () =>
+    setPanorama(this.room, this.expand, !this.room.classList.contains('cafe-panorama')),
+  );
   private readonly closeRoom: HTMLButtonElement;
   private readingMode = false;
   private presence?: CafePresence;
@@ -103,6 +107,11 @@ export class StoryRoom {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
+      if (this.cafeConversation?.dismissLayer()) return;
+      if (this.room.classList.contains('cafe-panorama')) {
+        setPanorama(this.room, this.expand, false);
+        return;
+      }
       if (!this.dialogue.hidden && !this.cafeConversation) this.closeDialogue();
       else this.room.close();
     };
@@ -283,7 +292,11 @@ export class StoryRoom {
       );
     this.cafeConversation = conversation;
     this.room.classList.add('story-room-conversing', 'story-room-sidebar');
-    this.dialogue.setAttribute('aria-label', '和少女交谈');
+    this.dialogue.setAttribute('aria-label', '窗边此刻');
+    this.scene.append(this.expand, conversation.book.trigger);
+    for (const svg of this.scene.querySelectorAll('.story-room-background,.story-ambience'))
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    setPanorama(this.room, this.expand, false);
     this.dialogue.replaceChildren(conversation.element);
     this.dialogue.hidden = false;
     this.guestActions.hidden = true;
@@ -304,6 +317,10 @@ export class StoryRoom {
     if (!this.room.open || !conversation || !this.dialogue.contains(conversation.element))
       return false;
     return conversation.receiveNotice(pending.text, pending.expression);
+  }
+
+  refreshRecords() {
+    this.cafeConversation?.refreshFromSettings();
   }
 
   setCafeNotice(unread: boolean): void {
@@ -344,6 +361,9 @@ export class StoryRoom {
   }
 
   private closeDialogue(restoreFocus = true): void {
+    setPanorama(this.room, this.expand, false);
+    this.expand.remove();
+    this.cafeConversation?.book.trigger.remove();
     this.room.classList.remove('story-room-conversing');
     this.cafeConversation = undefined;
     this.dialogue.hidden = true;

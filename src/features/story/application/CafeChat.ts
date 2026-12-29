@@ -150,6 +150,7 @@ export class CafeChat {
       await this.record([
         {
           kind: 'girl',
+          event: 'cafe-notice',
           text:
             pending.pageId && (!preferences.shareMemory || !preferences.shareReadingWindow)
               ? '刚才那一页，你又写了一会儿。'
@@ -280,7 +281,7 @@ export class CafeChat {
   }
 
   async receiveNotice(text: string, expression: string): Promise<readonly CafeVisit[]> {
-    await this.record([{ kind: 'girl', text, expression }]);
+    await this.record([{ kind: 'girl', text, expression, event: 'cafe-notice' }]);
     return this.visits;
   }
 

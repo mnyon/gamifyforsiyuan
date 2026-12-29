@@ -1,3 +1,4 @@
+import { currentMoment } from '../application/WindowJournal.js';
 import type { CafeEntry, CafeVisit } from '../application/CafeJournal.js';
 
 export interface CafeEchoTrace {
@@ -28,8 +29,10 @@ export class CafeEchoStream {
   constructor(private readonly visitId: string) {
     this.element.className = 'cafe-echo';
     this.element.tabIndex = 0;
-    this.element.setAttribute('role', 'log');
-    this.element.setAttribute('aria-label', '她的回声');
+    this.element.setAttribute('role', 'region');
+    this.element.setAttribute('aria-live', 'polite');
+    this.element.setAttribute('aria-atomic', 'true');
+    this.element.setAttribute('aria-label', '窗边此刻');
   }
 
   update(
@@ -42,7 +45,7 @@ export class CafeEchoStream {
     this.traces = traces;
     this.memory = memory;
     this.render();
-    if (followLatest) this.element.scrollTop = this.element.scrollHeight;
+    if (followLatest) this.element.scrollTop = 0;
   }
 
   focus(): void {
@@ -50,7 +53,7 @@ export class CafeEchoStream {
   }
 
   private render(): void {
-    const entries = this.visits.find(({ id }) => id === this.visitId)?.entries ?? [];
+    const entries = currentMoment(this.visits.find(({ id }) => id === this.visitId)?.entries ?? []);
     if (!entries.length) {
       const empty = document.createElement('p');
       empty.className = 'cafe-echo-line cafe-echo-empty';

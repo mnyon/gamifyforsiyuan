@@ -1,3 +1,5 @@
+import { windowPages } from '../application/WindowJournal.js';
+import { WindowBook } from './WindowBook.js';
 import { createUuid } from '../../progress/domain/uuid.js';
 import { CafeChat, type CafeChatContext, type CafeChatDeps } from '../application/CafeChat.js';
 import type { CafeVisit } from '../application/CafeJournal.js';
@@ -35,6 +37,7 @@ export class CafeConversation {
   private readonly memoryToggle = document.createElement('input');
   private readonly windowToggle = document.createElement('input');
   private readonly preview = document.createElement('div');
+  readonly book = new WindowBook(this.element);
   private readonly echo: CafeEchoStream;
   private readonly status = document.createElement('div');
   private visits: readonly CafeVisit[] = [];
@@ -42,7 +45,7 @@ export class CafeConversation {
   private preferences: CafePreferences;
 
   constructor(
-    deps: CafeConversationDeps,
+    private readonly deps: CafeConversationDeps,
     private readonly showPortrait: (sprite?: StoryCodePortrait) => void,
     private readonly onStarted?: () => void,
   ) {
@@ -99,7 +102,14 @@ export class CafeConversation {
     this.echo = new CafeEchoStream(this.chat.visitId);
     this.status.className = 'cafe-conversation-status';
     this.status.setAttribute('role', 'status');
-    this.element.append(header, statusLine, this.visibility, this.echo.element, this.status);
+    this.element.append(
+      header,
+      statusLine,
+      this.visibility,
+      this.echo.element,
+      this.book.element,
+      this.status,
+    );
     this.syncPreferences();
     this.updateStatus();
     this.updateControls();
@@ -138,10 +148,34 @@ export class CafeConversation {
   }
 
   private render(followLatest: boolean): void {
-    this.echo.update(this.visits, followLatest, this.traceViews(), this.memoryEcho());
+    this.echo.update(
+      this.visits,
+      followLatest,
+      this.preferences.developerTools ? this.traceViews() : [],
+      this.memoryEcho(),
+    );
+    this.book.update(
+      windowPages(this.visits, this.chat.visitId, this.preferences),
+      this.preferences.shareMemory,
+    );
     this.updateStatus();
     if (!this.visibility.hidden) this.updateVisibilityPreview();
     this.updateControls();
+  }
+
+  refreshFromSettings() {
+    this.preferences = this.deps.preferences.read();
+    this.visits = this.deps.journal.read();
+    this.syncPreferences();
+    this.render(false);
+  }
+
+  dismissLayer() {
+    if (this.book.close()) return true;
+    if (this.visibility.hidden) return false;
+    this.toggleVisibility();
+    this.visibilityButton.focus();
+    return true;
   }
 
   private updateStatus(): void {

@@ -69,3 +69,16 @@ export function setRoomSidebar(room: HTMLDialogElement, sidebar: boolean): void 
   if (sidebar) room.show();
   else room.showModal();
 }
+
+/** Switch display mode without starting a second visit or closing the journal. */
+export function setPanorama(room: HTMLDialogElement, expand: HTMLButtonElement, active: boolean) {
+  const change = room.classList.contains('cafe-panorama') !== active;
+  room.classList.toggle('cafe-panorama', active);
+  expand.textContent = active ? '回到侧栏' : '全景';
+  expand.setAttribute('aria-pressed', String(active));
+  if (!room.open || !change) return;
+  room.close();
+  if (active) room.showModal();
+  else room.show();
+  expand.focus({ preventScroll: true });
+}

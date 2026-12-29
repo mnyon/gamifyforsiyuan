@@ -163,7 +163,9 @@ export class GamifyView {
     });
     this.cafeSettings =
       cafeJournal && cafeMemory && cafeReactionLog && cafePreferences
-        ? new CafeSettings(cafeJournal, cafeMemory, cafeReactionLog, cafePreferences)
+        ? new CafeSettings(cafeJournal, cafeMemory, cafeReactionLog, cafePreferences, () =>
+            this.storyRoom?.refreshRecords(),
+          )
         : undefined;
     if (this.cafeSettings) required(this.root, 'form').append(this.cafeSettings.element);
     this.coinSkinSettings = new CoinSkinSettings(
