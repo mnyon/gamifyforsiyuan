@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { verifyMapViewport } from './verify-map-viewport.js';
-import { verifyMapRegions } from './verify-map-regions.js';
+import { verifyMapRegions, verifyZoomDiscovery } from './verify-map-regions.js';
 import { verifyMapReadingRoute } from './verify-map-reading-route.js';
 import { verifyMapEvolution } from './verify-map-evolution.js';
 import { verifyIslandAtlas, verifyMapAtlas } from './verify-map-atlas.js';
@@ -98,8 +98,10 @@ const sql = (stmt: string) => {
   if (stmt.includes('pairs.source_box')) return fullLibrary ? regionReferences : [];
   if (stmt.includes('SELECT id,box,content AS title')) {
     const cursor = /AND id>'([^']+)'/.exec(stmt)?.[1];
+    const limit = Number(/LIMIT (\d+)/.exec(stmt)?.[1] ?? visiblePages.length);
     return visiblePages
       .filter((page) => !cursor || page.id > cursor)
+      .slice(0, limit)
       .map((page) => ({
         id: page.id,
         box: page.box,
@@ -217,6 +219,7 @@ try {
       let canOpenNotes = true;
       let connectionAttempts = 0;
       let view: InstanceType<typeof lib.GamifyView> | undefined;
+      let noticeEdits: InstanceType<typeof lib.EditTracker> | undefined;
       let readingPresence: CafePresence | null = null;
       let cafePages: Record<string, { title: string; text: string }> = {};
       let cafeMapReasonEnabled = false;
@@ -258,6 +261,29 @@ try {
           navigator.locks,
         );
         const cafeNotice = new lib.LocalCafeNotice(storyWorkspace, localStorage, navigator.locks);
+        const noticeTracker = new lib.CafeNoticeTracker({
+          store: cafeNotice,
+          newId: () => 'verify-edit-notice',
+        });
+        const noticeFlow = new lib.CafeNoticeFlow(
+          {
+            now: Date.now,
+            report: (error) => {
+              throw error;
+            },
+            get view() {
+              return view;
+            },
+          },
+          { read: lib.emptyReadingState, update: async () => {} },
+          noticeTracker,
+          cafeMemory,
+        );
+        noticeEdits = new lib.EditTracker({
+          lookup: async () => [],
+          onEdit: (edits) => noticeFlow.recordEdits('page-rain', edits),
+        });
+        noticeEdits.start();
         const cafePageReader = {
           read: async (pageIds: readonly string[]) =>
             pageIds.flatMap((pageId) => {
@@ -355,6 +381,7 @@ try {
         });
       };
       function openView(storyWorkspace = 'verify-map') {
+        noticeEdits?.stop();
         view?.destroy();
         view = mount(storyWorkspace);
         view.update({ state: lib.newProgress() });
@@ -539,6 +566,24 @@ try {
   );
   await verifyMapAtlas(page, path.join(root, 'dist/dev'));
   await verifyIslandAtlas(page, path.join(root, 'dist/dev'));
+  for (let index = pages.length; index < 8417; index++) {
+    const region = index % notebooks.length;
+    pages.push({
+      id: id(index + 25),
+      box: notebooks[region],
+      title: `巡游档案 ${index + 1}`,
+      path: region === 0 ? `/港口 1/巡游档案 ${index + 1}` : `/巡游档案 ${index + 1}`,
+      updated: '20260201000000',
+    });
+  }
+  pageCount = pages.length;
+  await page.evaluate(() => Reflect.get(window, '__remountMapView')('verify-large-map-scroll'));
+  await page.locator('.map-toggle').click();
+  await page
+    .locator('.map-status')
+    .filter({ hasText: /8417 篇笔记/ })
+    .waitFor();
+  await verifyZoomDiscovery(page, notebooks[0], path.join(root, 'dist/dev/large-map-scroll.png'));
   assert.deepEqual(errors, []);
   console.log('Formal semantic map open passed');
   console.log('PNG: ' + path.join(root, 'dist/dev/formal-map.png'));

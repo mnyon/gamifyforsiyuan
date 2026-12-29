@@ -401,6 +401,7 @@ export class AdventureView {
     label: string,
     action: () => unknown | Promise<unknown>,
     disabled = false,
+    preview?: HTMLElement,
   ) {
     this.lastFocus = this.root.activeElement;
     this.overlay.replaceChildren();
@@ -440,7 +441,7 @@ export class AdventureView {
       }
     };
     controls.append(cancel, submit);
-    sheet.append(heading, text, status, controls);
+    sheet.append(heading, ...(preview ? [preview] : []), text, status, controls);
     this.overlay.append(sheet);
     this.view.card.scrollTop = 0;
     cancel.focus();

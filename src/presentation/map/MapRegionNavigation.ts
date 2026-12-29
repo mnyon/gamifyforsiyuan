@@ -1,12 +1,20 @@
 import { required } from '../elements.js';
-import type { WorldRect } from '../../features/world/domain/SpatialPrimitives.js';
+import {
+  distanceSq,
+  type WorldPoint,
+  type WorldRect,
+} from '../../features/world/domain/SpatialPrimitives.js';
 import type { GenerateWorldMapCommand } from '../../features/world/application/generation/ChartSpec.js';
 import type { SemanticRegion } from '../../features/world/application/semantics/WorldSemantics.js';
 import type { RegionalNote } from '../../features/world/application/semantics/RegionalNotes.js';
 import type { MapViewport, MapViewPosition } from './MapViewport.js';
 import { mappedRegions } from './MapRegionalLoader.js';
 import { MapDirectoryPanel } from './MapDirectoryPanel.js';
-import { showRegionEntrances, WORLD_SETTLEMENT_HIT } from './MapRegionEntrances.js';
+import {
+  mapRegionLocations,
+  showRegionEntrances,
+  WORLD_SETTLEMENT_HIT,
+} from './MapRegionEntrances.js';
 
 interface RegionalDrawing {
   svg: string;
@@ -24,6 +32,7 @@ interface RegionNavigationOptions {
   say(message: string): void;
   onDrawingChange(regionId?: string): void;
   openNote(pageId: string): boolean;
+  canExplore(): boolean;
 }
 
 /** Switch between the world drawing and a local view of that same map. */
@@ -40,6 +49,10 @@ export class MapRegionNavigation {
   private controller?: AbortController;
   private world?: { svg: string; command: GenerateWorldMapCommand };
   private lastRegion?: { id: string; result: RegionalDrawing };
+  private locations: ReturnType<typeof mapRegionLocations> = [];
+  private exploration?: { id: string; controller: AbortController; timer: number };
+  private exploredRegion?: string;
+  private readonly exploredDrawings = new Map<string, RegionalDrawing>();
 
   constructor(
     panel: HTMLElement,
@@ -101,13 +114,18 @@ export class MapRegionNavigation {
       return;
     }
     this.world = { svg, command };
+    this.locations = mapRegionLocations(this.viewport.stageElement, command);
     this.selector.replaceChildren(new Option('进入区域…', ''), ...regions.map(regionOption));
     this.element.hidden = false;
-    showRegionEntrances(this.viewport.stageElement, command);
-    if (!this.guideSeen) this.showGuide('点击地点打开笔记。使用「进入区域」或双击聚落查看区域。');
+    showRegionEntrances(this.viewport.stageElement, this.locations);
+    if (!this.guideSeen) this.showGuide('滚轮放大可发现附近笔记，点击笔记图标打开原文。');
   }
 
   clear(): void {
+    this.cancelExploration();
+    this.exploredRegion = undefined;
+    this.exploredDrawings.clear();
+    this.locations = [];
     this.controller?.abort();
     this.controller = undefined;
     this.world = undefined;
@@ -119,6 +137,70 @@ export class MapRegionNavigation {
     this.back.hidden = true;
     this.renderNotes([]);
     this.updateExportLabel(false);
+  }
+
+  explore(zoom: number, point: WorldPoint): void {
+    const world = this.world;
+    if (!world || this.worldPosition || !this.options.canExplore()) return;
+    if (zoom < (this.exploredRegion ? 1.55 : 1.8)) {
+      this.cancelExploration();
+      if (this.exploredRegion) {
+        this.viewport.show(world.svg, true);
+        showRegionEntrances(this.viewport.stageElement, this.locations);
+        this.directories.setPages([]);
+        this.exploredRegion = undefined;
+        this.options.onDrawingChange();
+      }
+      return;
+    }
+    if (point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) return;
+    const nearest = this.locations.reduce<(typeof this.locations)[number] | undefined>(
+      (best, next) => (!best || distanceSq(point, next) < distanceSq(point, best) ? next : best),
+      undefined,
+    );
+    if (!nearest || this.exploration?.id === nearest.id) return;
+    this.cancelExploration();
+    if (this.exploredRegion === nearest.id) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void this.showExploration(nearest.id, world.command, controller.signal);
+    }, 170);
+    this.exploration = { id: nearest.id, controller, timer };
+  }
+
+  private cancelExploration(): void {
+    if (!this.exploration) return;
+    window.clearTimeout(this.exploration.timer);
+    this.exploration.controller.abort();
+    this.exploration = undefined;
+  }
+
+  private async showExploration(
+    id: string,
+    command: GenerateWorldMapCommand,
+    signal: AbortSignal,
+  ): Promise<void> {
+    try {
+      if (!this.options.canExplore()) return;
+      const result =
+        this.exploredDrawings.get(id) ?? (await this.options.load(command, id, signal));
+      if (signal.aborted || !this.options.canExplore()) return;
+      this.exploredDrawings.delete(id);
+      this.exploredDrawings.set(id, result);
+      if (this.exploredDrawings.size > 4) {
+        const oldest = this.exploredDrawings.keys().next().value;
+        if (oldest) this.exploredDrawings.delete(oldest);
+      }
+      this.viewport.show(result.svg, true);
+      this.viewport.stageElement.dataset.mapScope = 'region';
+      this.exploredRegion = id;
+      this.directories.setPages(result.directoryPages, false);
+      this.options.onDrawingChange();
+    } catch {
+      // Keep the current drawing usable when local detail is unavailable.
+    } finally {
+      if (!signal.aborted) this.exploration = undefined;
+    }
   }
 
   private openRegion(regionId: string): void {
@@ -140,6 +222,7 @@ export class MapRegionNavigation {
     const world = this.world;
     const name = this.selector.selectedOptions[0]?.textContent;
     if (!world || !name) return;
+    this.cancelExploration();
     this.worldPosition ??= this.viewport.viewPosition();
     this.dismissGuide();
     this.controller?.abort();
@@ -180,7 +263,8 @@ export class MapRegionNavigation {
     this.controller = undefined;
     if (!this.world) return;
     this.viewport.show(this.world.svg);
-    showRegionEntrances(this.viewport.stageElement, this.world.command);
+    showRegionEntrances(this.viewport.stageElement, this.locations);
+    this.exploredRegion = undefined;
     if (this.worldPosition) this.viewport.restorePosition(this.worldPosition);
     this.worldPosition = undefined;
     this.directories.setPages([]);

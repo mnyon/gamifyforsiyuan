@@ -68,11 +68,13 @@
 }
 .map-region-entrance rect {
   fill: var(--map-control-paper);
-  stroke: var(--map-control-line);
+  stroke: var(--map-control-ink);
+  stroke-width: 1.5;
 }
 .map-region-entrance text {
   fill: var(--map-control-ink);
-  font-size: 8px;
+  font-size: 14px;
+  font-weight: 600;
   text-anchor: middle;
   pointer-events: none;
 }

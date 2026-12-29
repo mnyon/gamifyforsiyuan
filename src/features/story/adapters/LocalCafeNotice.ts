@@ -30,12 +30,20 @@ function parseProgress(value: unknown): CafeNoticeProgress {
     throw new Error('咖啡屋提示格式不正确。');
   if (!optionalString(progress.pageId)) throw new Error('咖啡屋提示格式不正确。');
   if (
+    progress.inserted !== undefined &&
+    (typeof progress.inserted !== 'number' ||
+      !Number.isFinite(progress.inserted) ||
+      progress.inserted < 0)
+  )
+    throw new Error('咖啡屋提示格式不正确。');
+  if (
     progress.lastTriggeredAt !== undefined &&
     (typeof progress.lastTriggeredAt !== 'number' || !Number.isFinite(progress.lastTriggeredAt))
   )
     throw new Error('咖啡屋提示格式不正确。');
   return {
     deleted: progress.deleted,
+    ...(progress.inserted !== undefined && { inserted: progress.inserted }),
     count: progress.count as number,
     ...(progress.pageId ? { pageId: progress.pageId as string } : {}),
     ...(progress.lastTriggeredAt !== undefined

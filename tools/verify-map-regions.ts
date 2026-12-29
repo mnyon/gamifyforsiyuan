@@ -26,6 +26,8 @@ export async function verifyMapRegions(
   await panel.screenshot({ path: path.join(directory, 'regional-overview.png') });
   assert.equal(await stage.locator('.map-regional-town').count(), 0);
 
+  await verifyZoomDiscovery(page, regionId, path.join(directory, 'regional-scroll.png'));
+
   await panel.getByRole('button', { name: '放大地图' }).click();
   const previousView = await stage.locator('.map-canvas > svg').getAttribute('viewBox');
   await stage.locator(`[data-map-action="${regionId}"]`).press('Enter');
@@ -82,4 +84,63 @@ export async function verifyMapRegions(
   await regionEntrance.tap();
   await stage.locator('.map-regional-town').first().waitFor();
   assert.deepEqual(await page.evaluate(() => Reflect.get(window, '__mapWrites')), writes);
+}
+
+/** The world discloses local notes at the pointer without entering a region mode. */
+export async function verifyZoomDiscovery(page: Page, regionId: string, screenshot: string) {
+  const panel = page.locator('.map-panel');
+  const stage = panel.locator('.map-stage');
+  const svg = stage.locator('.map-canvas > svg');
+  const selector = panel.getByRole('combobox', { name: '探索区域' });
+  const entrance = stage.locator(`[data-map-action="${regionId}"]`);
+  assert.ok(await entrance.isVisible());
+  const box = await entrance.boundingBox();
+  assert.ok(box);
+  const zoomedView = await stage.evaluate(
+    (element, { x, y }) => {
+      for (let step = 0; step < 6; step++) {
+        element.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: -120 }));
+      }
+      return element.querySelector('.map-canvas > svg')?.getAttribute('viewBox');
+    },
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+  const town = stage.locator('.map-regional-town').first();
+  await town.waitFor();
+  assert.equal(await selector.inputValue(), '');
+  assert.equal(await svg.getAttribute('viewBox'), zoomedView);
+  assert.equal(
+    await panel.getByRole('button', { name: '返回大陆总览', exact: true }).isVisible(),
+    false,
+  );
+  const target = await stage.evaluate((element) => {
+    const root = element.getRootNode() as ShadowRoot;
+    for (const hit of element.querySelectorAll('.map-regional-town[data-page-id]')) {
+      const circle = hit.querySelector('circle');
+      const matrix = circle?.getScreenCTM();
+      if (!circle || !matrix) continue;
+      const { x, y } = new DOMPoint(
+        circle.cx.baseVal.value,
+        circle.cy.baseVal.value,
+      ).matrixTransform(matrix);
+      if (root.elementFromPoint(x, y)?.closest('[data-page-id]') === hit)
+        return { x, y, id: hit.getAttribute('data-page-id') };
+    }
+  });
+  assert.ok(target, 'A revealed note is clickable inside the sidebar');
+  const before = await page.evaluate(() => Reflect.get(window, '__mapOpenedNotes').length);
+  await page.mouse.click(target.x, target.y);
+  await page.waitForFunction(
+    ({ before, id }) => {
+      const opened = Reflect.get(window, '__mapOpenedNotes');
+      return opened.length === before + 1 && opened.at(-1) === id;
+    },
+    { before, id: target.id },
+  );
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await panel.screenshot({ path: screenshot });
+  for (let step = 0; step < 6; step++) await page.mouse.wheel(0, 120);
+  await town.waitFor({ state: 'detached' });
+  await entrance.waitFor();
+  await stage.press('0');
 }

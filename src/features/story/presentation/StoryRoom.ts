@@ -290,6 +290,7 @@ export class StoryRoom {
     if (!existing)
       conversation.start({
         regularMapReadingOpened: this.presence?.regularMapReadingOpened,
+        mapReadingPageId: this.presence?.mapReadingPageId,
         hasRecentWriting: this.presence?.hasRecentWriting,
       });
     else conversation.restore(focus);

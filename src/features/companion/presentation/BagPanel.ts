@@ -1,5 +1,6 @@
 import { required } from '../../../presentation/elements.js';
-import { inventoryItems } from '../application/projections.js';
+import { buildAvatar } from '../../../presentation/avatar.js';
+import { inventoryItems, previewBattleGear } from '../application/projections.js';
 import type { InventoryItem } from '../domain/types.js';
 import type { AdventureView } from './AdventureView.js';
 
@@ -102,6 +103,14 @@ export class BagPanel {
   }
   confirmEquip(item: InventoryItem, gearKey: string) {
     const host = this.host;
+    const nextOutfit = host.user && previewBattleGear(host.user, gearKey);
+    const preview = nextOutfit ? host.node('figure', 'gear-preview') : undefined;
+    if (nextOutfit && preview) {
+      const avatar = host.node('div', 'avatar gear-preview-avatar');
+      avatar.setAttribute('aria-hidden', 'true');
+      buildAvatar(avatar, nextOutfit);
+      preview.append(avatar, host.node('figcaption', '', item.equipped ? '卸下预览' : '穿戴预览'));
+    }
     const entry = host.content?.gear?.flat?.[gearKey];
     const crossClass =
       !!entry?.klass &&
@@ -110,8 +119,7 @@ export class BagPanel {
       entry.klass !== host.user.stats.class;
     const notes = [
       item.notes,
-      item.equipped ? '卸下后角色外观立即更新。' : '穿戴后角色外观立即更新。',
-      host.user?.preferences?.costume ? '当前展示装扮套装，战斗装备变化不会改变外观。' : '',
+      host.user?.preferences?.costume ? '这里预览战斗装备，主面板仍显示你的装扮套装。' : '',
       crossClass ? '跨职业装备会有属性惩罚。' : '',
     ]
       .filter(Boolean)
@@ -128,6 +136,7 @@ export class BagPanel {
         host.view.feedback(`${item.name}${item.equipped ? '已卸下' : '已穿戴'}`, true);
       },
       !!reason,
+      preview,
     );
   }
 }

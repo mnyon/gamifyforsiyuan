@@ -89,6 +89,7 @@ export class CafeChat {
         : undefined,
       memories,
       regularMapReadingOpened: context.regularMapReadingOpened,
+      mapReadingTitle: this.pages.find(({ pageId }) => pageId === context.mapReadingPageId)?.title,
       hasRecentWriting: pending ? false : context.hasRecentWriting,
     });
     if (pending)

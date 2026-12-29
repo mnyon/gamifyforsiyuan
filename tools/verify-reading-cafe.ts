@@ -176,7 +176,7 @@ export async function verifyReadingCafe(
   await remount('verify-reading-cafe-girl');
   await setPresence({ ...presence(), regularMapReadingOpened: true });
   await page.getByRole('button', { name: '去咖啡屋' }).click();
-  await echo.getByText('她注意到你翻开了她指过的那一页。').waitFor();
+  await echo.getByText('她注意到你翻开了她在地图上推荐的那一页。').waitFor();
   await echo.locator('.cafe-echo-emoji').getByText('📖', { exact: true }).waitFor();
   await room.getByRole('button', { name: '出门' }).click();
 
@@ -363,25 +363,23 @@ export async function verifyReadingCafe(
   await page.getByRole('button', { name: '连接设置' }).click();
   await page.evaluate(() => (window as unknown as ReadingCafeWindow).__setCafePages({}));
 
-  // Pending notice lights the lamp and entry button; opening her corner reads it once.
-  await page.evaluate(() => {
-    localStorage.setItem(
-      'verify-reading-cafe-notice:cafe-notice',
-      JSON.stringify({
-        version: 1,
-        progress: { pageId: 'page-rain', deleted: 0, count: 1 },
-        pending: {
-          id: 'notice-1',
-          text: '你把《雨天》里的那一段改了又改。我都看见了。',
-          expression: 'looking-room',
-          createdAt: Date.now(),
-          pageId: 'page-rain',
-        },
-      }),
-    );
-  });
+  // A real browser edit lights the lamp; opening her corner reads it once.
   await remount('verify-reading-cafe-notice');
   await setPresence(presence());
+  await page.evaluate(() => {
+    const editor = document.createElement('div');
+    editor.id = 'notice-test-editor';
+    editor.className = 'protyle-wysiwyg';
+    editor.contentEditable = 'true';
+    const block = document.createElement('div');
+    block.dataset.nodeId = '20260101000000-0000001';
+    block.textContent = '下雨了';
+    editor.append(block);
+    document.body.append(editor);
+    editor.focus();
+  });
+  await page.keyboard.press('End');
+  await page.keyboard.insertText('今天读到了新的内容'.repeat(14));
   const noticeLamp = page.getByRole('button', { name: '她有事想说' });
   await noticeLamp.waitFor();
   assert.equal(
@@ -403,10 +401,10 @@ export async function verifyReadingCafe(
   );
   await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-notice.png') });
   await page.getByRole('button', { name: '去咖啡屋' }).click();
-  await room.getByText('你把《雨天》里的那一段改了又改。我都看见了。').waitFor();
+  await room.getByText('刚才那一页又多了一段。我看见了。').waitFor();
   assert.equal(
     await room.locator('.cafe-echo-girl').first().textContent(),
-    '你把《雨天》里的那一段改了又改。我都看见了。',
+    '刚才那一页又多了一段。我看见了。',
   );
   await room.getByRole('button', { name: '出门' }).click();
   assert.equal(
@@ -417,6 +415,7 @@ export async function verifyReadingCafe(
   );
   assert.equal(await page.getByRole('button', { name: '进入咖啡屋' }).count(), 1);
   assert.equal(await page.getByRole('button', { name: '她有事想说' }).count(), 0);
+  await page.locator('#notice-test-editor').evaluate((editor) => editor.remove());
 
   // A live notice appends to the open echo stream.
   await remount('verify-reading-cafe-notice-live');
@@ -474,7 +473,7 @@ export async function verifyReadingCafe(
   await room.getByRole('button', { name: '出门' }).click();
   await openCafe.click();
   await waitForLoad(2);
-  const currentCue = echo.getByText('她注意到你翻开了她指过的那一页。');
+  const currentCue = echo.getByText('她注意到你翻开了她在地图上推荐的那一页。');
   await page.evaluate(
     (value) => (window as unknown as ReadingCafeWindow).__resolveCafeLoad(1, value),
     { ...presence(), regularMapReadingOpened: true },

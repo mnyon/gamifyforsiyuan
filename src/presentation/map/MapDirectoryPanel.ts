@@ -10,6 +10,7 @@ export class MapDirectoryPanel {
   private readonly element: HTMLElement;
   private groups: RegionalDirectory[] = [];
   private path: RegionalDirectory[] = [];
+  private showRoot = true;
 
   constructor(
     private readonly panel: HTMLElement,
@@ -22,9 +23,10 @@ export class MapDirectoryPanel {
     });
   }
 
-  setPages(pages: readonly RegionalNote[]): void {
+  setPages(pages: readonly RegionalNote[], showRoot = true): void {
     this.groups = regionalDirectories(pages);
     this.path = [];
+    this.showRoot = showRoot;
     this.render();
   }
 
@@ -68,9 +70,9 @@ export class MapDirectoryPanel {
         'is-selected',
         Boolean(active) && note.getAttribute('data-directory-owner') === active?.id,
       );
-    this.element.hidden = !this.groups.length;
+    this.element.hidden = !this.groups.length || (!this.showRoot && !active);
     this.element.replaceChildren();
-    if (!this.groups.length) return;
+    if (this.element.hidden) return;
     const heading = document.createElement('h4');
     heading.tabIndex = -1;
     heading.textContent = active ? this.path.map(({ title }) => title).join(' / ') : '区域目录';

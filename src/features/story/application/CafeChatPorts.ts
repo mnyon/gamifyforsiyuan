@@ -80,6 +80,7 @@ export interface CafeNoticePending {
 export interface CafeNoticeProgress {
   pageId?: string;
   deleted: number;
+  inserted?: number;
   lastTriggeredAt?: number;
   count: number;
 }
@@ -109,6 +110,7 @@ export interface CafeChatDeps {
 
 export interface CafeChatContext {
   regularMapReadingOpened?: boolean;
+  mapReadingPageId?: string;
   hasRecentWriting?: boolean;
 }
 

@@ -4,7 +4,7 @@ import { LocalCafeNotice } from '../src/features/story/adapters/LocalCafeNotice.
 import {
   CafeNoticeTracker,
   cafeNoticeCooldownMs,
-  cafeNoticeDeletedThreshold,
+  cafeNoticeEditThreshold,
   cafeNoticeLine,
 } from '../src/features/story/application/CafeNotice.js';
 import type {
@@ -55,11 +55,11 @@ test('deleted characters only count on the designated page and trigger at the th
     newId: () => 'notice-1',
     now: () => 1000,
   });
-  await tracker.recordDeleted({ pageId: 'other', designatedPageId: 'page-a', deleted: 500 });
-  await tracker.recordDeleted({ pageId: 'page-a', designatedPageId: 'page-a', deleted: 0 });
+  await tracker.recordEdit({ pageId: 'other', designatedPageId: 'page-a', deleted: 500 });
+  await tracker.recordEdit({ pageId: 'page-a', designatedPageId: 'page-a', deleted: 0 });
   assert.equal(state.state.progress.deleted, 0);
   assert.equal(
-    await tracker.recordDeleted({
+    await tracker.recordEdit({
       pageId: 'page-a',
       designatedPageId: 'page-a',
       deleted: 60,
@@ -69,7 +69,7 @@ test('deleted characters only count on the designated page and trigger at the th
   );
   assert.equal(state.state.progress.deleted, 60);
   assert.equal(
-    await tracker.recordDeleted({
+    await tracker.recordEdit({
       pageId: 'page-a',
       designatedPageId: 'page-a',
       deleted: 50,
@@ -78,7 +78,7 @@ test('deleted characters only count on the designated page and trigger at the th
     undefined,
   );
   assert.equal(state.state.progress.deleted, 110);
-  const triggered = await tracker.recordDeleted({
+  const triggered = await tracker.recordEdit({
     pageId: 'page-a',
     designatedPageId: 'page-a',
     deleted: 10,
@@ -95,7 +95,7 @@ test('deleted characters only count on the designated page and trigger at the th
     pageId: 'page-a',
   });
   assert.equal(triggered?.text.length, '你把《雨天》里的那一段改了又改。我都看见了。'.length);
-  assert.ok(cafeNoticeDeletedThreshold >= 100);
+  assert.ok(cafeNoticeEditThreshold >= 100);
 });
 
 test('cooldown holds new notices back and a later trigger refreshes the single pending line', async () => {
@@ -108,12 +108,12 @@ test('cooldown holds new notices back and a later trigger refreshes the single p
     now: () => now,
   });
   const input = { pageId: 'page-a', designatedPageId: 'page-a', deleted: 120, title: '雨天' };
-  assert.equal((await tracker.recordDeleted(input))?.id, 'notice-1');
+  assert.equal((await tracker.recordEdit(input))?.id, 'notice-1');
   now += cafeNoticeCooldownMs - 1;
-  assert.equal(await tracker.recordDeleted(input), undefined);
+  assert.equal(await tracker.recordEdit(input), undefined);
   assert.equal(state.state.pending?.id, 'notice-1');
   now += 1;
-  const refreshed = await tracker.recordDeleted(input);
+  const refreshed = await tracker.recordEdit(input);
   assert.equal(refreshed?.id, 'notice-2');
   assert.equal(state.state.pending?.id, 'notice-2');
   assert.equal(state.state.progress.count, 2);
@@ -122,23 +122,37 @@ test('cooldown holds new notices back and a later trigger refreshes the single p
   assert.equal(state.state.pending, undefined);
 });
 
+test('adding text and replacing text count toward the same notice threshold', async () => {
+  const state = noticeStore({ progress: { pageId: 'page-a', deleted: 20, count: 0 } });
+  const tracker = new CafeNoticeTracker({ store: state.store, newId: () => 'notice-1' });
+  const pageId = 'page-a';
+  assert.equal(await tracker.recordEdit({ pageId, deleted: 0, inserted: 70 }), undefined);
+  assert.equal(state.state.progress.inserted, 70);
+  assert.equal((await tracker.recordEdit({ pageId, deleted: 10, inserted: 20 }))?.id, 'notice-1');
+  assert.equal(state.state.progress.inserted, undefined);
+
+  const clean = noticeStore();
+  const additions = new CafeNoticeTracker({ store: clean.store, newId: () => 'notice-2' });
+  assert.equal((await additions.recordEdit({ pageId, deleted: 0, inserted: 120 }))?.id, 'notice-2');
+});
+
 test('changing the designated page resets progress but keeps the cooldown', async () => {
   let now = 1000;
   const state = noticeStore();
   const tracker = new CafeNoticeTracker({ store: state.store, newId: () => 'n', now: () => now });
-  await tracker.recordDeleted({ pageId: 'page-a', designatedPageId: 'page-a', deleted: 80 });
-  await tracker.recordDeleted({ pageId: 'page-b', designatedPageId: 'page-b', deleted: 80 });
+  await tracker.recordEdit({ pageId: 'page-a', designatedPageId: 'page-a', deleted: 80 });
+  await tracker.recordEdit({ pageId: 'page-b', designatedPageId: 'page-b', deleted: 80 });
   assert.equal(state.state.progress.pageId, 'page-b');
   assert.equal(state.state.progress.deleted, 80);
   now += 10;
-  const triggered = await tracker.recordDeleted({
+  const triggered = await tracker.recordEdit({
     pageId: 'page-b',
     designatedPageId: 'page-b',
     deleted: 40,
   });
   assert.equal(triggered?.id, 'n');
   now += 20;
-  await tracker.recordDeleted({ pageId: 'page-c', designatedPageId: 'page-c', deleted: 120 });
+  await tracker.recordEdit({ pageId: 'page-c', designatedPageId: 'page-c', deleted: 120 });
   assert.equal(state.state.progress.pageId, 'page-c');
   assert.equal(state.state.progress.deleted, 120);
   assert.equal(state.state.progress.count, 1);
@@ -147,7 +161,7 @@ test('changing the designated page resets progress but keeps the cooldown', asyn
 test('pending notices can be consumed exactly once', async () => {
   const state = noticeStore();
   const tracker = new CafeNoticeTracker({ store: state.store, newId: () => 'n', now: () => 1 });
-  await tracker.recordDeleted({ pageId: 'page-a', deleted: 120 });
+  await tracker.recordEdit({ pageId: 'page-a', deleted: 120 });
   assert.equal(tracker.pending?.id, 'n');
   assert.equal((await tracker.consumePending())?.id, 'n');
   assert.equal(await tracker.consumePending(), undefined);

@@ -56,13 +56,16 @@ export class ReadingDirector {
         );
         presence = { ...presence, cafe: { ...cafe, itemOpened } };
       }
-      const regularMapReadingOpened =
-        presence.regularMapReadingOpened || presence.map['cafe-regular']?.consumedAt !== undefined;
+      const mapReading = presence.map['cafe-regular'];
+      const openedPageId =
+        mapReading?.consumedAt !== undefined ? mapReading.item.pageId : undefined;
+      const regularMapReadingOpened = presence.regularMapReadingOpened || !!openedPageId;
       if (regularMapReadingOpened && !presence.regularMapReadingOpened)
         presence = { ...presence, regularMapReadingOpened: true };
       result = presence.cafe && {
         ...presence.cafe,
         ...(regularMapReadingOpened && { regularMapReadingOpened }),
+        ...(openedPageId && { mapReadingPageId: openedPageId }),
         ...(activeReadingEntries(current.readingWindow, now).some(({ edits }) => edits > 0) && {
           hasRecentWriting: true,
         }),

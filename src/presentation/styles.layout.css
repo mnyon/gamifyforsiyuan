@@ -343,6 +343,30 @@
   margin: 0 0 12px;
   font-size: 20px;
 }
+.gear-preview {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 146px;
+  margin: 8px 0;
+  padding: 6px 0 10px;
+  background: radial-gradient(ellipse at center, #55466a, #262031 74%);
+  border: 1px solid #d3aedf33;
+  border-radius: 10px;
+  color: #e1d2ec;
+  font-size: 12px;
+}
+.gear-preview .gear-preview-avatar {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  margin: 0 auto;
+  transform: none;
+}
+.gear-preview .gear-preview-avatar.has-pet {
+  bottom: auto;
+  margin-inline-start: 48px;
+}
 .adventure-sheet p {
   font-size: 12px;
   color: #bfb5ce;

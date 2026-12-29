@@ -53,6 +53,7 @@ export interface CafeOpeningInput {
   lastVisitAt?: number;
   memories: readonly CafeMemoryEntry[];
   regularMapReadingOpened?: boolean;
+  mapReadingTitle?: string;
   hasRecentWriting?: boolean;
 }
 
@@ -163,7 +164,9 @@ export function resolveCafeOpening(input: CafeOpeningInput): CafeOpening | undef
       id: 'opened-page',
       expression: 'smiling',
       emoji: '📖',
-      action: '她注意到你翻开了她指过的那一页。',
+      action: input.mapReadingTitle?.trim()
+        ? `她注意到你翻开了她在地图上推荐的《${input.mapReadingTitle.trim()}》。`
+        : '她注意到你翻开了她在地图上推荐的那一页。',
     };
   if (input.hasRecentWriting)
     return {

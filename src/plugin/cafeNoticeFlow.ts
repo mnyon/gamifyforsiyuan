@@ -28,15 +28,17 @@ export class CafeNoticeFlow {
     try {
       if (!pageId) return;
       const deleted = edits.reduce((sum, edit) => sum + (edit.deleted ?? 0), 0);
-      if (deleted <= 0) return;
+      const inserted = edits.reduce((sum, edit) => sum + (edit.inserted ?? 0), 0);
+      if (deleted + inserted <= 0) return;
       const designated = this.readingStore.read().presence.map['cafe-regular']?.item.pageId;
       if (designated && designated !== pageId) return;
       const title = this.titleFor(pageId);
       void this.tracker
-        .recordDeleted({
+        .recordEdit({
           pageId,
           ...(designated && { designatedPageId: designated }),
           deleted,
+          inserted,
           ...(title && { title }),
         })
         .then(async (pending) => {

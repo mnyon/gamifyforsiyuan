@@ -97,6 +97,7 @@ export class MapPanel {
     this.mapViewport = new MapViewport(this.panel, {
       openNote: (pageId) => this.openMapNote(pageId),
       say: (message) => this.say(message),
+      explore: (zoom, point) => this.regionNavigation?.explore(zoom, point),
     });
     this.readingRoute = new MapReadingRoute(this.panel, {
       readLinks: (notebooks, pages, signal) =>
@@ -116,6 +117,7 @@ export class MapPanel {
       say: (message) => this.say(message),
       onDrawingChange: (regionId) => this.showDrawingOverlays(regionId),
       openNote: (pageId) => this.view.openNote(pageId),
+      canExplore: () => this.isOpen && !this.readingRoute.active,
     });
     if (readingDirector)
       this.readingMap = new MapReading(

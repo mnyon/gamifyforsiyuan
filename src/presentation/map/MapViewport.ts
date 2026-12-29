@@ -1,12 +1,17 @@
 import { required } from '../elements.js';
-import { mapDebug, type MapDebugTargetKind } from '../MapDebug.js';
+import { mapDebug } from '../MapDebug.js';
+import {
+  handleMapNoteKey,
+  mapTargetKind,
+  prepareNoteTargets,
+  showMapNoteTooltip,
+} from './MapNoteTargets.js';
 import type { WorldPoint, WorldRect } from '../../features/world/domain/SpatialPrimitives.js';
-
-const NOTE_HIT = '.map-hit[data-page-id]';
 
 export interface MapViewportOptions {
   openNote(pageId: string): boolean;
   say(message: string): void;
+  explore(zoom: number, point: WorldPoint): void;
 }
 
 export interface MapViewPosition {
@@ -80,7 +85,8 @@ export class MapViewport {
     this.stage.classList.toggle('loading', value);
   }
 
-  show(svg: string): void {
+  show(svg: string, keepPosition = false): void {
+    const position = keepPosition ? this.viewPosition() : undefined;
     this.cancelPendingClick();
     this.hideTooltip();
     this.regionFrame = undefined;
@@ -89,15 +95,7 @@ export class MapViewport {
     holder.className = 'map-canvas';
     holder.innerHTML = svg;
     const drawing = holder.querySelector('svg');
-    this.stage.removeAttribute('aria-description');
-    const noteHits = drawing?.querySelectorAll<SVGGElement>(NOTE_HIT);
-    if (noteHits?.length)
-      this.stage.setAttribute('aria-description', '用方向键选择地名，用回车或空格打开笔记。');
-    for (const hit of noteHits ?? []) {
-      hit.setAttribute('role', 'button');
-      hit.setAttribute('tabindex', '-1');
-      hit.setAttribute('aria-label', hit.getAttribute('data-title')?.trim() || '打开地图笔记');
-    }
+    prepareNoteTargets(this.stage, drawing);
     this.mapSize = {
       width: Number(drawing?.getAttribute('width')) || 640,
       height:
@@ -112,7 +110,8 @@ export class MapViewport {
     this.legend.hidden = !legend;
     this.viewport.replaceChildren(holder);
     this.setLoading(false);
-    this.resetView();
+    if (position) this.restorePosition(position);
+    else this.resetView(false);
   }
 
   clear(): void {
@@ -137,7 +136,7 @@ export class MapViewport {
     this.stage.classList.remove('dragging');
   }
 
-  resetView(): void {
+  resetView(explore = true): void {
     if (this.regionFrame) {
       this.focusRegion(this.regionFrame);
       return;
@@ -146,6 +145,7 @@ export class MapViewport {
     this.panX = 0;
     this.panY = 0;
     this.applyTransform();
+    if (explore) this.exploreAt();
   }
 
   viewPosition(): MapViewPosition {
@@ -283,6 +283,22 @@ export class MapViewport {
     this.zoom = next;
     this.clampPan();
     this.applyTransform();
+    this.exploreAt(clientX, clientY);
+  }
+
+  private exploreAt(clientX?: number, clientY?: number): void {
+    const svg = this.viewport.querySelector<SVGSVGElement>('.map-canvas > svg');
+    const matrix = svg?.getScreenCTM();
+    if (!matrix || !this.mapSize) return;
+    const rect = this.stage.getBoundingClientRect();
+    const point = new DOMPoint(
+      clientX ?? rect.left + rect.width / 2,
+      clientY ?? rect.top + rect.height / 2,
+    ).matrixTransform(matrix.inverse());
+    this.options.explore(this.zoom, {
+      x: point.x / this.mapSize.width,
+      y: point.y / this.mapSize.height,
+    });
   }
 
   private focusAt(clientX: number, clientY: number, zoom: number): void {
@@ -311,72 +327,7 @@ export class MapViewport {
     if (!opened) this.options.say('无法打开对应笔记，请检查思源版本。');
   }
 
-  private handleNoteKey(event: KeyboardEvent): void {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const hit = target instanceof SVGGElement && target.matches(NOTE_HIT) ? target : null;
-    if (hit && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
-      const pageId = hit.getAttribute('data-page-id');
-      if (!event.repeat && pageId) this.openNote(pageId, Date.now());
-      return;
-    }
-    if (!hit && target !== this.stage) return;
-    const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
-    const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
-    if (!forward && !backward) return;
-    const bounds = this.stage.getBoundingClientRect();
-    const localized = this.stage.dataset.mapScope === 'region';
-    const layer = this.viewport.querySelector('.map-reading-route-layer') ?? this.viewport;
-    if (hit && !layer.contains(hit)) return;
-    const visible = Array.from(layer.querySelectorAll<SVGGElement>(NOTE_HIT)).filter((marker) => {
-      if (!marker.getClientRects().length) return false;
-      if (!localized || layer !== this.viewport) return true;
-      const { left, right, top, bottom } = marker.getBoundingClientRect();
-      return (
-        left < bounds.right && right > bounds.left && top < bounds.bottom && bottom > bounds.top
-      );
-    });
-    if (!visible.length) return;
-    event.preventDefault();
-    const index = hit ? visible.indexOf(hit) : -1;
-    const offset = forward ? 1 : -1;
-    const nextIndex = index < 0 ? (forward ? 0 : visible.length - 1) : index + offset;
-    const next = visible[(nextIndex + visible.length) % visible.length];
-    const marker = next.getBoundingClientRect();
-    const stage = this.stage.getBoundingClientRect();
-    const x = marker.left + marker.width / 2;
-    const y = marker.top + marker.height / 2;
-    if (x < stage.left || x > stage.right || y < stage.top || y > stage.bottom)
-      this.focusAt(x, y, this.zoom);
-    next.focus({ preventScroll: true });
-  }
-
-  private showTooltip(target: Element, clientX: number, clientY: number): void {
-    const title = target.getAttribute('data-title')?.trim();
-    if (!title) {
-      this.hideTooltip();
-      return;
-    }
-    const meta = target.getAttribute('data-meta')?.trim();
-    const heading = document.createElement('strong');
-    heading.textContent = title;
-    this.tooltip.replaceChildren(heading);
-    if (meta) {
-      const detail = document.createElement('span');
-      detail.textContent = meta;
-      this.tooltip.append(detail);
-    }
-    this.tooltip.hidden = false;
-    const panelRect = this.panel.getBoundingClientRect();
-    let x = clientX - panelRect.left + 12;
-    let y = clientY - panelRect.top + 12;
-    x = Math.max(8, Math.min(x, this.panel.clientWidth - this.tooltip.offsetWidth - 8));
-    y = Math.max(8, Math.min(y, this.panel.clientHeight - this.tooltip.offsetHeight - 8));
-    this.tooltip.style.left = x + 'px';
-    this.tooltip.style.top = y + 'px';
-  }
-
+  // --- Pointer and keyboard interaction --------------------------------
   private bindInteractions(): void {
     this.stage.addEventListener(
       'wheel',
@@ -429,6 +380,7 @@ export class MapViewport {
       this.drag = undefined;
       this.stage.classList.remove('dragging');
       if (drag.moved) {
+        this.exploreAt();
         this.suppressClick = true;
         setTimeout(() => {
           this.suppressClick = false;
@@ -451,7 +403,7 @@ export class MapViewport {
       const openStarted = Date.now();
       mapDebug('click', {
         hit: Boolean(target),
-        targetKind: targetKind(event.target),
+        targetKind: mapTargetKind(event.target),
       });
       if (event.detail > 1) return;
       if (!pageId) return;
@@ -480,7 +432,7 @@ export class MapViewport {
       this.focusAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 2.5);
       mapDebug('focus', {
         hit: true,
-        targetKind: targetKind(target),
+        targetKind: mapTargetKind(target),
         zoom: 2.5,
       });
       event.preventDefault();
@@ -503,16 +455,22 @@ export class MapViewport {
         this.lastHit = target;
         mapDebug('hit', {
           hit: true,
-          targetKind: targetKind(target),
+          targetKind: mapTargetKind(target),
         });
       }
-      this.showTooltip(target, event.clientX, event.clientY);
+      showMapNoteTooltip(this.tooltip, this.panel, target, event.clientX, event.clientY);
     });
     this.stage.addEventListener('pointerleave', () => this.hideTooltip());
     this.panel.addEventListener('keydown', (event) => {
       if (this.panel.hidden || event.defaultPrevented || event.target instanceof HTMLSelectElement)
         return;
-      this.handleNoteKey(event);
+      handleMapNoteKey(
+        event,
+        this.stage,
+        this.viewport,
+        (pageId) => this.openNote(pageId, Date.now()),
+        (x, y) => this.focusAt(x, y, this.zoom),
+      );
       if (event.key === '+' || event.key === '=') {
         event.preventDefault();
         this.zoomBy(1.25);
@@ -525,13 +483,4 @@ export class MapViewport {
       }
     });
   }
-}
-
-function targetKind(target: EventTarget | null): MapDebugTargetKind {
-  const element = target instanceof Element ? target : null;
-  if (element?.closest('.map-zoom')) return 'zoom';
-  if (element?.closest('.map-story-marker')) return 'story';
-  if (element?.closest('[data-page-id]')) return 'page';
-  if (element?.closest('svg')) return 'map';
-  return 'other';
 }

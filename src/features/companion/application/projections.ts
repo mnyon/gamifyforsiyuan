@@ -226,4 +226,25 @@ export function avatarLayers(user: CompanionUser) {
   );
 }
 
+/** Project a hypothetical battle outfit without changing the account snapshot. */
+export function previewBattleGear(user: CompanionUser, key: string): CompanionUser | undefined {
+  const slot = key.split('_', 1)[0];
+  if (
+    !slot ||
+    !['armor', 'back', 'body', 'eyewear', 'head', 'headAccessory', 'shield', 'weapon'].includes(
+      slot,
+    )
+  )
+    return undefined;
+  const gear = user.items?.gear;
+  const equipped = { ...gear?.equipped };
+  if (equipped[slot] === key) delete equipped[slot];
+  else equipped[slot] = key;
+  return {
+    ...user,
+    preferences: { ...user.preferences, costume: false },
+    items: { ...user.items, gear: { ...gear, equipped } },
+  };
+}
+
 export { skillBlockReason, purchaseBlockReason, equipBlockReason } from '../domain/eligibility.js';

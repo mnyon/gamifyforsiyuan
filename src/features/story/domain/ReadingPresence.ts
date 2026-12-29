@@ -12,6 +12,7 @@ export interface CafePresence {
   /** True when the recommended page was opened after this presence was frozen. */
   itemOpened?: boolean;
   regularMapReadingOpened?: boolean;
+  mapReadingPageId?: string;
   hasRecentWriting?: boolean;
 }
 

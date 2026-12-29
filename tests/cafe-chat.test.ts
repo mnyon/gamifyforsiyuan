@@ -144,10 +144,19 @@ test('a later visit recalls remembered words, or notices a recently opened page'
   assert.equal(second.currentEntries[0]?.event, 'moment:recall');
   assert.equal(second.currentEntries[0]?.text, '💭');
   state.advance(60_000);
-  const third = openChat(state);
-  await third.start({ regularMapReadingOpened: true });
+  const third = openChat(state, {
+    readingWindow: () => ['map-page', 'other-page'],
+    pages: {
+      read: async () => [
+        { pageId: 'other-page', title: '另一页', text: '' },
+        { pageId: 'map-page', title: '雨夜笔记', text: '' },
+      ],
+    },
+  });
+  await third.start({ regularMapReadingOpened: true, mapReadingPageId: 'map-page' });
   assert.equal(third.currentEntries[0]?.event, 'moment:opened-page');
   assert.equal(third.currentEntries[0]?.text, '📖');
+  assert.equal(third.currentEntries[1]?.text, '她注意到你翻开了她在地图上推荐的《雨夜笔记》。');
 });
 
 test('forgetting a journal entry also forgets its memory and reaction trace', async () => {
