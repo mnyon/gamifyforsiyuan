@@ -159,6 +159,7 @@ export class CafeConversation {
       this.memoryEcho(),
     );
     const impression = this.chat.impression;
+    if (!impression) this.bookmark.open = false;
     this.bookmark.hidden = !impression;
     this.bookmark.ontoggle = () => {
       if (this.bookmark.open) this.bookmark.scrollIntoView({ block: 'nearest' });

@@ -8,9 +8,10 @@ import type { CafeInspiration } from '../features/story/application/CafeDirector
 export function mountWorldContent(
   scope: string,
   settings?: HTMLElement,
-  journal?: ViewOptions['cafeJournal'],
-  preferences?: ViewOptions['cafePreferences'],
+  options?: Pick<ViewOptions, 'cafeJournal' | 'cafePreferences'>,
 ) {
+  const journal = options?.cafeJournal,
+    preferences = options?.cafePreferences;
   const history = new LocalWorldHistory(scope);
   const library = new LocalStoryPacks(scope);
   if (settings) mountPackShelf(settings, library);

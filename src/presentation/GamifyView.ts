@@ -183,12 +183,12 @@ export class GamifyView {
         this.renderCardSection(open);
       },
     );
-    const { history, inspiration, notes } = mountWorldContent(
-      landscapeScope ?? 'preview',
-      this.cafeSettings?.element,
+    const content = mountWorldContent(landscapeScope ?? 'preview', this.cafeSettings?.element, {
       cafeJournal,
       cafePreferences,
-    );
+    });
+    const { history, inspiration, notes } = content;
+    history.subscribe(() => this.storyRoom?.refreshRecords());
     this.mapPanel = new MapPanel(
       this.root,
       this,

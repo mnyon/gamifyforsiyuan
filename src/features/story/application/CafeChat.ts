@@ -232,7 +232,19 @@ export class CafeChat {
       !this.deps.preferences.read().shareReadingWindow
     )
       return;
-    if (this.currentEntries.at(-1)?.event !== 'opening-voice') return;
+    const last = this.currentEntries.at(-1);
+    if (last?.event !== 'opening-voice') return;
+    try {
+      const entries = this.deps.journal.read().find((v) => v.id === this.visitId)?.entries;
+      if (
+        !entries?.some((e) => e.id === last.id) ||
+        !entries.some((e) => e.event === 'moment:' + this.decision!.theme)
+      )
+        return;
+      if (!this.deps.inspiration?.history().some((o) => o.at === this.decision!.observedAt)) return;
+    } catch {
+      return;
+    }
     return this.decision;
   }
 

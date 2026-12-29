@@ -25,3 +25,4 @@ export { CafeMapNarrator } from '../../../src/features/story/application/CafeMap
 export { createCafeExportApi } from '../../../src/plugin/cafeExport.js';
 
 export { LocalOutfits } from '../../../src/features/companion/adapters/LocalOutfits.js';
+export { LocalWorldHistory } from '../../../src/features/world/adapters/LocalWorldHistory.js';

@@ -28,6 +28,8 @@ npm run build:test
 
 `npm test` 会先构建正式包和测试包，再串行执行测试；构建测试会清理 `dist`，因此不能与其他测试并行。插件级测试共享 `tests/plugin-harness.ts`，并按主题分在 `build`、`plugin-test-mode`、`plugin-lifecycle`、`connection-flow`、`reward-flow` 和 `adventure-flow` 中。
 
+运行 `npm run build` 还会生成独立的 `dist/echo-studio.html` 和示例 `dist/after-rain.json`，不进入安装包。执行 `npm run verify:studio` 检查离线编辑、备份恢复和未知版本保护，执行 `npm run verify:history` 测量虚构编辑器在 5 万条元数据整理期间的输入及分片耗时。性能值依赖运行机器，不代表真实思源编辑延迟。
+
 正式安装包为 `dist/package.zip`，测试包为 `dist/package-test.zip`。构建会先清理对应生成目录，避免旧文件混入。
 
 安装 Chrome 后可执行 `npm run verify:adventure`、`npm run verify:activity`、`npm run verify:chronicle`、`npm run verify:semantic`、`npm run verify:character`、`npm run verify:story` 和 `npm run verify:map`。这些检查使用虚构数据；`verify:character` 在浏览器里检查代码像素角色的 SVG 部件、表情替换、调色板试看、参考对照与动效开关，并输出 `dist/dev/character-preview.png`、`dist/dev/character-stage.png` 和生产 v2 立绘的 `dist/dev/character-v2-stage.png`；`verify:semantic` 生成布局预览，`verify:map` 通过模拟思源 SQL 打开正式语义优先地图并验证布局/缓存写入。

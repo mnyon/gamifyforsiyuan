@@ -29,11 +29,20 @@ jobs:
           npm run verify:semantic
           npm run verify:map
           npm run verify:story
+          npm run verify:studio
+          npm run verify:history
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:
           name: gamify-for-siyuan
           path: dist/package.zip
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: echo-studio
+          path: |
+            dist/echo-studio.html
+            dist/after-rain.json
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:

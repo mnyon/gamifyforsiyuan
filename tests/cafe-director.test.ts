@@ -84,3 +84,29 @@ test('years of simulated visits cannot trigger a theme twice inside its cooldown
   }
   assert.ok(voiced > 30 && voiced < 365);
 });
+
+test('a newly enabled story starts at its own opening instead of inheriting the old plot position', () => {
+  const prior = decideCafeMoment([start], [a, b], now, prefs)!;
+  const visit = {
+    id: 'v',
+    startedAt: now,
+    entries: prior.entries.map((e, i) => ({ ...e, id: String(i) })),
+  };
+  const pack = {
+    kind: 'vast-soul',
+    version: 1,
+    name: '河岸',
+    beats: [
+      { theme: 'threads', action: '她折好纸。', words: '第一幕' },
+      { theme: 'threads', action: '她收好笔。', words: '第二幕' },
+    ],
+  } as const;
+  const chosen = decideCafeMoment(
+    [visit],
+    [b, { ...b, at: now + 4 * day, bridges: 4 }],
+    now + 5 * day,
+    prefs,
+    [{ ...pack, beats: [...pack.beats] }],
+  );
+  assert.equal(chosen?.entries.at(-1)?.text, '第一幕');
+});

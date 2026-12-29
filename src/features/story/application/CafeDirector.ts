@@ -50,6 +50,7 @@ const stories = {
 export interface CafeDecision {
   theme: Theme;
   stage: number;
+  observedAt: number;
   reason: string;
   entries: Omit<CafeEntry, 'id'>[];
 }
@@ -128,7 +129,15 @@ export function decideCafeMoment(
       const custom = packs.flatMap((pack) =>
         pack.beats.filter((b) => b.theme === theme).map((beat) => ({ name: pack.name, beat })),
       );
-      const stage = prior.length % (custom.length || stories[theme].length);
+      // Follow the last recognisable line in this edition. A different pack starts at its own beginning.
+      const lines = custom.length
+        ? custom.map((item) => item.beat.words)
+        : stories[theme].map(([, words]) => words);
+      const previousLine = prior
+        .map((v) => v.entries.find((e) => e.event === 'opening-voice')?.text)
+        .find((text) => text !== undefined && lines.includes(text));
+      const stage =
+        previousLine === undefined ? 0 : (lines.indexOf(previousLine) + 1) % lines.length;
       if (previous && now - previous.startedAt < 14 * 24 * hours) candidate.priority += 2;
       const selected = custom[stage];
       const [action, words] = selected
@@ -150,6 +159,7 @@ export function decideCafeMoment(
   return {
     theme,
     stage,
+    observedAt: chosen.at,
     reason,
     entries: [
       {

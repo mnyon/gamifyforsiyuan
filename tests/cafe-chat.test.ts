@@ -473,7 +473,8 @@ test('a later visit weaves a bridge from observed changes and respects a correct
     },
     { at: s.now() - day, notebooks: 2, links: 3, pages: 2, bridges: 1, oldest: null, newest: null },
   ];
-  const deps = { inspiration: { history } };
+  const snapshot = history();
+  const deps = { inspiration: { history: () => snapshot } };
   const first = openChat(s, deps);
   await first.start();
   assert.equal(first.impression, undefined);
@@ -494,4 +495,26 @@ test('a later visit weaves a bridge from observed changes and respects a correct
   const later = openChat(s, deps);
   await later.start();
   assert.equal(later.impression, undefined);
+});
+
+test('a cleared observation immediately withdraws the evidence bookmark', async () => {
+  const s = stores();
+  const day = 86400000;
+  await openChat(s).start();
+  s.advance(day);
+  let active = true;
+  const sample = {
+    at: s.now() - 3000,
+    notebooks: 1,
+    pages: 5,
+    links: 1,
+    bridges: 0,
+    oldest: 2018,
+    newest: 2026,
+  };
+  const chat = openChat(s, { inspiration: { history: () => (active ? [sample] : []) } });
+  await chat.start();
+  assert.equal(chat.impression?.theme, 'press');
+  active = false;
+  assert.equal(chat.impression, undefined);
 });

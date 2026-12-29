@@ -24,6 +24,7 @@
     "chronicle:editor": "node --import tsx tools/chronicle-editor-server.ts",
     "studio:suggest": "node --import tsx tools/studio/suggest.ts",
     "studio:build": "node --import tsx tools/studio/build.ts",
+    "verify:history": "node --import tsx tools/verify-history.ts",
     "verify:studio": "node --import tsx tools/studio/verify.ts",
     "story:editor": "node --import tsx tools/story-editor-server.ts",
     "character:preview": "node --import tsx tools/character-preview-server.ts",

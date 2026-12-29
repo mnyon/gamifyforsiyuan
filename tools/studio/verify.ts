@@ -60,6 +60,36 @@ try {
     buffer: Buffer.from(raw),
   });
   await page.waitForFunction(() => document.querySelectorAll('#list button').length === 1);
+  const draftDownload = page.waitForEvent('download');
+  await page.locator('#backup').click();
+  const draftFile = await (await draftDownload).path();
+  assert.ok(draftFile);
+  const archive = fs.readFileSync(draftFile);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  assert.equal(await page.locator('#words').inputValue(), '');
+  await page
+    .locator('#file')
+    .setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: archive });
+  await page.waitForFunction(() => !!document.querySelector<HTMLTextAreaElement>('#words')?.value);
+  await page.reload();
+  assert.match(await page.locator('#words').inputValue(), /另一头/);
+  await page.evaluate(() =>
+    localStorage.setItem('vast-soul:creative-notebook:v1', '{"version":42}'),
+  );
+  await page.reload();
+  await page.locator('#words').fill('试写一行');
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem('vast-soul:creative-notebook:v1')),
+    '{"version":42}',
+  );
+  await page.getByRole('button', { name: '导出原始数据' }).waitFor();
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page
+    .locator('#file')
+    .setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: archive });
+  await page.waitForFunction(() => !!document.querySelector<HTMLTextAreaElement>('#words')?.value);
   await page.setViewportSize({ width: 320, height: 720 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.screenshot({ path: 'dist/dev/studio-mobile.png', fullPage: true });
