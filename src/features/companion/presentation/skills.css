@@ -1,0 +1,105 @@
+/* Each class shares the same four controls and has its own inlaid pattern. */
+.skill-section {
+  --metal: #d1b4ff;
+  --enamel: #3a2c53;
+  --engraving: repeating-linear-gradient(130deg, transparent 0 10px, #c391ff14 10px 11px);
+}
+.skill-section[data-profession='warrior'] {
+  --metal: #ffbe90;
+  --enamel: #573030;
+  --engraving: repeating-linear-gradient(90deg, #fda66a12 0 3px, transparent 3px 10px);
+}
+.skill-section[data-profession='wizard'] {
+  --metal: #a8d5ff;
+  --enamel: #263668;
+  --engraving: radial-gradient(circle at center, #b3d4ff52 1px, transparent 1.4px);
+}
+.skill-section[data-profession='healer'] {
+  --metal: #9febc4;
+  --enamel: #16463e;
+  --engraving: repeating-radial-gradient(ellipse at top left, transparent 0 6px, #7efcd21a 7px 8px);
+}
+.skill-section .skills {
+  background:
+    var(--engraving) 0 0 / 22px 22px,
+    linear-gradient(160deg, var(--enamel), #211e30 78%) #211e30;
+  border-color: color-mix(in srgb, var(--metal) 55%, transparent);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px #ffffff16,
+    0 2px #130f2059;
+}
+.skill-section .skill {
+  --slot-accent: var(--metal);
+  border-radius: 6px;
+}
+.skill-section .skill-icon {
+  border-top-color: color-mix(in srgb, var(--metal) 70%, transparent);
+}
+.skill-section .skill[aria-expanded='true'] .skill-icon {
+  border-color: var(--metal);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--metal) 32%, transparent);
+}
+.skill-section .skill > span:not(.skill-icon) {
+  color: #fff5ff;
+}
+.skill-section .skill > small {
+  color: var(--metal);
+  font-variant-numeric: tabular-nums;
+}
+.skill-section .skill-limited .skill-icon img {
+  filter: saturate(0.55);
+}
+.skill-section .skill-unavailable {
+  color: #ddc9dc;
+}
+.skill-section .empty-copy {
+  grid-column: 1/-1;
+}
+.skill-section .skill:focus-visible {
+  outline: 2px solid var(--metal);
+  outline-offset: 2px;
+}
+.skill-detail {
+  margin: 9px 0 4px;
+  padding: 10px 12px 12px;
+  background: color-mix(in srgb, var(--enamel) 6%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--metal) 42%, var(--line));
+  border-radius: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.skill-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skill-target {
+  color: var(--muted);
+  font-size: 12px;
+}
+.skill-heading button {
+  margin-left: auto;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  font-size: 20px;
+  width: 44px;
+  min-height: 44px;
+}
+.skill-notes {
+  margin: 0 0 8px;
+}
+.skill-cost {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.skill-detail .primary {
+  min-height: 44px;
+  margin-top: 10px;
+  background: var(--metal);
+  color: #251d33;
+}
+.skill-detail .primary:disabled {
+  cursor: not-allowed;
+}

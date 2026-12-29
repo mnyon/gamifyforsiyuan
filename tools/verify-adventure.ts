@@ -262,7 +262,7 @@ try {
         adventure: { content: demo.content, shops: demo.shops },
       }),
     );
-    assert.equal(await shadow.locator('.skill:disabled').count(), 2);
+    assert.equal(await shadow.locator('.skill-limited').count(), 2);
     for (const klass of ['rogue', 'warrior', 'wizard', 'healer'] as const) {
       const skills = await page.evaluate((klass) => {
         demo.user.stats.class = klass;
@@ -272,12 +272,16 @@ try {
           adventure: { content: demo.content, shops: demo.shops },
         });
         return [...demo.view.root.querySelectorAll<HTMLButtonElement>('.skill')].map((b) => ({
-          disabled: b.disabled,
+          disabled: b.classList.contains('skill-limited'),
           label: b.getAttribute('aria-label'),
         }));
       }, klass);
       assert.equal(skills.length, 4);
       assert.ok(skills.some((s) => !s.disabled));
+      if (!mobile)
+        await shadow
+          .locator('.skills')
+          .screenshot({ path: path.join(root, 'dist/dev/skills-' + klass + '.png') });
       const targeted = Object.values(adventureContent.spells[klass]).filter(
         (s) => !['party', 'self'].includes(s.target),
       );
@@ -328,7 +332,37 @@ try {
       true,
     );
     assert.equal(await guildPanel.isVisible(), false);
-    await shadow.locator('.skill:not(:disabled)').first().click();
+    await shadow.locator('.skill-limited').first().press('Enter');
+    const detail = shadow.locator('.skill-detail');
+    assert.ok(await detail.isVisible());
+    assert.ok(await detail.locator('.primary').isDisabled());
+    assert.match(await detail.innerText(), /指定任务/);
+    await page.keyboard.press('Escape');
+    assert.equal(await detail.isVisible(), false);
+    const party = shadow.locator('[data-skill-key="toolsOfTrade"]');
+    if (mobile) await party.tap();
+    else await party.click();
+    assert.equal(await detail.locator('.skill-cost').textContent(), '法力 124 → 99 MP');
+    assert.equal(await page.evaluate(() => demo.actions()), 0);
+    await shadow.locator('.skill-section').screenshot({
+      path: path.join(root, 'dist/dev/skills-' + (mobile ? 'mobile' : 'desktop') + '.png'),
+    });
+    await page.evaluate(() => {
+      const { view, state, user, content, shops } = demo;
+      view.update({
+        state,
+        user: { ...user, stats: { ...user.stats, mp: 5 } },
+        adventure: { content, shops },
+      });
+    });
+    assert.match(await detail.innerText(), /还差 20 MP/);
+    assert.ok(await detail.locator('.primary').isDisabled());
+    await page.evaluate(() => {
+      const { view, state, user, content, shops } = demo;
+      view.update({ state, user, adventure: { content, shops } });
+    });
+    await detail.locator('.primary').click();
+    assert.equal(await page.evaluate(() => demo.actions()), 0);
     await shadow.locator('.adventure-sheet .primary').click();
     await page.waitForFunction(() => demo.view.adventure.overlay.hidden);
     assert.equal(await page.evaluate(() => demo.actions()), 1);

@@ -7,6 +7,7 @@ import scene from './styles.scene.css';
 import avatar from './styles.avatar.css';
 import adventure from './styles.adventure.css';
 import adventureDetails from './styles.adventure.details.css';
+import skillStyles from '../features/companion/presentation/skills.css';
 import layout from './styles.layout.css';
 import shopPrices from './styles.shop-prices.css';
 import coin from './styles.coin.css';
@@ -35,6 +36,7 @@ export const PLUGIN_CSS = [
   adventure,
   adventureDetails,
   layout,
+  skillStyles,
   shopPrices,
   catalog,
   coin,
