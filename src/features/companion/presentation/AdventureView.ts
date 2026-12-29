@@ -97,23 +97,20 @@ export class AdventureView {
     this.onGuildCommand = onGuildCommand;
     this.page = 'home';
     this.base = `/plugins/gamify-for-siyuan/assets/`;
-    const identity = required(this.root, '.identity');
-    const info = document.createElement('div');
-    while (identity.firstChild) info.append(identity.firstChild);
-    identity.append(info);
+    const destinations = required(this.root, '.player-destinations');
     this.guildButton = this.node('button', 'guild-entry');
     this.guildButton.type = 'button';
     this.guildButton.hidden = true;
     this.guildButton.setAttribute('aria-controls', 'guild-panel');
     this.guildButton.innerHTML = GUILD_ENTRY;
     this.guildButton.onclick = () => this.navigate('guild');
-    info.append(this.guildButton);
+
     const shop = document.createElement('button');
     shop.className = 'shop-entry';
     shop.type = 'button';
     shop.setAttribute('aria-label', '进入旅人商店');
-    shop.innerHTML = `<span class="shop-window"><span class="window-glow"></span><img data-src="${this.base}market_banner_npc-crop.png" alt="市场商人 Alex"><span class="window-spark">✧</span></span><span class="shop-plaque">旅人商店 <b>›</b></span>`;
-    identity.append(shop);
+    shop.innerHTML = `<span class="shop-window"><img data-src="${this.base}market_banner_npc-crop.png" alt=""></span><span>旅人商店</span>`;
+    destinations.append(this.guildButton, shop);
     this.shopButton = shop;
     shop.onclick = () => this.navigate('shop');
     const bag = document.createElement('button');

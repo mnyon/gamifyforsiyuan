@@ -259,20 +259,11 @@ header {
   color: #c5b8d4a8;
   z-index: 2;
 }
-.identity {
-  text-align: center;
-  padding: 17px 20px 12px;
-}
 .eyebrow {
   font-size: 10px;
   letter-spacing: 2px;
   font-weight: 600;
   color: var(--muted);
-}
-.player-caption {
-  font-size: 8px;
-  color: #b5a4ce;
-  letter-spacing: 2.5px;
 }
 h2 {
   font-size: 20px;
@@ -281,10 +272,6 @@ h2 {
   margin: 5px 0;
   color: var(--ink);
   overflow-wrap: anywhere;
-}
-.player-meta {
-  font-size: 11px;
-  color: var(--muted);
 }
 .vitals {
   padding: 0 26px 17px;

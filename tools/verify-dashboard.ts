@@ -17,6 +17,25 @@ export async function verifyDashboard(page: Page, shadow: Locator, root: string,
     });
   };
   await capture('');
+  assert.equal(await shadow.locator('.name-toggle').isVisible(), false);
+  assert.equal(await shadow.locator('.player-level').textContent(), 'Lv. 90');
+  assert.equal(await shadow.locator('.player-class').textContent(), '盗贼');
+  assert.equal(await shadow.locator('.cafe-entry').isVisible(), mobile);
+  const destinations = await shadow.locator('.player-destinations button').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const label = button.lastElementChild!;
+      const rect = button.getBoundingClientRect();
+      return {
+        top: rect.top,
+        width: rect.width,
+        singleLine: label.clientHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight)),
+      };
+    }),
+  );
+  assert.equal(destinations.length, 2);
+  assert.deepEqual(destinations[0], destinations[1]);
+  assert.ok(destinations[0].singleLine);
+
   if (mobile) {
     const cost = await shadow.locator('.skill small').last().boundingBox();
     assert.ok(
@@ -69,6 +88,45 @@ export async function verifyDashboard(page: Page, shadow: Locator, root: string,
   assert.equal(await mp.getAttribute('aria-valuetext'), '49 / 124，待恢复 75 MP');
   await capture('-detail');
   await summary.click();
+  for (const [role, label] of [
+    ['wizard', '法师'],
+    ['healer', '医者'],
+    ['warrior', '战士'],
+    ['unknown', '冒险者'],
+  ]) {
+    await page.evaluate((role) => {
+      const { view, state, user, content, shops } = demo;
+      view.update({
+        state,
+        user: {
+          ...user,
+          profile: { name: '林间旅人·LongUnbrokenNameAtTheEdgeOfTheForest' },
+          stats: { ...user.stats, class: role },
+        },
+        adventure: { content, shops },
+      });
+    }, role);
+    assert.equal(await shadow.locator('.player-class').textContent(), label);
+    assert.equal(
+      await shadow.locator('.player-crest').getAttribute('data-role'),
+      role === 'unknown' ? 'traveler' : role,
+    );
+    assert.ok(await card.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    if (role === 'wizard') {
+      const toggle = shadow.locator('.name-toggle');
+      const full = shadow.locator('#player-full-name');
+      await toggle.waitFor();
+      await capture('-long-name');
+      if (mobile) await toggle.tap();
+      else await toggle.press('Enter');
+      assert.equal(await full.isVisible(), true);
+      assert.equal(await full.textContent(), '林间旅人·LongUnbrokenNameAtTheEdgeOfTheForest');
+      assert.ok(await card.evaluate((el) => el.scrollWidth <= el.clientWidth));
+      await toggle.press('Escape');
+      assert.equal(await full.isVisible(), false);
+      assert.equal(await card.isVisible(), true);
+    }
+  }
   await page.evaluate(() => {
     const { view, state, user } = demo;
     view.update({ state, user, adventure: { content: null } });

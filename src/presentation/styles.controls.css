@@ -304,9 +304,6 @@
 :host([data-theme='light']) .coins > span:first-child {
   color: #896b31;
 }
-:host([data-theme='light']) .player-caption {
-  color: #89789e;
-}
 .dashboard {
   padding-bottom: 12px;
 }

@@ -7,66 +7,6 @@
   border-radius: 0 0 30px 30px;
   margin: 0 12px;
 }
-.identity {
-  padding: 14px 22px 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  text-align: left;
-  gap: 12px;
-  min-height: 130px;
-}
-.identity > div {
-  min-width: 0;
-}
-.player-caption {
-  display: none;
-}
-.identity h2 {
-  font-size: 24px;
-}
-.dashboard-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 10px;
-}
-:host(:not(.mobile)) .dashboard-actions.is-connected,
-.cafe-lamp-icon {
-  display: none;
-}
-.dashboard-actions .cafe-entry {
-  width: auto;
-  padding-inline: 18px;
-  color: #422d21;
-  background: linear-gradient(100deg, #edc895, #f2dbb9);
-}
-.habitica-entry {
-  padding: 6px 3px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-}
-.habitica-entry:hover {
-  color: var(--ink);
-}
-.identity .shop-entry {
-  width: 128px;
-  height: 110px;
-}
-.identity .shop-window {
-  height: 76px;
-}
-.identity .shop-window img {
-  height: 73px;
-  width: 92px;
-  left: 12px;
-}
-.identity .shop-plaque {
-  height: 30px;
-}
 .vitals {
   padding: 0 22px 0;
 }
@@ -470,9 +410,6 @@
   .identity {
     padding-left: 18px;
     padding-right: 18px;
-  }
-  .identity .shop-entry {
-    width: 125px;
   }
   .skill-icon {
     width: 54px !important;

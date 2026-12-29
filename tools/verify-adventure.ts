@@ -96,6 +96,10 @@ try {
         let actions = 0;
         const view = new lib.GamifyView({
           css: lib.PLUGIN_CSS,
+          story: new lib.Story(
+            new lib.LocalStoryStore('dashboard', localStorage),
+            lib.DEFAULT_STORY_CONTENT,
+          ),
           coinSkinPreferences: new lib.CoinSkinPreferences('gamify-for-siyuan', 'preview'),
           onConnect: async () => {},
           onSound: () => {},
@@ -180,7 +184,7 @@ try {
     assert.equal(await shadow.locator('.flow-canvas').count(), 1);
     assert.equal(await shadow.locator('.flow-state').textContent(), '静水');
     await verifyTouchTargets(
-      'header .tools .icon, .map-toggle, .bag-entry, .guild-entry, .flow-vitals summary',
+      'header .tools .icon, .map-toggle, .bag-entry, .guild-entry, .shop-entry, .cafe-entry, .flow-vitals summary',
     );
     for (const theme of ['dark', 'light'] as const) {
       const visible = await page.evaluate((theme) => {
@@ -648,6 +652,7 @@ try {
       'weapon must sway with a lagged phase',
     );
     await shadow.locator('.adventure-shop .back').click();
+    assert.ok(await shadow.locator('.shop-entry').evaluate((el) => el.matches(':focus')));
     const overflow = await page.evaluate(() => {
       const c = demo.view.card;
       return c.scrollWidth - c.clientWidth;
@@ -694,6 +699,9 @@ try {
       demo.view.update({ state: demo.state, adventure: { guild } });
     });
     const guildEntry = shadow.getByRole('button', { name: '冒险家协会' });
+    assert.equal(await shadow.locator('.player-crest').isVisible(), false);
+    assert.equal(await shadow.locator('.shop-entry').isVisible(), false);
+    assert.equal(await shadow.locator('.habitica-entry').isVisible(), true);
     await guildEntry.click();
     const localGuildPanel = shadow.getByRole('region', { name: '任务委托' });
     await localGuildPanel.getByRole('button', { name: '抽取今日委托' }).waitFor();
@@ -815,6 +823,7 @@ try {
     assert.equal(await localGuildPanel.locator('.guild-offer').count(), 0);
     await localGuildPanel.getByRole('button', { name: '返回' }).click();
     assert.equal(await guildEntry.isVisible(), true);
+    assert.ok(await guildEntry.evaluate((el) => el.matches(':focus')));
     assert.equal(await localGuildPanel.isVisible(), false);
     if (capture && !mobile) await captureMarketplace(page, root);
     await page.evaluate(() => demo.view.destroy());

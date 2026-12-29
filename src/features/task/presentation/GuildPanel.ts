@@ -15,7 +15,7 @@ const historyDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' });
 
 const NOTICE_BOARD = `<span class="guild-board" aria-hidden="true"><span class="guild-paper"></span><span class="guild-paper"></span><span class="guild-seal"></span></span>`;
 
-export const GUILD_ENTRY = `${NOTICE_BOARD}<span class="guild-plaque">冒险家协会 <span aria-hidden="true">›</span></span>`;
+export const GUILD_ENTRY = `${NOTICE_BOARD}<span>冒险家协会</span>`;
 
 const PREVIEW_OFFERS = [
   {

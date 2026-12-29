@@ -1,5 +1,6 @@
 import catalog from './styles.catalog.css';
 import shell from './styles.shell.css';
+import profile from './styles.profile.css';
 import flow from './styles.flow.css';
 import controls from './styles.controls.css';
 import scene from './styles.scene.css';
@@ -25,6 +26,7 @@ import mobile from './mobile.css';
 /** Load shared styles before feature styles and apply mobile overrides last. */
 export const PLUGIN_CSS = [
   shell,
+  profile,
   flow,
   controls,
   scene,

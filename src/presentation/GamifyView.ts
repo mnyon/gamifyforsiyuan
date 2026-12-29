@@ -50,7 +50,7 @@ import { CoinSkinSettings } from './coin-skins/CoinSkinSettings.js';
 import { MapPanel } from './MapPanel.js';
 import { MAP_PANEL_MARKUP } from './map/mapPanelMarkup.js';
 import { StoryRoom } from '../features/story/presentation/StoryRoom.js';
-import { storyLampIcon } from '../features/story/presentation/StoryLamp.js';
+import { PROFILE_MARKUP, mountProfile } from './PlayerProfile.js';
 
 /**
  * Card shell: settings, lifecycle, the account snapshot and sound. The
@@ -62,6 +62,7 @@ export class GamifyView {
   host: HTMLDivElement;
   root: ShadowRoot;
   card: HTMLElement;
+  private readonly playerProfile: ReturnType<typeof mountProfile>;
   adventure: AdventureView;
   caret: CaretLight;
   effects: RewardEffects;
@@ -126,13 +127,7 @@ export class GamifyView {
         <header><div class="brand">${STAR_ICON}<span>GAMIFY <b>for SiYuan</b></span></div><div class="tools"><button type="button" class="icon coin-skin-toggle" aria-label="金币外观" title="金币外观" aria-expanded="false" aria-controls="coin-skin-settings">◈</button><button type="button" class="icon settings-toggle" aria-label="连接设置" title="连接设置" aria-expanded="false" aria-controls="connection-settings">⚙</button><button class="icon close" aria-label="收起卡片">×</button></div></header>
         <div class="dashboard">
           <div class="scene"><div class="sky-day" aria-hidden="true"></div><div class="sky-dusk" aria-hidden="true"></div><div class="orbit"></div><div class="star-field" aria-hidden="true"><i class="star s1">✦</i><i class="star s2">✧</i><i class="star s3">·</i><i class="star s4">✦</i></div><div class="moon-halo"></div><div class="moon" aria-hidden="true"><svg viewBox="-12 -12 24 24"><circle class="moon-base" r="10"></circle><path class="moon-lit"></path><circle class="moon-edge" r="10"></circle></svg></div><div class="sun" aria-hidden="true"></div><div class="hill back"></div><div class="hill front"></div><div class="pedestal"></div><i class="mote-ambient m1"></i><i class="mote-ambient m2"></i><i class="mote-ambient m3"></i><i class="mote-ambient m4"></i><div class="ground-glow"></div><div class="avatar" role="img" aria-label="Habitica 角色"><span class="placeholder">✧</span></div><div class="pet-bubble" role="note" hidden><span class="pet-bubble-text"></span></div><button type="button" class="scene-entry map-entry map-toggle" aria-label="展开旅人地图册" title="旅人地图册" aria-expanded="false" aria-controls="map-panel"><span class="scene-window">${MAP_ART}<span class="scene-stars">✧</span></span><span class="scene-plaque">旅人地图册 ›</span></button></div>
-          <div class="identity">
-            <span class="eyebrow player-caption">YOUR ADVENTURE</span><h2 class="player-name">冒险，从这里开始</h2><div class="player-meta" hidden></div>
-            <div class="dashboard-actions">
-              <button type="button" class="primary cafe-entry" aria-haspopup="dialog" hidden>${storyLampIcon('cafe-mobile-lamp', 'cafe-lamp-icon')}去咖啡屋</button>
-              <button type="button" class="habitica-entry" aria-controls="connection-settings">Habitica 角色 ›</button>
-            </div>
-          </div>
+          ${PROFILE_MARKUP}
           <div class="vitals" hidden>${FLOW_DISCLOSURE}<div class="coins"><span>◈ <b class="gold">0</b> <span class="gold-label">金币</span></span><span class="level"></span></div></div>
           <div class="notice" role="status"></div>
         </div>
@@ -147,6 +142,7 @@ export class GamifyView {
     this.sky = new SceneSky(this);
     document.body.append(this.host);
     this.card = required(this.root, '.card');
+    this.playerProfile = mountProfile(this.root);
     this.progressRecovery = new ProgressRecoveryPanel(this.root);
     this.flow = new SilkWaves(
       this.host,
@@ -319,27 +315,17 @@ export class GamifyView {
       required(this.root, selector).textContent = String(value);
     };
     text('.notice', message);
-    const actions = required(this.root, '.dashboard-actions');
-    actions.classList.toggle('is-connected', !!user);
-    actions.hidden = !!user && !this.storyRoom;
-    required(this.root, '.habitica-entry').hidden = !!user;
-    required(this.root, '.player-meta').hidden = !user;
+    this.playerProfile.update(user, !!this.storyRoom);
     required(this.root, '.avatar').setAttribute('aria-hidden', String(!user));
     required(this.root, '.vitals').hidden = !user;
     this.flow.setEnabled(!!user);
     this.flow.update(state, activity);
     if (!user) {
-      text('.player-name', '冒险，从这里开始');
       this.avatarKey = null;
       required(this.root, '.avatar').innerHTML = '<span class="placeholder">✧</span>';
       this.chat.setPet(false, false);
     }
     if (user) {
-      text('.player-name', user.profile?.name || '冒险者');
-      text(
-        '.player-meta',
-        `Lv. ${user.stats?.lvl} · ${({ warrior: '战士', wizard: '法师', healer: '医者', rogue: '盗贼' } as Record<string, string>)[user.stats?.class || ''] || '冒险者'}`,
-      );
       text('.gold', Number(user.stats?.gp || 0).toFixed(2));
       text('.gold-label', testMode ? '模拟金币' : '金币');
       text('.level', `${testMode ? '已模拟' : '已领取'} ${state.total} 次 Habitica 奖励`);
@@ -475,6 +461,7 @@ export class GamifyView {
     this.effects.feedback(message, celebrate, point, emitStars);
   }
   destroy() {
+    this.playerProfile.destroy();
     this.progressRecovery.destroy();
     this.storyRoom?.destroy();
     this.mapPanel.destroy();
