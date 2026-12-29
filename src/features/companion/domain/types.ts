@@ -68,7 +68,9 @@ export interface PurchasableItem {
   locked?: boolean;
 }
 export type CompanionAction =
-  { kind: 'cast'; key: string } | { kind: 'buy'; key: string } | { kind: 'equip'; key: string };
+  | { kind: 'cast'; key: string }
+  | { kind: 'buy'; key: string }
+  | { kind: 'equip'; key: string; set?: 'equipped' | 'costume' };
 export type ActionStatus = '' | 'pending' | 'uncertain';
 export interface ActionRecord {
   kind: CompanionAction['kind'];

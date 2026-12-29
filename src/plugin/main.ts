@@ -255,6 +255,7 @@ export default class GamifyForSiYuan extends Plugin {
       this.diagnosticFlow.start();
     }
     this.view = this.createView({
+      wardrobe: this.adventureFlow.wardrobe(),
       css: PLUGIN_CSS,
       onConnect: async (value) => {
         await this.connect(value);

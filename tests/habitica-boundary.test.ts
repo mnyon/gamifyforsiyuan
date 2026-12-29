@@ -80,6 +80,10 @@ test('equip posts to the battle-set endpoint and validates the returned gear', a
   assert.equal(requests[0].url, 'https://habitica.com/api/v3/user/equip/equipped/weapon_rogue_4');
   assert.equal(requests[0].method, 'POST');
   assert.ok(result.gear);
+  await client.equip('head_rogue_4', 'costume');
+  assert.equal(requests[1].url, 'https://habitica.com/api/v3/user/equip/costume/head_rogue_4');
+  await assert.rejects(client.equip('head_rogue_4', 'other' as 'costume'), /类型/);
+  assert.equal(requests.length, 2);
   await assert.rejects(client.equip('../bad'), /装备标识不正确/);
   const malformed = new HabiticaClient(
     {},

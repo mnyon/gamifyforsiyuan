@@ -15,7 +15,7 @@ export interface HabiticaCompanionClient {
   user(options: { fresh: boolean }): Promise<CompanionUser>;
   buy(key: string): Promise<unknown>;
   cast(key: string): Promise<unknown>;
-  equip(key: string): Promise<unknown>;
+  equip(key: string, set?: 'equipped' | 'costume'): Promise<unknown>;
   invalidateUser(): void;
   invalidateShops(): void;
 }
@@ -54,7 +54,7 @@ export class HabiticaCompanionGateway implements CompanionGateway {
   }
   execute(action: CompanionAction): Promise<unknown> {
     if (action.kind === 'cast') return this.client.cast(action.key);
-    if (action.kind === 'equip') return this.client.equip(action.key);
+    if (action.kind === 'equip') return this.client.equip(action.key, action.set);
     return this.client.buy(action.key);
   }
   invalidateUser(): void {

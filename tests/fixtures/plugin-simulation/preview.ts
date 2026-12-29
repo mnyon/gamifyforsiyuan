@@ -23,3 +23,5 @@ export { LocalCafePreferences } from '../../../src/features/story/adapters/Local
 export { LocalCafeMapLines } from '../../../src/features/story/adapters/LocalCafeMapLines.js';
 export { CafeMapNarrator } from '../../../src/features/story/application/CafeMapNarrator.js';
 export { createCafeExportApi } from '../../../src/plugin/cafeExport.js';
+
+export { LocalOutfits } from '../../../src/features/companion/adapters/LocalOutfits.js';

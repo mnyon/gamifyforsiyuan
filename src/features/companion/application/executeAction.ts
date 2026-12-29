@@ -1,6 +1,6 @@
 import { skillBlockReason, purchaseBlockReason, equipBlockReason } from '../domain/eligibility.js';
 import { hasUncertainResult } from '../domain/types.js';
-import type { CompanionAction } from '../domain/types.js';
+import type { CompanionAction, CompanionUser } from '../domain/types.js';
 import type { ExecuteActionPorts } from './ports.js';
 
 export interface ActionOutcome {
@@ -11,6 +11,8 @@ export interface ActionOutcome {
 export async function executeAction(
   action: CompanionAction,
   ports: ExecuteActionPorts,
+  beforeEquip?: (fresh: CompanionUser) => void,
+  verifyEquip?: (updated: CompanionUser) => boolean,
 ): Promise<ActionOutcome> {
   const { gateway, journal } = ports;
   if (journal.hasPending()) throw new Error('上次操作结果尚未确认，请先在 Habitica 核对');
@@ -24,6 +26,7 @@ export async function executeAction(
     const reason = skillBlockReason(spell, user);
     if (reason) throw new Error(reason);
   } else if (action.kind === 'equip') {
+    beforeEquip?.(user);
     const gear = catalog.gearFor(user, action.key);
     if (!gear) throw new Error('装备目录已变化，请重新打开背包');
     const reason = equipBlockReason(gear, user);
@@ -56,6 +59,18 @@ export async function executeAction(
     gateway.invalidateShops();
     ports.onShopsInvalidated();
   }
+  if (action.kind === 'equip' && verifyEquip) {
+    // A toggle cannot be safely repeated if the new state could not be read.
+    try {
+      const updated = await gateway.readPlayer();
+      if (!ports.isCurrent()) throw new Error();
+      ports.onUser(updated);
+      if (!verifyEquip(updated)) throw new Error();
+    } catch {
+      ports.onStatus('uncertain');
+      throw new Error('换装结果尚未确认，请先在 Habitica 核对，后续更改已停止。');
+    }
+  }
   try {
     journal.clear();
   } catch {
@@ -65,7 +80,7 @@ export async function executeAction(
     );
   }
   ports.onStatus('');
-  if (!ports.isCurrent()) return { result, message: '' };
+  if (verifyEquip || !ports.isCurrent()) return { result, message: '' };
   try {
     const updated = await gateway.readPlayer();
     if (ports.isCurrent()) ports.onUser(updated);

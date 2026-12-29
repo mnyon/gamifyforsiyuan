@@ -24,6 +24,7 @@ import type {
 export type AdventurePage = 'home' | 'shop' | 'bag';
 type AdventurePanel = AdventurePage | 'guild';
 export interface AdventureOptions {
+  wardrobe?: import('../application/ports.js').WardrobePort;
   onLoad?: (page: AdventurePage) => Promise<void>;
   onGuildCommand?: (command: GuildCommand) => Promise<void>;
   onAction?: (kind: 'buy' | 'cast' | 'equip', key: string) => Promise<ArmoireResult | void>;
@@ -88,7 +89,12 @@ export class AdventureView {
   private readonly chestOverlay: ChestOverlay;
   constructor(
     view: GamifyView,
-    { onLoad = async () => {}, onAction = async () => {}, onGuildCommand }: AdventureOptions = {},
+    {
+      onLoad = async () => {},
+      onAction = async () => {},
+      onGuildCommand,
+      wardrobe,
+    }: AdventureOptions = {},
   ) {
     this.view = view;
     this.root = view.root;
@@ -170,7 +176,7 @@ export class AdventureView {
     document.addEventListener('keydown', this.keydown, true);
     this.skills = new SkillPanel(this);
     this.shop = new ShopPanel(this);
-    this.bag = new BagPanel(this);
+    this.bag = new BagPanel(this, wardrobe);
     this.chestOverlay = new ChestOverlay(this);
   }
   node<K extends keyof HTMLElementTagNameMap>(
@@ -245,6 +251,7 @@ export class AdventureView {
     const navigation = ++this.navigation;
     this.element.removeAttribute('aria-busy');
     this.text('.adventure-status', this.blocked);
+    if (page !== 'bag') this.bag.room?.close();
     this.page = page;
     this.updateVisibility();
     this.view.card.scrollTop = 0;
@@ -348,6 +355,7 @@ export class AdventureView {
     guild,
   }: AdventureSnapshot = {}) {
     this.user = user || null;
+    if (!user || testMode) this.bag.room?.close();
     this.content = content;
     this.shops = shops;
     this.busy = busy;
@@ -378,6 +386,7 @@ export class AdventureView {
     updateResources(this.root, user, content);
     this.skills.update();
     const signature = JSON.stringify([
+      this.bag.room?.scope(),
       user.stats,
       user.items,
       user.preferences,

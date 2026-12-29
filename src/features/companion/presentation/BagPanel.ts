@@ -1,3 +1,5 @@
+import { Wardrobe } from './Wardrobe.js';
+import type { WardrobePort } from '../application/ports.js';
 import { CatalogSearch } from './CatalogSearch.js';
 import { required } from '../../../presentation/elements.js';
 import { buildAvatar } from '../../../presentation/avatar.js';
@@ -12,7 +14,12 @@ export class BagPanel {
   private readonly search: CatalogSearch;
   private items: InventoryItem[] = [];
   private readonly slots = new Map<InventoryItem, HTMLButtonElement>();
-  constructor(private readonly host: AdventureView) {
+  readonly room?: Wardrobe;
+  constructor(
+    private readonly host: AdventureView,
+    port?: WardrobePort,
+  ) {
+    if (port) this.room = new Wardrobe(host, port);
     const tabs = required(host.root, '.bag-tabs');
     this.search = new CatalogSearch(tabs, '搜索背包物品', () => this.renderItems(true));
     for (const [key, title] of [
@@ -56,6 +63,7 @@ export class BagPanel {
     };
   }
   render() {
+    this.room?.refresh();
     this.slots.clear();
     this.items = inventoryItems(this.host.user, this.host.content);
     this.host.text('.bag-total', this.items.length + ' 种物品');
@@ -154,6 +162,12 @@ export class BagPanel {
       button.onclick = () => this.confirmEquip(selected, selected.key.slice('gear:'.length));
       const actions = host.node('div', 'detail-actions');
       actions.append(button);
+      if (this.room) {
+        const tryOn = host.node('button', 'wardrobe-try', '试穿');
+        tryOn.type = 'button';
+        tryOn.onclick = () => this.room?.open(selected.key.slice(5));
+        actions.prepend(tryOn);
+      }
       info.append(actions);
     }
     detail.append(art, info);

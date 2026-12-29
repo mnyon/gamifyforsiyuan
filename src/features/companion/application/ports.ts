@@ -1,3 +1,4 @@
+import type { OutfitPlan, Preset } from '../domain/Outfit.js';
 import type {
   ActionStatus,
   CompanionAction,
@@ -33,4 +34,12 @@ export interface CompanionOperationPorts {
 }
 export interface ExecuteActionPorts extends CompanionOperationPorts {
   now(): number;
+}
+
+export interface WardrobePort {
+  scope(): string;
+  list(): Preset[];
+  save(preset: Preset): void;
+  remove(preset: Preset): void;
+  apply(plan: OutfitPlan, progress: (done: number, total: number) => void): Promise<void>;
 }

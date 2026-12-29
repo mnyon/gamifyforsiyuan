@@ -3,6 +3,7 @@
  * The optional capture pass runs on desktop and writes the marketplace artwork.
  * Only public sprite images may leave the fixture; account requests are blocked.
  */
+import { verifyWardrobe } from './verify-wardrobe.js';
 import { verifyDashboard } from './verify-dashboard.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -94,7 +95,27 @@ try {
         const state = lib.newProgress();
         state.total = 14;
         let actions = 0;
+        const outfits = new lib.LocalOutfits('test:fictional-rogue');
         const view = new lib.GamifyView({
+          wardrobe: {
+            scope: () => 'test:fictional-rogue',
+            list: () => outfits.list(),
+            save: (p) => outfits.save(p),
+            remove: (p) => outfits.remove(p),
+            apply: async (plan, progress) => {
+              const gear: Partial<Record<typeof plan.set, Record<string, string>>> =
+                user.items.gear;
+              const n = Object.keys({ ...plan.original, ...plan.desired }).filter(
+                (slot) =>
+                  plan.original[slot as keyof typeof plan.original] !==
+                  plan.desired[slot as keyof typeof plan.desired],
+              ).length;
+              gear[plan.set] = { ...plan.desired };
+              actions += n;
+              progress(n, n);
+              view.update({ state, user, adventure: { content, shops } });
+            },
+          },
           css: lib.PLUGIN_CSS,
           story: new lib.Story(
             new lib.LocalStoryStore('dashboard', localStorage),
@@ -492,6 +513,7 @@ try {
     await checkFocus('.bag-slot.selected');
     assert.equal(await page.evaluate(() => demo.actions()), 3);
     await shadow.getByRole('button', { name: '全部', exact: true }).click();
+    await verifyWardrobe(page, shadow, root, mobile);
     await shadow.locator('.adventure-bag .back').click();
     await shadow.locator('.shop-entry').click();
     assert.equal(await shadow.locator('.product').count(), 5);
@@ -616,7 +638,7 @@ try {
     await shadow.locator('.opening .primary').click();
     await page.waitForFunction(() => demo.view.adventure.chest?.revealed);
     assert.equal(await shadow.locator('.opening h3').textContent(), '水晶新月法杖');
-    assert.equal(await page.evaluate(() => demo.actions()), 4);
+    assert.equal(await page.evaluate(() => demo.actions()), 6);
     await shadow.locator('.opening [data-dismiss]').click();
     for (const result of [
       { type: 'food', dropKey: 'Meat', dropText: '肉' },

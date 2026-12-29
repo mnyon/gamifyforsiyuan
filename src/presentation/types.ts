@@ -93,6 +93,7 @@ export interface ViewOptions {
   onDiagnostic?: (event: ViewDiagnosticEvent) => void;
   onTestAction?: (action: string) => Promise<unknown>;
   onAdventureLoad?: AdventureOptions['onLoad'];
+  wardrobe?: AdventureOptions['wardrobe'];
   onAdventureAction?: AdventureOptions['onAction'];
   onGuildCommand?: AdventureOptions['onGuildCommand'];
   onOpenNote?: (pageId: string) => boolean | void;

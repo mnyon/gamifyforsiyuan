@@ -98,6 +98,7 @@ export class GamifyView {
     onDiagnostic,
     onAdventureLoad,
     onAdventureAction,
+    wardrobe,
     onGuildCommand,
     onOpenNote,
     mapCache,
@@ -214,6 +215,7 @@ export class GamifyView {
       onLoad: onAdventureLoad,
       onGuildCommand,
       onAction: onAdventureAction,
+      wardrobe,
     });
     this.outside = (event) => {
       if (this.progressRecovery.isOpen) return;

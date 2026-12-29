@@ -257,11 +257,12 @@ export class HabiticaClient implements HabiticaRewardClient, HabiticaCompanionCl
       true,
     );
   }
-  /** The official endpoint toggles: sending the worn key unequips it. Battle set only. */
-  async equip(key: string) {
+  /** The official endpoint toggles: sending the worn key unequips it. Battle and costume slots are independent. */
+  async equip(key: string, set: 'equipped' | 'costume' = 'equipped') {
+    if (set !== 'equipped' && set !== 'costume') throw new Error('装备类型不正确');
     if (!/^[\w-]+$/.test(key)) throw new Error('装备标识不正确');
     return this.decode(
-      await this.request(`/user/equip/equipped/${key}`, 'POST'),
+      await this.request(`/user/equip/${set}/${key}`, 'POST'),
       schema.equipResult,
       true,
     );

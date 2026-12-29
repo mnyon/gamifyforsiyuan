@@ -1,10 +1,13 @@
+import { LocalOutfits } from '../features/companion/adapters/LocalOutfits.js';
+import { applyOutfit } from '../features/companion/application/applyOutfit.js';
+import type { OutfitPlan } from '../features/companion/domain/Outfit.js';
 import type { HabiticaClient } from '../adapters/habitica/HabiticaClient.js';
 import { actionResult } from '../adapters/habitica/schema.js';
 import { HabiticaCompanionGateway } from '../features/companion/adapters/HabiticaCompanionGateway.js';
 import { LocalActionJournal } from '../features/companion/adapters/LocalActionJournal.js';
 import { acknowledgeAction } from '../features/companion/application/acknowledgeAction.js';
 import { executeAction } from '../features/companion/application/executeAction.js';
-import type { ExecuteActionPorts } from '../features/companion/application/ports.js';
+import type { ExecuteActionPorts, WardrobePort } from '../features/companion/application/ports.js';
 import { companionAction } from '../features/companion/domain/types.js';
 import type {
   ActionStatus,
@@ -148,10 +151,19 @@ export class AdventureFlow {
     };
   }
 
-  async adventureAction(
-    kind: 'buy' | 'cast' | 'equip',
-    key: string,
-  ): Promise<ArmoireResult | void> {
+  wardrobe(): WardrobePort {
+    const scope = () =>
+      this.host.credentials.userId ? this.host.storeKey + ':' + this.host.credentials.userId : '';
+    const store = () => new LocalOutfits(scope());
+    return {
+      scope,
+      list: () => store().list(),
+      save: (p) => store().save(p),
+      remove: (p) => store().remove(p),
+      apply: (plan, progress) => this.wear(plan, progress),
+    };
+  }
+  private checkReady() {
     if (this.host.testMode) throw new Error('测试构建不执行真实购买、施放或装备');
     if (this.host.disposed || !this.host.active || !this.host.client)
       throw new Error('请在已连接的主窗口操作');
@@ -164,6 +176,33 @@ export class AdventureFlow {
     )
       throw new Error('正在同步奖励或处理请求，请稍后再试');
     if (this.host.adventureUncertain) throw new Error('上次操作结果尚未确认，请先在 Habitica 核对');
+  }
+  async wear(plan: OutfitPlan, progress: (done: number, total: number) => void) {
+    this.checkReady();
+    const { client, content } = this.host;
+    if (!client || !content) throw new Error('请重新打开背包。');
+    const ports = this.companionPorts(client);
+    this.host.adventureBusy = true;
+    try {
+      this.host.render();
+      await applyOutfit(
+        plan,
+        content,
+        { ...ports, isCurrent: () => this.host.active && ports.isCurrent() },
+        progress,
+      );
+    } finally {
+      this.host.adventureBusy = false;
+      this.host.render();
+    }
+  }
+
+  async adventureAction(
+    kind: 'buy' | 'cast' | 'equip',
+    key: string,
+  ): Promise<ArmoireResult | void> {
+    this.checkReady();
+    if (!this.host.client) throw new Error('未连接');
     const action = companionAction(kind, key);
     const client = this.host.client;
     const ports = this.companionPorts(client);
