@@ -1,12 +1,7 @@
 /**
- * Side-view iron streetlamp used by the desktop cafe entry and reused inside
- * the mobile "去咖啡屋" button. Pure inline SVG; no bitmap assets.
- * The whole lamp is mirrored horizontally so the pole hugs the right-hand
- * dock while the lantern reaches into the screen; the hover label stays on
- * the screen side via CSS.
- * Lit parts (glow, cone, glass, filament) are classed so the desktop entry
- * can stay dark until hover/focus, while the small mobile button icon keeps
- * its steady glow.
+ * The desktop shortcut and dashboard storefront share one iron streetlamp.
+ * Prefixes keep their SVG gradients separate. The desktop lamp lights for
+ * unread notices while the miniature in the window stays lit.
  */
 export function storyLampIcon(idPrefix = 'story-lamp', className = 'story-lamp-icon'): string {
   const glow = `${idPrefix}-glow`;

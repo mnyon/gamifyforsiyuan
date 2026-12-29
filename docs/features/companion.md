@@ -10,7 +10,7 @@
 
 ### 主面板
 
-- [冒险者档案](../../src/presentation/PlayerProfile.ts)把职业徽章、昵称和等级放在一起。昵称过长时点按昵称或聚焦后按 Enter 查看全名，再按 Esc 收起。协会和商店并列，空间不足时上下排列。手机端已连接时可从昵称旁进入咖啡屋。
+- [冒险者档案](../../src/presentation/PlayerProfile.ts)把职业徽章、昵称和等级放在一起。昵称过长时点按昵称或聚焦后按 Enter 查看全名，再按 Esc 收起。协会和商店并列，空间不足时上下排列。无论是否连接 Habitica，都能从主面板的暖窗招牌进入咖啡屋。
 - 点按「今日活跃」或用键盘聚焦后按 Enter 展开，查看新增、删除字数和已确认的待办完成数。在该行按 Esc 收起。统计和波形同时刷新，沿用[活动记录](progress.md)的统计口径。
 - [经验和法力条](../../src/features/companion/presentation/ResourceMeters.ts)按五等分显示，刻度只用于估读。升级差额向上取整。法力上限未知时显示「—」，不沿用上次上限。
 - `npm run verify:adventure` 使用虚构账户检查键盘、触屏、明暗主题和资源上限变化，截图保存在 `dist/dev/dashboard-*.png`。

@@ -1,0 +1,97 @@
+/* The café stays warm against either panel theme. */
+.cafe-entry {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 5px;
+  min-height: 52px;
+  padding: 1px 10px 1px 1px;
+  background:
+    radial-gradient(ellipse at 30% 58%, #945135, transparent 68%),
+    linear-gradient(130deg, #382737, #583233);
+  border: 1px solid #c99061;
+  border-radius: 10px;
+  color: #fff1ce;
+  box-shadow:
+    inset 0 0 0 2px #392330,
+    inset 0 0 0 3px #ffc97733,
+    0 2px #25162773;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.cafe-storefront {
+  position: relative;
+  width: 56px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 8px 0 0 8px;
+}
+.cafe-lamp-icon {
+  position: absolute;
+  width: 26px;
+  height: 37px;
+  bottom: 0;
+  left: -6px;
+  transform: scaleX(-1);
+  overflow: visible;
+}
+.cafe-sign {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  line-height: 1.4;
+  font-size: 11px;
+  color: #f3c493;
+}
+.cafe-sign strong {
+  color: #fff2d6;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+.cafe-entry:is(:hover, :focus-visible) {
+  border-color: #ffe2a6;
+  box-shadow:
+    inset 0 0 12px #f9ab603d,
+    0 0 12px #ff9f593b;
+}
+.cafe-entry:active {
+  transform: translateY(1px);
+}
+.cafe-entry--notice {
+  border-color: #f6aac4;
+  background: linear-gradient(110deg, #5e3132, #632c46);
+  box-shadow:
+    inset 0 0 0 2px #461e38,
+    0 0 12px #f6aac459;
+}
+.cafe-entry--notice .cafe-invitation {
+  color: #ffd1df;
+  font-weight: 600;
+}
+.cafe-entry--notice::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  background: #ffafc6;
+  border: 2px solid #70314c;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cafe-steam {
+    animation: cafe-window-steam 3.6s ease-in-out infinite;
+  }
+}
+@keyframes cafe-window-steam {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}

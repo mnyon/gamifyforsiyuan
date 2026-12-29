@@ -410,6 +410,8 @@ export async function verifyReadingCafe(
       .evaluate((node) => node.classList.contains('cafe-entry--notice')),
     true,
   );
+  const cafeEntry = page.getByRole('button', { name: /去咖啡屋.*她有话想说/ });
+  await cafeEntry.screenshot({ path: path.join(previewDirectory, 'cafe-entry-notice.png') });
   await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-notice.png') });
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await room.getByText('刚才那一页又长了一截。我的咖啡还没凉呢。').waitFor();
@@ -426,6 +428,8 @@ export async function verifyReadingCafe(
   );
   assert.equal(await page.getByRole('button', { name: '进入咖啡屋' }).count(), 1);
   assert.equal(await page.getByRole('button', { name: '她有事想说' }).count(), 0);
+  assert.equal(await cafeEntry.count(), 0);
+  assert.equal(await page.getByRole('button', { name: /去咖啡屋.*窗边留了座/ }).isVisible(), true);
   await page.locator('#notice-test-editor').evaluate((editor) => editor.remove());
 
   // A live notice appends to the open echo stream.

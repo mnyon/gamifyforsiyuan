@@ -1,5 +1,5 @@
 import type { CompanionUser } from '../features/companion/domain/types.js';
-import { storyLampIcon } from '../features/story/presentation/StoryLamp.js';
+import { CAFE_ENTRY } from '../features/story/presentation/CafeEntry.js';
 import { required } from './elements.js';
 
 export const PROFILE_MARKUP = `
@@ -12,7 +12,7 @@ export const PROFILE_MARKUP = `
         <div class="player-meta" hidden><span class="player-level"></span><span class="player-class"></span></div>
       </div>
       <div class="dashboard-actions">
-        <button type="button" class="primary cafe-entry" aria-haspopup="dialog" hidden>${storyLampIcon('cafe-mobile-lamp', 'cafe-lamp-icon')}去咖啡屋</button>
+        ${CAFE_ENTRY}
         <button type="button" class="habitica-entry" aria-controls="connection-settings">Habitica 角色 ›</button>
       </div>
     </div>

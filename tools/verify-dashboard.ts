@@ -20,7 +20,25 @@ export async function verifyDashboard(page: Page, shadow: Locator, root: string,
   assert.equal(await shadow.locator('.name-toggle').isVisible(), false);
   assert.equal(await shadow.locator('.player-level').textContent(), 'Lv. 90');
   assert.equal(await shadow.locator('.player-class').textContent(), '盗贼');
-  assert.equal(await shadow.locator('.cafe-entry').isVisible(), mobile);
+  const cafe = shadow.getByRole('button', { name: /去咖啡屋.*窗边留了座/ });
+  assert.equal(await cafe.isVisible(), true);
+  assert.equal(
+    await cafe.evaluate(
+      (el) =>
+        el.getBoundingClientRect().top <
+        el.closest('.player-profile')!.querySelector('.player-copy')!.getBoundingClientRect()
+          .bottom,
+    ),
+    true,
+  );
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const selector of ['.cafe-steam', '.story-lamp__glow']) {
+    assert.equal(
+      await cafe.locator(selector).evaluate((el) => getComputedStyle(el).animationName),
+      'none',
+    );
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const destinations = await shadow.locator('.player-destinations button').evaluateAll((buttons) =>
     buttons.map((button) => {
       const label = button.lastElementChild!;

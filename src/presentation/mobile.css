@@ -54,18 +54,6 @@
 :host(.mobile) .story-lamp {
   display: none;
 }
-:host(.mobile) .cafe-entry {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-:host(.mobile) .cafe-lamp-icon {
-  display: block;
-  flex: 0 0 18px;
-  width: 18px;
-  height: 24px;
-  overflow: visible;
-}
 @keyframes mobile-rise {
   from {
     opacity: 0;

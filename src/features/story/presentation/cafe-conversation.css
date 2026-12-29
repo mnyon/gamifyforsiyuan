@@ -271,38 +271,6 @@
 .cafe-conversation button:disabled {
   opacity: 0.55;
 }
-.cafe-entry.cafe-entry--notice {
-  position: relative;
-  box-shadow:
-    0 0 0 1px rgba(246, 170, 196, 0.55),
-    0 0 18px rgba(246, 170, 196, 0.5);
-}
-.cafe-entry.cafe-entry--notice::after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #f6aac4;
-  box-shadow: 0 0 8px #f6aac4;
-  animation: cafe-notice-pulse 2.6s ease-in-out infinite;
-}
-@keyframes cafe-notice-pulse {
-  0%,
-  100% {
-    opacity: 0.65;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cafe-entry.cafe-entry--notice::after {
-    animation: none;
-  }
-}
 @media (max-width: 640px) {
   .story-room.story-room-sidebar[open] {
     inset: 8px;

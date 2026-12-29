@@ -26,8 +26,7 @@
 .story-lamp__cone {
   animation: story-lamp-cone 5.6s ease-in-out infinite;
 }
-/* Desktop entry only: dark until hover/focus, then fade the light in.
-   The small icon inside the mobile "去咖啡屋" button keeps its steady glow. */
+/* Only an unread notice lights the desktop lamp. The storefront stays lit. */
 .story-lamp .story-lamp__glow,
 .story-lamp .story-lamp__cone {
   animation: none;
