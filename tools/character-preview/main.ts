@@ -1,3 +1,4 @@
+import { cafeStudy, cafePoses } from '../../src/features/story/application/characters/CafePoses.js';
 import { pixelCharacters } from '../../src/features/story/application/PixelCharacters.js';
 import { cafeRegular } from '../../src/features/story/application/characters/cafeRegular.js';
 import type {
@@ -50,6 +51,7 @@ const compare = initReferenceCompare(previewApp);
 
 const previewCharacters: readonly PixelCharacter[] = [
   ...pixelCharacters,
+  ...cafePoses.map((pose) => cafeStudy(pose, new Date().getMonth())),
   { ...cafeRegular, id: 'cafe-regular-v1', name: '少女 v1 旧版' },
 ];
 

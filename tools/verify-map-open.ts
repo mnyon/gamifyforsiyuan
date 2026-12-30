@@ -394,6 +394,8 @@ try {
       Object.assign(window, {
         __mapView: openView(),
         __remountMapView: openView,
+        __refreshSky: (hour?: number) =>
+          view?.sky.refresh(hour === undefined ? new Date() : new Date(2026, 11, 16, hour)),
         __mapWrites: writes,
         __mapOpenedNotes: openedNotes,
         __allowMapNoteOpening: (allowed: boolean) => (canOpenNotes = allowed),

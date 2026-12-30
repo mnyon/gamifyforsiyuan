@@ -26,6 +26,8 @@ test('an extra scene, a different trigger or injected code is rejected before sa
     { ...pack, beats: [...pack.beats, ...pack.beats] },
     { ...pack, beats: [{ ...pack.beats[0], theme: 'threads' }] },
     { ...pack, script: 'bad' },
+    { ...pack, beats: [{ ...pack.beats[0], words: 'https://example.invalid/' }] },
+    { ...pack, beats: [{ ...pack.beats[0], action: '<script>bad</script>' }] },
   ]) {
     await assert.rejects(
       suggestVariants(pack, 'model', async () =>

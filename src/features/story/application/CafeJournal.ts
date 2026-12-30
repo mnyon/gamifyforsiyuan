@@ -7,6 +7,7 @@ export interface CafeEntry {
   event?: string;
   recalls?: string;
   expression?: string;
+  memoryAt?: number;
 }
 
 export interface CafeVisit {

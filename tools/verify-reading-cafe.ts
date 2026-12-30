@@ -130,7 +130,15 @@ export async function verifyReadingCafe(
   await verifyGirlPortrait(room);
   assert.equal(await room.locator('.story-reading').isVisible(), false);
   assert.equal(await room.locator('.cafe-corner-title').textContent(), '她的角落');
-  assert.equal(await room.locator('.cafe-status-main').textContent(), '她合上书，正在看雨。');
+  const weather = await room.locator('.story-room-scene').getAttribute('data-weather');
+  assert.equal(
+    await room.locator('.cafe-status-main').textContent(),
+    weather === 'rain'
+      ? '她合上书，正在看雨。'
+      : weather === 'snow'
+        ? '她在看窗外落雪。'
+        : '她合上书，望向街角。',
+  );
   assert.equal(await room.getByRole('textbox').count(), 0);
   assert.equal(await room.getByRole('button', { name: '说出来' }).count(), 0);
   assert.equal(await room.getByRole('checkbox', { name: '请她回应' }).count(), 0);
@@ -167,6 +175,26 @@ export async function verifyReadingCafe(
   await page.keyboard.press('Escape');
   assert.ok(await book.evaluate((el) => el.matches(':focus')));
   await panorama.click();
+  const study = room.getByLabel('立绘试览');
+  await study.selectOption('holding');
+  await room.locator('.cafe-study-art[data-pose="holding"]').waitFor();
+  await room.screenshot({ path: path.join(previewDirectory, 'cafe-study.png') });
+  const periods = new Set<string | null>();
+  for (const hour of [2, 6, 10, 13, 17, 21]) {
+    await page.evaluate((h) => {
+      Reflect.get(window, '__refreshSky')(h);
+    }, hour);
+    periods.add(await room.locator('.story-room-background').getAttribute('data-period'));
+    await room
+      .locator('.story-room-scene')
+      .screenshot({ path: path.join(previewDirectory, 'light-' + hour + '.png') });
+  }
+  assert.equal(periods.size, 6);
+  await page.evaluate(() => {
+    Reflect.get(window, '__refreshSky')();
+  });
+  await study.selectOption('bust');
+  await verifyGirlPortrait(room);
   assert.ok(await room.evaluate((el) => el.matches(':modal')));
   await book.click();
   await page.keyboard.press('Escape');

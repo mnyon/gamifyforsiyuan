@@ -11,6 +11,21 @@ function svgElement<K extends keyof SVGElementTagNameMap>(tag: K): SVGElementTag
 }
 
 function appendRuns(parent: SVGGElement, runs: readonly PixelRun[]): void {
+  if (parent.hasAttribute('data-packed')) {
+    const fills = new Map<string, string>();
+    for (const { x, y, width, fill } of runs)
+      fills.set(
+        fill,
+        (fills.get(fill) ?? '') + 'M' + x + ' ' + y + 'h' + width + 'v1h-' + width + 'z',
+      );
+    for (const [fill, d] of fills) {
+      const path = svgElement('path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', fill);
+      parent.append(path);
+    }
+    return;
+  }
   for (const run of runs) {
     const pixel = svgElement('rect');
     pixel.setAttribute('x', String(run.x));
@@ -26,12 +41,14 @@ function layerGroup(
   layer: CompiledPixelLayer,
   runs: readonly PixelRun[],
   blink = false,
+  packed = false,
 ): SVGGElement {
   const group = svgElement('g');
   group.setAttribute('class', 'pixel-character__layer');
   if (blink) group.classList.add('pixel-character__blink');
   group.setAttribute('data-slot', layer.slot);
   group.setAttribute('data-part', blink ? (layer.blinkPart ?? layer.part) : layer.part);
+  if (packed) group.setAttribute('data-packed', '');
   appendRuns(group, runs);
   return group;
 }
@@ -73,11 +90,12 @@ export function pixelCharacterSvg(art: CompiledPixelArt, className: string): SVG
   staticGroup.setAttribute('class', 'pixel-character__static');
   const breathGroup = svgElement('g');
   breathGroup.setAttribute('class', 'pixel-character__breath');
+  const packed = art.layers.some((l) => l.slot === 'gesture');
   for (const layer of art.layers) {
     const target = layer.motion === 'static' ? staticGroup : breathGroup;
-    target.append(layerGroup(layer, layer.runs));
+    target.append(layerGroup(layer, layer.runs, false, packed));
     if (layer.blink) {
-      target.append(layerGroup(layer, layer.blink, true));
+      target.append(layerGroup(layer, layer.blink, true, packed));
     }
   }
   svg.append(staticGroup);

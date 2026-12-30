@@ -79,6 +79,10 @@ export function mountPackShelf(parent: HTMLElement, store: LocalStoryPacks) {
         list.append(card);
       }
       if (!list.children.length) list.textContent = '尚未导入作品。';
+      if (store.previousEdition() !== null)
+        list.append(
+          cafeButton('找回旧版缺失作品（默认停用）', () => run(() => store.restorePrevious())),
+        );
     } catch {
       status.textContent = '内容库无法读取，未覆盖原件。';
       list.append(

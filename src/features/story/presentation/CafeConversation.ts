@@ -123,7 +123,14 @@ export class CafeConversation {
     return this.pending;
   }
 
+  private idle = idleStatus;
   start(context: CafeChatContext = {}): void {
+    this.idle =
+      context.weather === 'snow'
+        ? '她在看窗外落雪。'
+        : context.weather && context.weather !== 'rain'
+          ? '她合上书，望向街角。'
+          : idleStatus;
     this.perform(async () => {
       this.visits = await this.chat.start(context);
       this.render(true);
@@ -212,7 +219,7 @@ export class CafeConversation {
     if (moment === 'moment:recall') this.statusMain.textContent = '她把书摊在桌上，指尖压着页角。';
     else if (moment === 'moment:opened-page')
       this.statusMain.textContent = '她把地图折好，往你这边挪了挪。';
-    else this.statusMain.textContent = pages.length ? `她正看着《${pages[0].title}》` : idleStatus;
+    else this.statusMain.textContent = pages.length ? `她正看着《${pages[0].title}》` : this.idle;
     const prior = this.visits.filter(
       (visit) => visit.id !== this.chat.visitId && visit.entries.length > 0,
     );

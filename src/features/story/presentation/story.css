@@ -475,3 +475,41 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+.pixel-character [data-slot='motion'],
+.pixel-character [data-slot='flutter'] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pixel-character [data-slot='motion'],
+  .pixel-character [data-slot='gesture'] {
+    animation: cafe-exposure 7.6s steps(1, end) infinite;
+  }
+  .pixel-character [data-slot='flutter'],
+  .pixel-character [data-slot='curl'] {
+    animation: cafe-exposure 4.4s steps(1, end) infinite;
+  }
+  .pixel-character [data-slot='gesture'],
+  .pixel-character [data-slot='curl'] {
+    animation-name: cafe-rest;
+  }
+}
+@keyframes cafe-exposure {
+  0%,
+  80%,
+  100% {
+    opacity: 0;
+  }
+  68% {
+    opacity: 1;
+  }
+}
+@keyframes cafe-rest {
+  0%,
+  80%,
+  100% {
+    opacity: 1;
+  }
+  68% {
+    opacity: 0;
+  }
+}

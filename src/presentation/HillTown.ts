@@ -60,6 +60,10 @@ export const HILL_TOWN = `
  <path fill="var(--leaf)" opacity=".8" d="${grass}"/>
  <path fill="var(--glass)" d="M32 91h2v2h-2zm5-3h2v1h-2zm109 1h1v2h-1zm-4 7h2v2h-2zm-104 3h1v1h-1zm11-4h2v1h-2zm80-4h2v1h-2z"/>
  <path fill="var(--pine)" opacity=".52" d="M32 93h2v3h-2zm5-4h1v3h-1zm108 2h2v2h-2zm-3 7h2v3h-2zm-93-2h1v2h-1z"/>
+ <g class="town-grove">${pine(11, 92, 2.75)}${pine(27, 85, 1.5)}${pine(167, 88, 2)}${pine(154, 90, 1)}</g>
+ <g class="town-shore"><path fill="var(--ridge)" d="M0 74h32v4h15v7h-8v4H24v5H0zM180 72h-22v6h-18v6h12v6h28z"/><path fill="var(--snow)" d="M4 78h12v1H4zM20 82h14v1H20zM2 88h9v1H2zM159 81h12v1h-12z"/><path fill="var(--cloud)" d="M14 83V67L5 81h8v2z"/><path fill="var(--roof)" d="M4 83h18l-4 3H8z"/></g>
+ <path fill="var(--roof)" d="M128 73V56h-2v-6h2v-2h1v2h2v6h-2v17z"/><path fill="var(--glass)" d="M127 51h3v4h-3z"/>
+ <path class="town-snow" fill="#fffaf8" d="${Array.from({ length: 55 }, (_, i) => 'M' + ((i * 43) % 180) + ' ' + ((i * 17) % 110) + 'h1v1h-1z').join('')}"/>
  <path class="town-rain"  d="${drops}" fill="none" stroke="#ebefff" stroke-width=".5"/>
 </svg>`;
 

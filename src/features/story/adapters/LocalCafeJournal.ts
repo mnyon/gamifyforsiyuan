@@ -17,7 +17,11 @@ function isCafeEntry(value: unknown): value is CafeEntry {
     !!value.text &&
     (!('event' in value) || typeof value.event === 'string') &&
     (!('recalls' in value) || typeof value.recalls === 'string') &&
-    (!('expression' in value) || typeof value.expression === 'string')
+    (!('expression' in value) || typeof value.expression === 'string') &&
+    (!('memoryAt' in value) ||
+      (typeof value.memoryAt === 'number' &&
+        Number.isSafeInteger(value.memoryAt) &&
+        value.memoryAt >= 0))
   );
 }
 

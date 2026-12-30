@@ -113,6 +113,7 @@ export interface CafeChatDeps {
 }
 
 export interface CafeChatContext {
+  weather?: string;
   regularMapReadingOpened?: boolean;
   mapReadingPageId?: string;
   mapReadingAt?: number;

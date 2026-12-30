@@ -1,3 +1,4 @@
+import { lightCafe } from '../features/story/presentation/CafeLight.js';
 import { required } from './elements.js';
 import type { GamifyView } from './GamifyView.js';
 
@@ -92,7 +93,19 @@ export function townWeather(now: Date, scope: string) {
   const roll = (Math.imul(date + n, 2654435761) >>> 0) % 100;
   return roll < 18 ? 'rain' : roll < 49 ? 'cloudy' : 'clear';
 }
+export function regionalCamp(id?: string) {
+  if (!id) return 'hill';
+  let hash = 0;
+  for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  return hash % 2 ? 'grove' : 'shore';
+}
 export class SceneSky {
+  get weather() {
+    return this.scene.dataset.weather ?? 'clear';
+  }
+  visitRegion(id?: string) {
+    this.scene.dataset.camp = regionalCamp(id);
+  }
   private readonly scene: HTMLElement;
   private readonly moon: SVGPathElement;
   private stopped = false;
@@ -135,7 +148,13 @@ export class SceneSky {
     const hour = now.getHours();
     this.scene.dataset.time =
       hour >= 18 || hour < 7 ? 'night' : hour < 9 ? 'dawn' : hour >= 16 ? 'dusk' : 'day';
-    this.scene.dataset.weather = townWeather(now, this.scope);
+    const forecast = townWeather(now, this.scope);
+    this.scene.dataset.weather =
+      forecast === 'rain' && [11, 0, 1].includes(now.getMonth()) && now.getDate() % 2 === 0
+        ? 'snow'
+        : forecast;
+    const cafe = this.host.root.querySelector('.story-room[open] .story-room-scene');
+    if (cafe) lightCafe(cafe, now, this.weather);
     this.scene.style.setProperty('--sun-visible', state.sunVisible.toFixed(2));
     this.scene.style.setProperty('--sun-x', `${state.sunX.toFixed(2)}%`);
     // Lift the middle of the arc above tall mounts and the edges above rooftops.

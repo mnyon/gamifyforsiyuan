@@ -53,6 +53,7 @@ const greetings = {
 };
 
 export function openingWords(input: {
+  weather?: string;
   moment: CafeMomentId;
   now: number;
   reason?: ReadingItemReason;
@@ -64,6 +65,9 @@ export function openingWords(input: {
   const greeting = greetings[periodAt(now).period];
   switch (moment) {
     case 'first-visit':
+      if (input.weather === 'snow') return '你也喜欢靠窗坐吗？刚才有片雪，落在路灯上好久才化。';
+      if (input.weather && input.weather !== 'rain')
+        return '你也喜欢靠窗坐吗？从这里，刚好能看见街角的那盏灯。';
       return '你也喜欢靠窗坐吗？这边能听清雨点落在篷上的声音。';
     case 'opened-page':
       return reason ? invitations[reason][1] : '地图上隔得那么远，翻开来看，原来只隔着一页纸。';

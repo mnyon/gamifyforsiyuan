@@ -66,6 +66,23 @@ try {
   assert.ok(draftFile);
   const archive = fs.readFileSync(draftFile);
   await page.evaluate(() => localStorage.clear());
+  await page.evaluate(
+    (raw) => localStorage.setItem('vast-soul:creative-notebook:v1', raw),
+    archive.toString(),
+  );
+  await page.reload();
+  await page.getByRole('button', { name: '导出升级前草稿' }).waitFor();
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem('vast-soul:creative-notebook:v1:original')),
+    archive.toString(),
+  );
+  assert.equal(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem('vast-soul:creative-notebook:v1')!).version,
+    ),
+    2,
+  );
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   assert.equal(await page.locator('#words').inputValue(), '');
   await page

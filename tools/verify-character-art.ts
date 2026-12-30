@@ -251,6 +251,26 @@ try {
   await page
     .locator('#stage')
     .screenshot({ path: path.join(previewDirectory, 'character-stage.png') });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [pose, expr] of [
+    ['reading', 'looking-room'],
+    ['turning', 'looking'],
+    ['holding', 'smiling'],
+    ['resting', 'looking-room'],
+    ['writing', 'quiet'],
+  ] as const) {
+    await page.locator('#character-select').selectOption('cafe-' + pose);
+    await page
+      .locator('#expression-buttons')
+      .getByRole('button', { name: expr, exact: true })
+      .click();
+    assert.equal(await stage.getAttribute('data-pose'), pose);
+    assert.equal(
+      await stage.locator('[data-slot=motion]').evaluate((n) => getComputedStyle(n).animationName),
+      'none',
+    );
+    await stage.screenshot({ path: path.join(previewDirectory, pose + '.png') });
+  }
   assert.deepEqual(errors, []);
   console.log('角色设定预览通过：部件分层、表情切换、调色板、动效开关与实际尺寸渲染均正常。');
 } finally {

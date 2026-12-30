@@ -1,13 +1,11 @@
+/** Owns the room lifecycle, focus and reading mode.
+ * Delegates presentation of the current visit and keepsakes to CafeConversation.
+ * Optional host capabilities are defined in StoryRoomActions.
+ */
+import { lightCafe } from './CafeLight.js';
+import { studySelector } from './CafeStudy.js';
 import type { Story } from '../application/Story.js';
-import type { CafeJournalStore } from '../application/CafeJournal.js';
-import type {
-  CafeMemoryStore,
-  CafeNoticeStore,
-  CafePageReader,
-  CafePreferencesStore,
-  CafeReactionLogStore,
-} from '../application/CafeChatPorts.js';
-import type { CafeReply } from '../application/CafeReply.js';
+import type { StoryRoomActions } from './StoryRoomActions.js';
 import type {
   StoryConversation,
   StoryGuest,
@@ -31,21 +29,6 @@ import {
   storyRoomButton as button,
   type EditorFocus,
 } from './StoryRoomDom.js';
-
-interface StoryRoomActions {
-  inspiration?: import('../application/CafeDirector.js').CafeInspiration;
-  cafeJournal?: CafeJournalStore;
-  cafeMemory?: CafeMemoryStore;
-  cafeReactionLog?: CafeReactionLogStore;
-  cafePreferences?: CafePreferencesStore;
-  cafePageReader?: CafePageReader;
-  cafeReadingWindow?: import('../application/CafeChatPorts.js').CafeReadingWindow;
-  cafeReply?: CafeReply;
-  cafeNotice?: CafeNoticeStore;
-  onCafeNoticeChange?: () => void;
-  resolveCafe?: () => Promise<CafePresence | undefined>;
-  talk?: (guest: StoryGuest['id'], presence?: CafePresence) => StoryConversation | undefined;
-}
 
 /** The wall light opens a modal room. A conversation has its own local cursor. */
 export class StoryRoom {
@@ -194,9 +177,13 @@ export class StoryRoom {
   }
 
   private draw(view: StoryRoomView, hostChanged = false): void {
+    this.scene.classList.remove('trying-pose');
     this.scene.replaceChildren(storyBackground(view.background, 'story-room-background'));
     const ambience = backgroundAmbience(view.background.background);
-    if (ambience) this.scene.append(ambience);
+    if (ambience) {
+      this.scene.append(ambience);
+      lightCafe(this.scene, new Date(), this.actions.weather?.() ?? 'rain');
+    }
     this.reading.replaceChildren();
     this.reading.hidden = true;
     for (const prop of view.props) {
@@ -295,7 +282,12 @@ export class StoryRoom {
     this.cafeConversation = conversation;
     this.room.classList.add('story-room-conversing', 'story-room-sidebar');
     this.dialogue.setAttribute('aria-label', '窗边此刻');
-    this.scene.append(this.expand, conversation.book.trigger, conversation.book.shelf);
+    this.scene.append(
+      studySelector(this.scene),
+      this.expand,
+      conversation.book.trigger,
+      conversation.book.shelf,
+    );
     for (const svg of this.scene.querySelectorAll('.story-room-background,.story-ambience'))
       svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
     setPanorama(this.room, this.expand, false);
@@ -304,6 +296,7 @@ export class StoryRoom {
     this.guestActions.hidden = true;
     if (!existing)
       conversation.start({
+        weather: this.actions.weather?.(),
         regularMapReadingOpened: this.presence?.regularMapReadingOpened,
         mapReadingPageId: this.presence?.mapReadingPageId,
         mapReadingAt: this.presence?.mapReadingAt,

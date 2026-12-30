@@ -20,6 +20,22 @@ export async function verifyTown(page: Page, shadow: Locator, root: string, mobi
       ),
     });
   }
+  for (const [key, variant] of [
+    ['a', 'grove'],
+    ['b', 'shore'],
+  ] as const) {
+    await page.evaluate((id) => demo.view.sky.visitRegion(id), key);
+    assert.equal(await scene.getAttribute('data-camp'), variant);
+    assert.ok(await scene.locator('.town-' + variant).isVisible());
+    await scene.screenshot({
+      path: path.join(
+        root,
+        'dist/dev/town-' + (mobile ? 'mobile' : 'desktop') + '-' + variant + '.png',
+      ),
+    });
+  }
+  await page.evaluate(() => demo.view.sky.visitRegion());
+  assert.equal(await scene.getAttribute('data-camp'), 'hill');
   for (const mount of [false, true]) {
     const clear = await page.evaluate((mount) => {
       const { view, state, user, content, shops } = demo;

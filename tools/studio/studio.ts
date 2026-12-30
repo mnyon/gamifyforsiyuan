@@ -93,7 +93,7 @@ function save() {
       status('其他窗口已更新，请备份当前草稿后刷新。', true);
       return;
     }
-    const text = JSON.stringify(readDraft(draft));
+    const text = JSON.stringify({ version: 2, position: pos, draft: readDraft(draft) });
     localStorage.setItem(storageKey, text);
     original = text;
     status('本机已保存 · ' + draft.fragments.length + ' 个碎片');
@@ -115,6 +115,7 @@ function renderList() {
     b.onclick = () => {
       pos = i;
       render();
+      save();
       words.focus();
     };
     list.append(b);
@@ -235,7 +236,33 @@ file.onchange = async () => {
 };
 try {
   original = localStorage.getItem(storageKey);
-  if (original !== null) draft = readDraft(JSON.parse(original));
+  if (original !== null) {
+    const stored: unknown = JSON.parse(original);
+    if (exact(stored, ['version', 'position', 'draft']) && stored.version === 2) {
+      const restored = readDraft(stored.draft);
+      if (
+        typeof stored.position !== 'number' ||
+        !Number.isSafeInteger(stored.position) ||
+        stored.position < 0 ||
+        stored.position >= restored.fragments.length
+      )
+        throw new Error();
+      pos = stored.position;
+      draft = restored;
+    } else {
+      draft = readDraft(stored);
+      const backupKey = storageKey + ':original';
+      if (localStorage.getItem(backupKey) === null) localStorage.setItem(backupKey, original);
+      save();
+    }
+  }
+  const previous = localStorage.getItem(storageKey + ':original');
+  if (previous !== null) {
+    const restore = document.createElement('button');
+    restore.textContent = '导出升级前草稿';
+    restore.onclick = () => backup(previous, 'echo-before-upgrade');
+    document.querySelector('nav')!.append(restore);
+  }
   status(original ? '已恢复本机草稿' : '写下第一句，就会自动保存。');
 } catch {
   locked = true;

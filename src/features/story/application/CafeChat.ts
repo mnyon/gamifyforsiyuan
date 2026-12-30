@@ -1,19 +1,15 @@
+import { visitMemory, restoreVisitMemories } from './VisitMemories.js';
 import { decideCafeMoment, type CafeDecision } from './CafeDirector.js';
 import { openingWords } from '../domain/CafeVoice.js';
 import {
   cafeMemorySourceConversation,
   cafeMemorySourceReadingWindow,
-  memoryFromEntry,
   memoryFromPage,
   upsertPageMemories,
   type CafeMemoryEntry,
   type CafePageExcerpt,
 } from '../domain/CafeMemory.js';
-import {
-  cafeEmotionScore,
-  reactToCafeMessage,
-  resolveCafeOpening,
-} from '../domain/CafeReaction.js';
+import { reactToCafeMessage, resolveCafeOpening } from '../domain/CafeReaction.js';
 import { extractKeywords } from '../domain/TextStatistics.js';
 import { CafeJournalVisit, type CafeEntry, type CafeVisit } from './CafeJournal.js';
 import type {
@@ -74,15 +70,11 @@ export class CafeChat {
   memoryList(): readonly CafeMemoryEntry[] {
     const prefs = this.deps.preferences.read();
     if (!prefs.shareMemory) return [];
-    return this.deps.memory
-      .read()
-      .filter(
-        (entry) =>
-          prefs.shareReadingWindow ||
-          (entry.source !== cafeMemorySourceReadingWindow &&
-            !entry.pageId &&
-            entry.kind !== 'note'),
-      );
+    return restoreVisitMemories(this.deps.journal.read(), this.deps.memory.read()).filter(
+      (entry) =>
+        prefs.shareReadingWindow ||
+        (entry.source !== cafeMemorySourceReadingWindow && !entry.pageId && entry.kind !== 'note'),
+    );
   }
 
   pageList(): readonly CafePageExcerpt[] {
@@ -194,6 +186,7 @@ export class CafeChat {
       !pending &&
       preferences.replyEnabled &&
       openingWords({
+        weather: context.weather,
         moment: opening.id,
         now,
         lastVisitAt,
@@ -382,7 +375,10 @@ export class CafeChat {
   ): Promise<readonly CafeEntry[]> {
     const now = this.now();
     const before = this.currentEntries.length;
-    this.visits = await this.visit.record(entries);
+    const retain = this.deps.preferences.read().shareMemory;
+    this.visits = await this.visit.record(
+      retain ? entries.map((e) => ({ ...e, memoryAt: now })) : entries,
+    );
     const recorded = this.currentEntries.slice(before);
     await this.remember(recorded, now, recalledId);
     return recorded;
@@ -395,26 +391,7 @@ export class CafeChat {
   ): Promise<void> {
     if (!entries.length || !this.deps.preferences.read().shareMemory) return;
     const memories = entries.map((entry) => {
-      const tags = extractKeywords(entry.text, [], 3);
-      const emotion = cafeEmotionScore(entry.text);
-      const importance =
-        entry.kind === 'player'
-          ? 0.5 + 0.2 * Math.min(1, emotion.score / 2) + (tags.length ? 0.1 : 0)
-          : entry.kind === 'girl'
-            ? 0.4
-            : entry.kind === 'reaction'
-              ? 0.3
-              : 0.2;
-      return memoryFromEntry(
-        entry.event === 'opening-voice' ? { ...entry, kind: 'opening' } : entry,
-        {
-          id: this.newId(),
-          visitId: this.visitId,
-          now,
-          tags,
-          importance,
-        },
-      );
+      return visitMemory(entry, this.visitId, now, this.newId());
     });
     await this.deps.memory.update((current) => {
       const updated = recalledId

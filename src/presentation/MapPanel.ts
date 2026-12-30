@@ -296,6 +296,7 @@ export class MapPanel {
   }
 
   private showDrawingOverlays(regionId?: string): void {
+    this.view.sky.visitRegion(regionId);
     this.readingRoute.setDrawing(this.storySemantics, regionId);
     this.refreshReadingMap();
   }

@@ -1,3 +1,4 @@
+import { deriveWorldEvents } from '../features/world/application/history/WorldEvents.js';
 import type { ViewOptions } from './types.js';
 import { windowPages } from '../features/story/application/WindowJournal.js';
 import { LocalWorldHistory } from '../features/world/adapters/LocalWorldHistory.js';
@@ -18,7 +19,12 @@ export function mountWorldContent(
   const inspiration: CafeInspiration = {
     history: () => {
       const state = history.read();
-      return state.paused ? [] : state.entries;
+      return state.paused
+        ? []
+        : state.entries.map((entry, i) => ({
+            ...entry,
+            changes: deriveWorldEvents(state.entries[i - 1], entry),
+          }));
     },
     packs: () => library.active(),
   };

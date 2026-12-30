@@ -96,7 +96,20 @@ export function cafeAmbience(idPrefix = 'cafe-ambience'): SVGSVGElement {
     bead.style.animationDuration = `${trail.duration}s`;
     trails.append(bead);
   }
-  weather.append(rain, trails);
+  const snow = element('g', { class: 'story-snow' });
+  for (let i = 0; i < 36; i++) {
+    const flake = element('rect', {
+      x: String((i * 97) % 260),
+      y: String((i * 37) % 185),
+      width: String(1 + (i % 3)),
+      height: String(1 + (i % 3)),
+      fill: '#fffbea',
+    });
+    flake.style.animationDelay = '-' + i * 1.31 + 's';
+    flake.style.animationDuration = 6 + (i % 5) + 's';
+    snow.append(flake);
+  }
+  weather.append(rain, trails, snow);
   svg.append(weather);
 
   const glows: readonly { className: string; cx: number; cy: number; r: number }[] = [

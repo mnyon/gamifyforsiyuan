@@ -38,6 +38,14 @@ export async function suggestVariants(
     result.beats.some((beat, i) => beat.theme !== input.beats[i].theme)
   )
     throw new Error('模型改变了时刻数量或条件，未写入草稿。');
+  if (
+    result.beats.some((b) =>
+      [b.words, b.action].some((text) =>
+        /<[^>]+>|(?:https?|javascript|data|file):|www\./i.test(text),
+      ),
+    )
+  )
+    throw new Error('候选中包含链接或标记，未写入草稿。');
   return {
     kind: 'vast-draft',
     version: 1,

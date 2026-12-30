@@ -69,20 +69,20 @@ export function* measureAtlas(
   };
   const limit = new Date(at).getFullYear();
   let work = 0;
+  let cachedMonth = -1,
+    days = 0;
   for (const page of atlas.pages) {
     const stamp = page.created;
     if (stamp && /^\d{14}$/.test(stamp)) {
       const y = Number(stamp.slice(0, 4)),
         m = Number(stamp.slice(4, 6)),
         day = Number(stamp.slice(6, 8));
-      if (
-        year(y) &&
-        y <= limit &&
-        m >= 1 &&
-        m <= 12 &&
-        day >= 1 &&
-        day <= new Date(Date.UTC(y, m, 0)).getUTCDate()
-      ) {
+      const month = y * 12 + m;
+      if (month !== cachedMonth && m >= 1 && m <= 12) {
+        cachedMonth = month;
+        days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      }
+      if (year(y) && y <= limit && m >= 1 && m <= 12 && day >= 1 && day <= days) {
         result.oldest = Math.min(result.oldest ?? y, y);
         result.newest = Math.max(result.newest ?? y, y);
       }

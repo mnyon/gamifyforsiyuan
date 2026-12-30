@@ -210,3 +210,21 @@
 .scene .avatar {
   z-index: 2;
 }
+.town-shore,
+.town-grove,
+.town-snow {
+  display: none;
+}
+.scene[data-camp='shore'] .town-shore,
+.scene[data-camp='grove'] .town-grove,
+.scene[data-weather='snow'] .town-snow {
+  display: block;
+}
+.scene[data-weather='snow'] .town {
+  --meadow: var(--snow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .town-snow {
+    animation: town-shower 3s ease-in-out infinite alternate;
+  }
+}

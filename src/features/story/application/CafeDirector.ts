@@ -11,6 +11,13 @@ export interface WorldSample {
   bridges: number | null;
   oldest: number | null;
   newest: number | null;
+  changes?: readonly {
+    kind: string;
+    observedAt: number;
+    fromAt: number;
+    amount: number;
+    id: string;
+  }[];
 }
 export interface CafeInspiration {
   history(): readonly WorldSample[];
@@ -35,16 +42,22 @@ const stories = {
     ['她把一截绿线搭在地图上。', '这两边要是有座桥，走到一半，应该能同时看见两岸的灯。'],
     ['那根绿线从书脊里露了出来。', '我试着从另一头走了一遍。原来，看见的第一盏灯也会变。'],
     ['她把地图翻到背面，打了一个小结。', '桥背面的样子，只有坐船经过的人才知道。'],
+    ['她把一根细线绕在两枚杯垫之间。', '那天我走到桥中间，忽然忘了自己是从哪边来的。'],
+    ['地图折起来，只剩一截线留在外面。', '这一段路，合上书以后还在。'],
   ],
   press: [
     ['她小心地摊开一张吸水纸。', '里面压着两片叶子。它们落下来的时候，兴许隔了好几个秋天。'],
     ['她把叶子举到灯前。', '隔着这么久，它们的叶脉竟然也有一小段能重合。'],
     ['一张薄书签夹进了书里。', '我给它们留了两页。合上书，刚好面对面。'],
+    ['她把吸水纸对着窗。', '原来还有第三片。很浅，只在纸上留了个影子。'],
+    ['她沿着叶脉一点点挪动指尖。', '要是沿着这条岔路走，能走到哪一年的秋天呢。'],
   ],
   margin: [
     ['她在两页纸之间添了一张空白页。', '夹在中间的这一页，我还没想好留给谁。'],
     ['她把一张纸折成了一只小船。', '我想把它放进窗外的水洼里，等雨把街道接起来。'],
     ['纸船停在杯碟旁边。', '今天先让它靠岸。明天的水会流向哪里，明天再看吧。'],
+    ['她慢慢拆开纸船，抚平船底。', '我还以为里面会有一封信。'],
+    ['那页纸又回到了书里。', '现在翻到这里，手指会先摸到一道折痕。'],
   ],
 } as const;
 export interface CafeDecision {
@@ -85,6 +98,35 @@ function evidence(samples: readonly WorldSample[], now: number): Candidate[] {
       reason:
         '地图收录的笔记中，创建年份从 ' + current.oldest + ' 年到 ' + current.newest + ' 年。',
     });
+  // A more recent drawing with no new links need not erase an earlier discovery.
+  // Only the latest change of each kind in the current notebook scope survives.
+  for (let i = samples.length - 1; i >= 0; i--) {
+    const sample = samples[i];
+    if (
+      sample.notebooks !== current.notebooks ||
+      sample.at > now ||
+      now - sample.at > 7 * 24 * hours
+    )
+      break;
+    for (const event of sample.changes ?? []) {
+      if (event.observedAt !== sample.at || event.fromAt >= sample.at || event.amount <= 0)
+        continue;
+      const bridge = event.kind === 'bridge-growth';
+      const theme = bridge ? 'threads' : 'margin';
+      if ((!bridge && event.kind !== 'page-growth') || candidates.some((c) => c.theme === theme))
+        continue;
+      candidates.push({
+        theme,
+        priority: bridge ? 4 : 1,
+        at: sample.at,
+        reason:
+          '此前两次地图观察之间，' +
+          (bridge
+            ? '跨笔记本的引用净增 ' + event.amount + ' 条。'
+            : '收录的笔记净增 ' + event.amount + ' 篇。'),
+      });
+    }
+  }
   return candidates;
 }
 
@@ -109,6 +151,12 @@ export function decideCafeMoment(
   const history = visits
     .filter((v) => v.startedAt <= now)
     .sort((a, b) => b.startedAt - a.startedAt);
+  // More authored scenes must not turn quiet visits into a daily serial.
+  const lastStory = history.find((v) =>
+    v.entries.some((e) => e.event && Object.hasOwn(storyTitles, e.event)),
+  );
+  if (lastStory && now - lastStory.startedAt < (prefs.cadence === 'lively' ? 36 : 60) * hours)
+    return;
   const choices = evidence(samples, now)
     .flatMap((candidate) => {
       const { theme, at } = candidate;
