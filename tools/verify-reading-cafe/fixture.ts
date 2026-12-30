@@ -71,7 +71,7 @@ export function createCafeFixture(page: Page, pageId: string, previewDirectory: 
 
   const room = page.getByRole('dialog', { name: '咖啡屋' });
   const echo = room.locator('.cafe-echo');
-  const book = room.getByRole('button', { name: '窗边手记' });
+  const book = room.locator('.window-book');
   return { page, previewDirectory, room, echo, book, setPresence, remount, summary, presence };
 }
 

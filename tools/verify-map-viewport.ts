@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Browser, Page } from 'playwright-core';
+import { activateTemporarilyHidden } from './verify-temporary-ui.js';
 
 export async function verifyMapViewport(
   browser: Browser,
@@ -37,15 +38,18 @@ export async function verifyMapViewport(
       .evaluateAll((nodes) => nodes.map((node) => node.outerHTML));
   const initialGeometry = await geometry();
   const legend = panel.locator('.map-legend');
-  const more = panel.getByText('更多', { exact: true });
+  const more = panel.locator('.map-actions');
+  const moreSummary = more.locator('summary');
   const exportImage = panel.locator('[data-export-image]');
+  const fullscreen = panel.locator('[data-fullscreen]');
   assert.equal(await exportImage.isVisible(), false);
-  await more.press('Enter');
-  await page.keyboard.press('Tab');
-  assert.ok(await exportImage.evaluate((element) => element.matches(':focus')));
+  assert.equal(await more.isVisible(), false);
+  assert.equal(await fullscreen.isVisible(), false);
+  await activateTemporarilyHidden(moreSummary);
+  assert.equal(await more.evaluate((element) => (element as HTMLDetailsElement).open), true);
+  assert.equal(await exportImage.isVisible(), false);
   await page.keyboard.press('Escape');
-  assert.equal(await exportImage.isVisible(), false);
-  assert.ok(await more.evaluate((element) => element.matches(':focus')));
+  assert.equal(await more.evaluate((element) => (element as HTMLDetailsElement).open), false);
   assert.ok(await stage.isVisible());
   assert.ok((await landmarks.count()) > 0);
   assert.equal(await landmarks.first().isVisible(), false);
@@ -133,7 +137,7 @@ export async function verifyMapViewport(
   await stage.locator('[data-zoom-out]').click();
   assert.equal(await townLabels.first().isVisible(), false);
 
-  await panel.locator('[data-fullscreen]').click();
+  await activateTemporarilyHidden(fullscreen);
   await townLabels.first().waitFor({ state: 'visible' });
   assert.equal(await stage.getAttribute('data-map-detail'), 'full');
   assert.ok(await hierarchy.isVisible());
@@ -190,8 +194,12 @@ export async function verifyMapViewport(
   assert.equal(pngBytes.readUInt32BE(16), 2 * Number(sheet[1]));
   assert.equal(pngBytes.readUInt32BE(20), 2 * Number(sheet[2]), 'PNG includes the legend');
 
-  await more.click();
-  const [download] = await Promise.all([page.waitForEvent('download'), exportImage.click()]);
+  await activateTemporarilyHidden(moreSummary);
+  assert.equal(await more.evaluate((element) => (element as HTMLDetailsElement).open), true);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    activateTemporarilyHidden(exportImage),
+  ]);
   assert.equal(await exportImage.isVisible(), false);
   const downloadPath = await download.path();
   assert.ok(downloadPath);

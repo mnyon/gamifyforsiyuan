@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
+import { activateTemporarilyHidden } from './verify-temporary-ui.js';
 
 /** Verify exploration after a fresh open and after reopening from persistent map cache. */
 export async function verifyMapRegions(
@@ -14,10 +15,11 @@ export async function verifyMapRegions(
   const mount = async (key: string): Promise<void> => {
     await page.evaluate((key) => Reflect.get(window, '__remountMapView')(key), key);
     await page.locator('.map-toggle').click();
-    await selector.waitFor();
+    await stage.waitFor({ state: 'visible' });
   };
   await mount('verify-regional-world');
   await panel.locator('.map-status').filter({ hasText: '已生成' }).waitFor();
+  assert.equal(await selector.isVisible(), false);
   const originalCity = stage.locator('.map-hit:not(.map-site) > circle').first();
   const coordinates = await originalCity.evaluate((node) => [
     node.getAttribute('cx'),
@@ -26,7 +28,7 @@ export async function verifyMapRegions(
   await panel.screenshot({ path: path.join(directory, 'regional-overview.png') });
   assert.equal(await stage.locator('.map-regional-town').count(), 0);
 
-  await selector.press('Enter');
+  await activateTemporarilyHidden(selector);
   const query = panel.getByRole('searchbox', { name: '搜索区域名称' });
   await query.fill('不存在的区域');
   assert.equal(await panel.locator('.region-options button').count(), 0);
@@ -41,7 +43,8 @@ export async function verifyMapRegions(
     .screenshot({ path: path.join(directory, 'region-index.png') });
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  assert.ok(await selector.evaluate((el) => el.matches(':focus')));
+  assert.equal(await panel.locator('.region-index').isVisible(), false);
+  assert.equal(await selector.isVisible(), false);
   await verifyZoomDiscovery(page, regionId, path.join(directory, 'regional-scroll.png'));
 
   await panel.getByRole('button', { name: '放大地图' }).click();
@@ -123,7 +126,7 @@ export async function verifyZoomDiscovery(page: Page, regionId: string, screensh
   );
   const town = stage.locator('.map-regional-town').first();
   await town.waitFor();
-  assert.equal(await selector.isVisible(), true);
+  assert.equal(await selector.isVisible(), false);
   assert.equal(await panel.locator('.map-region-navigation').isVisible(), false);
   assert.equal(await svg.getAttribute('viewBox'), zoomedView);
   assert.equal(

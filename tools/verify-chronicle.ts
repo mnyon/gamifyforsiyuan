@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.js';
 import { createWorldSnapshot } from '../src/features/world/application/snapshot/WorldSnapshot.js';
 import type { NoteAtlas } from '../src/features/world/domain/NoteAtlas.js';
+import { activateTemporarilyHidden } from './verify-temporary-ui.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(
@@ -171,8 +172,10 @@ try {
     await view.mapPanel.open();
   });
   const book = page.getByRole('dialog', { name: '世界志' });
+  const atlasTrigger = page.locator('[data-open-atlas]');
   assert.equal(await book.isVisible(), false);
-  await page.locator('[data-open-atlas]').click();
+  assert.equal(await atlasTrigger.isVisible(), false);
+  await activateTemporarilyHidden(atlasTrigger);
   await book.waitFor();
   const summary = await book.locator('.map-atlas-summary').innerText();
   const paragraphs = await book
@@ -188,7 +191,7 @@ try {
   );
   await page.keyboard.press('Escape');
   assert.equal(await book.isVisible(), false);
-  assert.ok(await page.locator('[data-open-atlas]').evaluate((el) => el.matches(':focus')));
+  assert.equal(await atlasTrigger.isVisible(), false);
   assert.deepEqual(errors, []);
   console.log('Chronicle UI passed');
   console.log(summary);

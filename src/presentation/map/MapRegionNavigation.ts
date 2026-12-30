@@ -113,7 +113,7 @@ export class MapRegionNavigation {
     this.locations = mapRegionLocations(this.viewport.stageElement, command);
     this.index.reset(regions);
     showRegionEntrances(this.viewport.stageElement, this.locations);
-    if (!this.guideSeen) this.showGuide('点区域名进入，放大查看附近笔记。');
+    if (!this.guideSeen) this.showGuide('点区域名进入，放大查看附近笔记。', true);
   }
 
   clear(): void {
@@ -203,8 +203,9 @@ export class MapRegionNavigation {
     void this.enter(regionId);
   }
 
-  private showGuide(text: string): void {
+  private showGuide(text: string, temporarilyHidden = false): void {
     required(this.guide, 'span').textContent = text;
+    this.guide.toggleAttribute('data-temporarily-hidden', temporarilyHidden);
     this.guide.hidden = false;
   }
 

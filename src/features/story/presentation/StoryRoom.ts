@@ -59,6 +59,7 @@ export class StoryRoom {
     private readonly actions: StoryRoomActions = {},
   ) {
     this.lamp = button('', 'story-lamp', () => void this.open());
+    this.lamp.dataset.temporarilyHidden = '';
     this.lamp.innerHTML =
       storyLampIcon('story-desktop-lamp', 'story-lamp-icon') +
       '<span class="story-lamp-label">进入咖啡屋</span>';
@@ -72,6 +73,7 @@ export class StoryRoom {
       this.editorFocus = undefined;
     };
     this.room.className = 'story-room';
+    this.expand.dataset.temporarilyHidden = '';
     this.room.setAttribute('aria-label', '咖啡屋');
     this.scene.className = 'story-room-scene';
     this.guestActions.className = 'story-room-guest-actions';

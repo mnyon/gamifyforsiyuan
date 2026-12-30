@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
+import { activateTemporarilyHidden } from './verify-temporary-ui.js';
 
 interface RouteFixture {
   world: readonly string[];
@@ -16,9 +17,10 @@ export async function verifyMapReadingRoute(page: Page, fixture: RouteFixture): 
   const selector = panel.getByRole('combobox', { name: '路线起点' });
   const stops = stage.locator('.map-reading-route-stop');
   const list = panel.getByRole('list', { name: '沿途站点' });
-  const routeButton = panel.getByRole('button', { name: '阅读路线', exact: true });
+  const routeButton = panel.locator('[data-reading-route]');
   const exitButton = panel.getByRole('button', { name: '退出路线', exact: true });
   const region = panel.locator('[data-region-index]');
+  const fullscreen = panel.locator('[data-fullscreen]');
   const viewBox = () => stage.locator('.map-canvas > svg').getAttribute('viewBox');
   const original = await viewBox();
   const writes = await page.evaluate(() => ({ ...Reflect.get(window, '__mapWrites') }));
@@ -64,8 +66,11 @@ export async function verifyMapReadingRoute(page: Page, fixture: RouteFixture): 
     );
   };
 
-  await panel.locator('.map-actions summary').click();
-  await routeButton.click();
+  assert.equal(await panel.locator('.map-actions').isVisible(), false);
+  assert.equal(await routeButton.isVisible(), false);
+  assert.equal(await region.isVisible(), false);
+  assert.equal(await fullscreen.isVisible(), false);
+  await activateTemporarilyHidden(routeButton);
   await selector.selectOption(fixture.world.at(-1)!);
   await panel.getByText('这篇笔记没有指向当前地图其他聚落的引用。', { exact: true }).waitFor();
   assert.equal(await stops.count(), 0);
@@ -83,11 +88,10 @@ export async function verifyMapReadingRoute(page: Page, fixture: RouteFixture): 
   assert.equal(await stops.count(), 0);
   assert.equal(await viewBox(), original);
 
-  await region.click();
+  await activateTemporarilyHidden(region);
   await panel.locator(`[data-region-id="${fixture.regionId}"]`).click();
   await stage.locator('.map-regional-town').first().waitFor();
-  await panel.locator('.map-actions summary').click();
-  await routeButton.click();
+  await activateTemporarilyHidden(routeButton);
   assert.ok(
     !(
       await selector
@@ -111,14 +115,14 @@ export async function verifyMapReadingRoute(page: Page, fixture: RouteFixture): 
         .every((other) => Math.hypot(other.x - badge.x, other.y - badge.y) >= badge.r + other.r),
     ),
   );
-  await panel.getByRole('button', { name: '全屏查看地图' }).click();
+  await activateTemporarilyHidden(fullscreen);
   await panel.screenshot({
     path: path.join(fixture.previewDirectory, 'reading-route-fullscreen.png'),
   });
   await expectOpen(fixture.regional[2], () =>
     stops.nth(2).locator('.map-reading-route-badge').click(),
   );
-  assert.equal(await panel.getByRole('button', { name: '退出全屏' }).count(), 0);
+  assert.equal(await panel.evaluate((element) => element.classList.contains('immersive')), false);
   await panel.getByRole('button', { name: '返回大陆总览', exact: true }).click();
   assert.equal(await stops.count(), 0);
   assert.equal(await selector.isVisible(), false);

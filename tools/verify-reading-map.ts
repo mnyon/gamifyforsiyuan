@@ -11,6 +11,7 @@ interface ReadingMapWindow {
   __setCafeMapReason(enabled: boolean): void;
   __remountMapView(workspace?: string): void;
   __mapOpenedNotes: string[];
+  __gamifyMapDev: { toggleFullscreen(): void };
 }
 
 export async function verifyReadingMap(page: Page, previewDirectory: string): Promise<void> {
@@ -49,7 +50,10 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
   assert.equal(await stage.locator('.map-reading-avatar').count(), 1);
   await panel.screenshot({ path: path.join(previewDirectory, 'story-map-reading-markers.png') });
   const fullscreen = panel.locator('[data-fullscreen]');
-  await fullscreen.click();
+  assert.equal(await fullscreen.isVisible(), false);
+  await page.evaluate(() =>
+    (window as unknown as ReadingMapWindow).__gamifyMapDev.toggleFullscreen(),
+  );
   await panel.locator('.map-legend summary').click();
   await fullscreen.blur();
   await page.mouse.move(0, 0);
@@ -58,7 +62,9 @@ export async function verifyReadingMap(page: Page, previewDirectory: string): Pr
     animations: 'disabled',
     style: '.map-stage:focus-visible { box-shadow: none; }',
   });
-  await fullscreen.click();
+  await page.evaluate(() =>
+    (window as unknown as ReadingMapWindow).__gamifyMapDev.toggleFullscreen(),
+  );
 
   await marker.click();
   const card = page.locator('.map-reading-card');

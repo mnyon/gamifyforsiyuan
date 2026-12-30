@@ -4,12 +4,14 @@ import { pathToFileURL } from 'node:url';
 import type { Locator, Page } from 'playwright-core';
 import { toWorldMapCommand } from '../src/features/world/application/NoteAtlasMapper.js';
 import { createWorldSnapshot } from '../src/features/world/application/snapshot/WorldSnapshot.js';
+import { activateTemporarilyHidden } from './verify-temporary-ui.js';
 
 /** Verify the atlas interaction and its self-contained export with fictional notes. */
 export async function verifyMapAtlas(page: Page, directory: string): Promise<void> {
   const panel = page.locator('.map-panel');
   const stage = panel.locator('.map-stage');
-  const open = panel.getByRole('button', { name: '世界志', exact: true });
+  const open = panel.locator('[data-open-atlas]');
+  const regionIndex = panel.locator('[data-region-index]');
   const dialog = panel.getByRole('dialog', { name: '世界志' });
   const contents = dialog.getByRole('combobox', { name: '目录' });
   const previous = dialog.getByRole('button', { name: '上一页' });
@@ -17,13 +19,15 @@ export async function verifyMapAtlas(page: Page, directory: string): Promise<voi
   const clouds = dialog.getByRole('checkbox', { name: '页边淡云' });
   const image = dialog.getByRole('img');
   const preview = () => readAtlasMap(image);
-  await panel.locator('[data-region-index]').click();
+  assert.equal(await open.isVisible(), false);
+  assert.equal(await regionIndex.isVisible(), false);
+  await activateTemporarilyHidden(regionIndex);
   await panel.getByRole('button', { name: 'Book 1', exact: true }).click();
   await stage.locator('.map-regional-town').first().waitFor();
   const position = () => stage.locator('.map-canvas > svg').getAttribute('viewBox');
   const originalPosition = await position();
   const writes = await page.evaluate(() => ({ ...Reflect.get(window, '__mapWrites') }));
-  await open.click();
+  await activateTemporarilyHidden(open);
   assert.deepEqual(await contents.locator('option').allTextContents(), [
     '大陆总览',
     'Book 1',
@@ -117,7 +121,7 @@ export async function verifyMapAtlas(page: Page, directory: string): Promise<voi
 
   const viewport = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
-  await open.click();
+  await activateTemporarilyHidden(open);
   assert.equal(await clouds.isChecked(), false);
   assert.match(await dialog.locator('[data-collected]').innerText(), /1 \/ 3 页/);
   await image.evaluate((element: HTMLImageElement) => element.decode());
@@ -127,7 +131,7 @@ export async function verifyMapAtlas(page: Page, directory: string): Promise<voi
   await dialog.getByRole('button', { name: '在地图上探索「Book 1」' }).click();
   assert.equal(await dialog.isVisible(), false);
   await panel.locator('.map-status').filter({ hasText: '正在查看「Book 1」' }).waitFor();
-  await panel.getByRole('button', { name: '区域索引' }).click();
+  await activateTemporarilyHidden(regionIndex);
   assert.equal(
     await panel.locator('.region-options button').first().getAttribute('aria-current'),
     'location',
@@ -166,7 +170,9 @@ export async function verifyIslandAtlas(page: Page, directory: string): Promise<
   );
   const panel = page.locator('.map-panel');
   await panel.getByRole('status').filter({ hasText: '已载入快照' }).waitFor();
-  await panel.getByRole('button', { name: '世界志', exact: true }).click();
+  const open = panel.locator('[data-open-atlas]');
+  assert.equal(await open.isVisible(), false);
+  await activateTemporarilyHidden(open);
   const dialog = panel.getByRole('dialog', { name: '世界志' });
   const image = dialog.getByRole('img');
   const islandMap = await readAtlasMap(image);

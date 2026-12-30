@@ -55,7 +55,8 @@
   margin-bottom: 7px;
 }
 .map-directory-panel[hidden],
-.map-first-guide[hidden] {
+.map-first-guide[hidden],
+.map-first-guide[data-temporarily-hidden] {
   display: none;
 }
 .map-directory-marker,

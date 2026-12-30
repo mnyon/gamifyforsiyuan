@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { type CafeFixture, openHabiticaPanel, verifyGirlPortrait } from './fixture.js';
+import { activateTemporarilyHidden } from '../verify-temporary-ui.js';
 
 export async function verifyCafeEntrance({
   page,
@@ -18,8 +19,11 @@ export async function verifyCafeEntrance({
   await remount('verify-reading-cafe-lamp');
   const card = page.locator('.card');
   const entry = page.locator('.cafe-entry');
+  const lamp = page.locator('.story-lamp');
   assert.ok(await card.isVisible());
-  assert.equal(await page.locator('.story-lamp').isVisible(), false);
+  assert.equal(await lamp.isVisible(), false);
+  assert.equal(await lamp.locator('svg.story-lamp-icon').count(), 1);
+  assert.equal(await lamp.locator('.story-lamp-label').textContent(), '进入咖啡屋');
   assert.equal(await entry.locator('svg.cafe-lamp-icon').count(), 1);
   assert.notEqual(
     await entry.locator('.story-lamp__glow').evaluate((glow) => getComputedStyle(glow).opacity),
@@ -30,30 +34,10 @@ export async function verifyCafeEntrance({
   await page.setViewportSize({ width: 320, height: 720 });
   await entry.screenshot({ path: path.join(previewDirectory, 'story-lamp-mobile.png') });
   await page.setViewportSize(desktopViewport);
-  await page.getByRole('button', { name: '收起卡片' }).click();
-
-  const lamp = page.getByRole('button', { name: '进入咖啡屋' });
-  await lamp.waitFor();
-  assert.equal(await lamp.locator('svg.story-lamp-icon').count(), 1);
-  await page.mouse.move(0, 0);
-  const lampGlow = lamp.locator('.story-lamp__glow');
-  const lampTransform = (element: Element) => getComputedStyle(element).transform;
-  assert.equal(await lampGlow.evaluate((glow) => getComputedStyle(glow).opacity), '0');
-  assert.equal(await lamp.evaluate(lampTransform), 'none');
-  await lamp.screenshot({ path: path.join(previewDirectory, 'story-lamp-idle.png') });
-  await lamp.hover();
-  const lampLabel = lamp.locator('.story-lamp-label');
-  await page.waitForTimeout(300);
-  assert.equal(await lampLabel.evaluate((label) => getComputedStyle(label).opacity), '1');
-  assert.equal(await lampGlow.evaluate((glow) => getComputedStyle(glow).opacity), '0');
-  assert.equal(await lamp.evaluate((node) => node.classList.contains('story-lamp--notice')), false);
-  assert.equal(await lamp.evaluate(lampTransform), 'none');
-  await lamp.screenshot({ path: path.join(previewDirectory, 'story-lamp-lit.png') });
-  await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-entry.png') });
-  await lamp.click();
+  await entry.click();
   await room.getByText('她抬头看见了你，把杯子往旁边挪了挪。').waitFor();
   assert.equal(await card.isVisible(), false);
-  assert.equal(await page.locator('.story-lamp').isVisible(), false);
+  assert.equal(await lamp.isVisible(), false);
   await verifyGirlPortrait(room);
   assert.equal(
     await room
@@ -65,7 +49,9 @@ export async function verifyCafeEntrance({
   await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-reading-girl.png') });
   await room.getByRole('button', { name: '出门' }).click();
   assert.equal(await card.isVisible(), false);
-  await lamp.waitFor();
+  assert.equal(await lamp.isVisible(), false);
+  await openHabiticaPanel(page);
+  assert.ok(await card.isVisible());
 }
 
 export async function verifyCafeSidebarAndPanorama({
@@ -129,12 +115,15 @@ export async function verifyCafeSidebarAndPanorama({
     await room.locator('.story-room-background').evaluate((node) => getComputedStyle(node).filter),
     'none',
   );
-  const panorama = room.getByRole('button', { name: '全景', exact: true });
-  await book.click();
+  const panorama = room.locator('.cafe-expand');
+  assert.equal(await panorama.isVisible(), false);
+  assert.equal(await book.isVisible(), false);
+  assert.equal(await room.locator('.cafe-keepsakes').isVisible(), false);
+  await activateTemporarilyHidden(book);
   await room.getByText(/纸页还是空的/).waitFor();
   await page.keyboard.press('Escape');
-  assert.ok(await book.evaluate((el) => el.matches(':focus')));
-  await panorama.click();
+  assert.equal(await room.locator('.window-journal').isVisible(), false);
+  await activateTemporarilyHidden(panorama);
   const study = room.getByLabel('立绘试览');
   await study.selectOption('holding');
   await room.locator('.cafe-study-art[data-pose="holding"]').waitFor();
@@ -163,15 +152,16 @@ export async function verifyCafeSidebarAndPanorama({
   await study.selectOption('bust');
   await verifyGirlPortrait(room);
   assert.ok(await room.evaluate((el) => el.matches(':modal')));
-  await book.click();
+  await activateTemporarilyHidden(book);
   await page.keyboard.press('Escape');
   assert.ok(await room.evaluate((el) => el.matches(':modal')));
   assert.ok((await room.boundingBox())!.width > panelBox.width);
   await room.screenshot({ path: path.join(previewDirectory, 'cafe-panorama.png') });
   await page.setViewportSize({ width: 320, height: 720 });
   await room.screenshot({ path: path.join(previewDirectory, 'cafe-panorama-mobile.png') });
+  await room.getByRole('button', { name: '出门' }).focus();
   await page.keyboard.press('Escape');
-  await panorama.waitFor();
+  assert.equal(await panorama.isVisible(), false);
   assert.equal(await room.evaluate((el) => el.matches(':modal')), false);
   const conversation = room.locator('.cafe-conversation');
   assert.equal(await conversation.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
@@ -181,11 +171,14 @@ export async function verifyCafeSidebarAndPanorama({
   await page.setViewportSize(wideViewport);
   assert.equal(await room.getByRole('button', { name: '安静坐一会儿' }).count(), 0);
   assert.equal(await room.locator('.cafe-actions').count(), 0);
+  await room.getByRole('button', { name: '出门' }).focus();
   await page.keyboard.press('Escape');
   assert.equal(await room.isVisible(), false);
-  await page.getByRole('button', { name: '进入咖啡屋' }).click();
+  await openHabiticaPanel(page);
+  await page.getByRole('button', { name: '去咖啡屋' }).click();
   await echo.getByText('她朝你笑了笑。').waitFor();
-  await book.click();
+  assert.equal(await book.isVisible(), false);
+  await activateTemporarilyHidden(book);
   await room
     .locator('.window-journal blockquote')
     .filter({ hasText: /你也喜欢靠窗坐吗/ })
@@ -199,7 +192,7 @@ export async function verifyCafeSidebarAndPanorama({
   assert.equal(await page.locator('.story-lamp').isVisible(), false);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.card').isVisible(), false);
-  await page.getByRole('button', { name: '进入咖啡屋' }).waitFor();
+  assert.equal(await page.locator('.story-lamp').isVisible(), false);
 }
 
 export async function verifyCafeAmbience({

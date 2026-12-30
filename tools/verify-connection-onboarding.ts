@@ -90,7 +90,9 @@ export async function verifyConnectionOnboarding(page: Page): Promise<void> {
 
   await page.setViewportSize({ width: 1280, height: 1000 });
   await host.evaluate((element) => element.classList.remove('mobile'));
-  await lamp.click();
+  assert.equal(await lamp.isVisible(), false);
+  await openHabiticaPanel(page);
+  await cafe.click();
   await room.waitFor();
   await room.getByRole('button', { name: '出门' }).click();
   await room.waitFor({ state: 'hidden' });

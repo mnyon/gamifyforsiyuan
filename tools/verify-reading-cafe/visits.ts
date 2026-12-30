@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { type CafeFixture, type ReadingCafeWindow, openHabiticaPanel } from './fixture.js';
+import { activateTemporarilyHidden } from '../verify-temporary-ui.js';
 
 export async function verifyReturnVisits({
   page,
@@ -30,7 +31,8 @@ export async function verifyReturnVisits({
   await setPresence({ ...presence(), hasRecentWriting: true });
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await echo.getByText('她看见你最近又写了一些。').waitFor();
-  await book.press('Enter');
+  assert.equal(await book.isVisible(), false);
+  await activateTemporarilyHidden(book);
   const earlier = room.getByRole('button', { name: '更早', exact: true });
   const later = room.getByRole('button', { name: '更近', exact: true });
   assert.ok(await earlier.isEnabled());

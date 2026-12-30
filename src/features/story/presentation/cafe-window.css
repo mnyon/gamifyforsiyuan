@@ -1,5 +1,8 @@
 /* A single scene, with a book on the table and a wider reading view.
    Scene controls remain outside the portrait and the narrative scroll area. */
+.story-room [data-temporarily-hidden] {
+  display: none !important;
+}
 .story-room.story-room-sidebar.story-room-conversing[open] {
   inset: 48px calc(var(--b3-ui-dock-width, 34px) + 12px) auto auto;
   height: min(528px, calc(100dvh - 160px));

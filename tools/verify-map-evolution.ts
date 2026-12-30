@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
+import { activateTemporarilyHidden } from './verify-temporary-ui.js';
 
 /** Save both editions through the map UI, then load them in the comparison dialog. */
 export async function verifyMapEvolution(
@@ -11,11 +12,12 @@ export async function verifyMapEvolution(
 ): Promise<void> {
   const panel = page.locator('.map-panel');
   const dialog = panel.getByRole('dialog', { name: '版本对照' });
-  const open = panel.getByRole('button', { name: '版本对照' });
-  const more = panel.getByText('更多', { exact: true });
+  const open = panel.locator('[data-compare-world]');
+  const more = panel.locator('.map-actions');
   const openComparison = async () => {
-    await more.click();
-    await open.click();
+    assert.equal(await more.isVisible(), false);
+    assert.equal(await open.isVisible(), false);
+    await activateTemporarilyHidden(open);
   };
   const save = async () => {
     const download = page.waitForEvent('download');
@@ -27,7 +29,7 @@ export async function verifyMapEvolution(
   await openComparison();
   const oldFile = await save();
   await dialog.getByRole('button', { name: '返回地图' }).click();
-  assert.ok(await more.evaluate((element) => element.matches(':focus')));
+  assert.equal(await more.isVisible(), false);
   updateAtlas();
   await openComparison();
   await dialog.getByRole('button', { name: '更新当前地图' }).click();

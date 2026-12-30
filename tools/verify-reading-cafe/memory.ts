@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { type CafeFixture, type ReadingCafeWindow, openHabiticaPanel } from './fixture.js';
+import { activateTemporarilyHidden } from '../verify-temporary-ui.js';
 
 export async function verifyRecalledMemory({
   page,
@@ -176,10 +177,11 @@ export async function verifyReadingHistoryAndPrivacy({
       (window as unknown as ReadingCafeWindow).__gamifyCafe.summary().preferences.shareMemory ===
       false,
   );
-  await book.click();
+  assert.equal(await book.isVisible(), false);
+  await activateTemporarilyHidden(book);
   await room.getByText('已暂停使用记忆。').waitFor();
   assert.equal(await room.locator('.window-journal article p').innerText(), '');
-  await book.click();
+  await activateTemporarilyHidden(book);
   await panelMemory.check();
   await page.waitForFunction(
     () =>

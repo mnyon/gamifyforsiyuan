@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict';
 import path from 'node:path';
 import { type CafeFixture, openHabiticaPanel } from './fixture.js';
+import { activateTemporarilyHidden } from '../verify-temporary-ui.js';
 
 export async function verifyStoryCorrection({
   page,
@@ -108,14 +110,20 @@ export async function verifyStoryPackAndKeepsake({
   await shelf.getByText('尚未导入作品。').waitFor();
   await page.getByRole('button', { name: '连接设置' }).click();
   await page.getByRole('button', { name: '去咖啡屋' }).click();
-  const keepsake = room.getByRole('button', { name: '翻看绿线轴的手记' });
-  await keepsake.click();
+  const book = room.locator('.window-book');
+  const keepsake = room.locator('.cafe-keepsakes button[aria-label="翻看绿线轴的手记"]');
+  assert.equal(await book.isVisible(), false);
+  assert.equal(await room.locator('.cafe-keepsakes').isVisible(), false);
+  assert.equal(await keepsake.isVisible(), false);
+  await activateTemporarilyHidden(keepsake);
   await room.locator('.window-journal').getByText('两座桥之间有一条河。').waitFor();
   await room.screenshot({ path: path.join(previewDirectory, 'cafe-keepsake.png') });
   await room.getByRole('button', { name: '出门' }).click();
   await openHabiticaPanel(page);
   await page.locator('.map-toggle').click();
-  await page.getByRole('button', { name: '世界志', exact: true }).click();
+  const atlas = page.locator('[data-open-atlas]');
+  assert.equal(await atlas.isVisible(), false);
+  await activateTemporarilyHidden(atlas);
   await page.locator('.travel-notes summary').click();
   await page
     .locator('.travel-notes')

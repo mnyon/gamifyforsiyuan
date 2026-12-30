@@ -26,7 +26,9 @@ export class WindowBook {
   private enabled = true;
   constructor(private readonly corner: HTMLElement) {
     this.shelf.className = 'cafe-keepsakes';
+    this.shelf.dataset.temporarilyHidden = '';
     this.trigger.className = 'window-book';
+    this.trigger.dataset.temporarilyHidden = '';
     this.trigger.innerHTML = bookArt + '<span>窗边手记</span>';
     this.trigger.setAttribute('aria-controls', 'window-journal');
     this.trigger.setAttribute('aria-expanded', 'false');

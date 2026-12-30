@@ -4,8 +4,8 @@ export const MAP_PANEL_MARKUP = `
   <div class="map-head">
     <button type="button" class="map-control" data-close>返回</button>
     <h3 id="map-heading">世界地图</h3>
-    <button type="button" class="map-control" data-fullscreen aria-label="全屏查看地图">全屏</button>
-    <details class="map-actions">
+    <button type="button" class="map-control" data-fullscreen aria-label="全屏查看地图" data-temporarily-hidden>全屏</button>
+    <details class="map-actions" data-temporarily-hidden>
       <summary class="map-control">更多</summary>
       <div class="map-action-list">
         <button type="button" class="map-control" data-export-image aria-label="导出大图 SVG">导出图片</button>
@@ -30,8 +30,8 @@ export const MAP_PANEL_MARKUP = `
   <details class="map-regional-notes" hidden><summary>区域笔记</summary><ul></ul></details>
   <div class="map-reference-actions">
     <details class="map-legend" hidden><summary class="map-control">图例</summary><div class="map-legend-content"></div></details>
-    <button type="button" class="map-control" data-region-index aria-haspopup="dialog" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M14 6l-3 5-5 3 3-5z"/></svg>区域索引</button>
-    <button type="button" class="map-control" data-open-atlas aria-haspopup="dialog" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4q4-2 8 1 4-3 8-1v12q-4-2-8 1-4-3-8-1zM10 5v12"/></svg>世界志</button>
+    <button type="button" class="map-control" data-region-index aria-haspopup="dialog" data-temporarily-hidden hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M14 6l-3 5-5 3 3-5z"/></svg>区域索引</button>
+    <button type="button" class="map-control" data-open-atlas aria-haspopup="dialog" data-temporarily-hidden hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4q4-2 8 1 4-3 8-1v12q-4-2-8 1-4-3-8-1zM10 5v12"/></svg>世界志</button>
   </div>
   <div class="map-tooltip" role="tooltip" hidden></div><div class="map-filters" hidden></div><p class="map-status" role="status"></p></section>
 `;

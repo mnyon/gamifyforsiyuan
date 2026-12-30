@@ -14,6 +14,10 @@
   border-radius: 12px;
   background: var(--panel);
 }
+/* Temporarily remove these controls from the UI without unwiring their implementations. */
+.map-panel [data-temporarily-hidden] {
+  display: none !important;
+}
 .map-panel h3 {
   margin: 0 0 8px;
   font-size: 14px;

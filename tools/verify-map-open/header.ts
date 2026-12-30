@@ -16,38 +16,34 @@ export async function verifyMapHeader(page: Page, root: string) {
     );
   });
   try {
+    const fullscreen = panel.locator('[data-fullscreen]');
+    const more = header.locator('.map-actions');
+    const regionIndex = panel.locator('[data-region-index]');
+    const atlas = panel.locator('.map-reference-actions [data-open-atlas]');
+    assert.equal(await fullscreen.isVisible(), false);
+    assert.equal(await more.isVisible(), false);
+    assert.equal(await regionIndex.isVisible(), false);
+    assert.equal(await atlas.isVisible(), false);
+    const guide = panel.locator('.map-first-guide');
+    assert.equal(await guide.isVisible(), false);
+    assert.equal(await guide.locator('span').textContent(), '点区域名进入，放大查看附近笔记。');
     const fits = await header.evaluate((row) => {
-      const [back, title, fullscreen, more] = [...row.children].map((element) =>
-        element.getBoundingClientRect(),
-      );
+      const back = row.querySelector('[data-close]')!.getBoundingClientRect();
+      const title = row.querySelector('h3')!.getBoundingClientRect();
       return (
         row.scrollWidth <= row.clientWidth &&
         back.right <= title.left &&
-        title.right <= fullscreen.left &&
-        fullscreen.right <= more.left &&
+        title.right <= row.getBoundingClientRect().right &&
         row.querySelector('h3')!.scrollWidth <= title.width &&
-        (['[data-close]', '[data-fullscreen]', 'summary'] as const).every((selector) => {
-          const { width, height } = row.querySelector(selector)!.getBoundingClientRect();
-          return width >= 44 && height >= 44;
-        })
+        back.width >= 44 &&
+        back.height >= 44
       );
     });
     assert.ok(fits, 'One-line map header and touch targets fit at 320px');
     const reference = panel.locator('.map-reference-actions');
     const legend = reference.locator('summary');
-    const atlas = reference.locator('[data-open-atlas]');
-    const [legendBox, atlasBox] = await Promise.all([legend.boundingBox(), atlas.boundingBox()]);
-    assert.ok(
-      legendBox && atlasBox && Math.abs(legendBox.y - atlasBox.y) < 0.5,
-      'Reference actions share one row',
-    );
-    assert.ok(legendBox.x + legendBox.width < atlasBox.x, 'Reference targets do not overlap');
-    for (const target of [
-      legend,
-      atlas,
-      panel.locator('[data-region-index]'),
-      ...(await panel.locator('.map-zoom button').all()),
-    ]) {
+    assert.ok(await legend.isVisible());
+    for (const target of [legend, ...(await panel.locator('.map-zoom button').all())]) {
       const box = await target.boundingBox();
       assert.ok(
         box && box.width + 0.5 >= 44 && box.height + 0.5 >= 44,
@@ -56,7 +52,6 @@ export async function verifyMapHeader(page: Page, root: string) {
     }
     await legend.click();
     assert.ok(await reference.locator('.map-legend-content svg').isVisible());
-    assert.ok(await atlas.isVisible());
     await legend.click();
     await panel.screenshot({
       path: path.join(root, 'dist/dev/formal-map-mobile-light.png'),

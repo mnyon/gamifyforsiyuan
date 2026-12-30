@@ -16,6 +16,9 @@
 .story-room[open] + .story-lamp {
   display: none;
 }
+.story-lamp[data-temporarily-hidden] {
+  display: none !important;
+}
 .story-lamp-icon {
   display: block;
   width: 100%;
