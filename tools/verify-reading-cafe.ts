@@ -184,6 +184,13 @@ export async function verifyReadingCafe(
     await page.evaluate((h) => {
       Reflect.get(window, '__refreshSky')(h);
     }, hour);
+    if (hour === 21)
+      await room.locator('.story-room-scene').screenshot({
+        path: path.join(previewDirectory, 'market-cafe.png'),
+        style:
+          '.story-room-scene :is(button,select,.cafe-keepsakes) { visibility:hidden!important }',
+        animations: 'disabled',
+      });
     periods.add(await room.locator('.story-room-background').getAttribute('data-period'));
     await room
       .locator('.story-room-scene')

@@ -1,48 +1,52 @@
 # Gamify for SiYuan
 
-Pick up a commission in SiYuan, check off a few to-dos, or add a paragraph to a note. The Guild tracks your progress and awards a badge the first time you finish each type of commission.
+Follow a link across a map of your SiYuan notes and rediscover an old page. Next time you visit the café, the girl by the window might lay a green thread across the map.
 
-Commissions, writing feedback, the note map, and the café are available without an account. Connect Habitica to earn rewards for your character and spend gold on gear in the shop.
+> If there were a bridge here, I think you could see the lights on both banks from the middle.
 
-Screenshots use a fictional account and sample notes. The examples show the Chinese interface.
+**No Habitica account required.** Open Gamify from the bottom-right dock on desktop or the SiYuan menu on mobile. The screenshots show the Chinese interface with fictional notes and a sample character.
 
-## Take on a writing commission
+![The café in panorama view, with the green journal on the table](images/reading-cafe.png)
 
-Pick a writing commission from the Guild, then open the note from its card. The sidebar shows your progress as you write. This example asks you to add 40 characters to a Chinese note.
+## Follow her bookmark
 
-![A riverside journal entry in SiYuan, with 24 of 40 characters added](images/guild-commission.png)
+Select a region on the map or search for a notebook in the region index. Tap the girl's portrait to see her reading suggestion. If that page links to notes in other settlements, you can preview a route with up to four stops.
 
-When you reach the goal, the commission appears in your recent completions. Your first writing commission also earns the Guild's writing badge.
+![Settlements and a reading invitation on the note map](images/note-map.png)
 
-![A recent writing commission and the earned writing badge](images/guild-completed.png)
+[Follow a four-stop route from the harbor](images/guided-reading.png) · [Browse the world atlas](images/parchment-atlas.png)
 
-## Earn gold and equip your character
+## Where did the green thread come from?
 
-With Habitica connected, qualifying edits, to-dos, and commissions trigger Habitica rewards. When gold arrives, the plugin shows how much you earned beside your note.
+Between two map snapshots, the number of links across notebooks rose by two. A few days later, she might tell you about a bridge. Open the bookmark to see what prompted the story or dismiss the connection if it feels off.
 
-![Gold reward feedback next to a journal entry](images/habitica-reward.png)
+![The bridge story and its source on the left, the spool and Window Journal on the right](images/cafe-journal.png)
 
-Once you've saved enough gold, see what Alex has in stock. In this example, we buy an Umbral Hood in the shop and equip it from the backpack.
+No reply is expected. Open the green book to revisit the Window Journal, or tap the spool to return to that memory. In panorama view, use the portrait selector at the top to preview five poses, including turning a page and writing a note.
 
-![The Umbral Hood and its gold price in the shop](images/gear-shop.png)
+## Add a paragraph to a riverside journal
 
-![The equipped Umbral Hood in the backpack](images/gear-backpack.png)
+Choose a writing, revision, or to-do commission at the Guild. Open the assigned note and watch the sidebar update as you write. Finish your first writing commission to earn a badge.
 
-Eligible Habitica characters can also spend gold to open the Enchanted Armoire. The sample opening here reveals a Crystal Crescent Staff.
+![A journal entry with 24 of the requested 40 Chinese characters added](images/guild-commission.png)
 
-![The Enchanted Armoire reveals a Crystal Crescent Staff](images/magic-chest.png)
+[See the completed commission and badge](images/guild-completed.png)
 
-[Character and class skills screenshot](images/companion-skills.png)
+## Bring your Habitica character
 
-## Find a note worth revisiting
+Connect Habitica to earn rewards for qualifying edits, to-dos, and commissions. The [character panel](images/companion-skills.png) shows activity, experience, and mana. Select a class skill to check its effect and remaining mana before casting.
 
-When you feel like a break, use the note map to follow links back to another page. Or stop by the café and read the echoes in her corner. The girl also suggests recently read notes on the map.
+![A skill preview showing 99 mana remaining and a two-piece outfit comparison](images/adventure-preview.png)
 
-![A note map with settlements, regions, and a reading route](images/note-map.png)
+Open the fitting room in your backpack to try on a full outfit before applying changes. Save battle gear and cosmetic outfits separately on this device for each account.
 
-[Parchment atlas and world chronicle screenshot](images/parchment-atlas.png)
+[Gold reward](images/habitica-reward.png) · [Shop](images/gear-shop.png) · [Backpack](images/gear-backpack.png) · [Enchanted Armoire](images/magic-chest.png)
 
-[Documentation](docs/Document.md)
+## Choose what she remembers
+
+The map and café run locally. By default, note text stays out of external AI services. In the café section of connection settings, adjust how often she leaves a message, turn memory off, or restrict access to recent pages. Visits sync with the workspace. Page excerpts stay on this device.
+
+[User guide in Chinese](docs/Document.md)
 
 ## Community and feedback
 

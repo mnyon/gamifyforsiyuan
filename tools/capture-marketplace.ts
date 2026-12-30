@@ -21,10 +21,8 @@ export async function captureMarketplace(page: Page, root: string) {
   await shadow.getByRole('button', { name: '冒险家协会' }).click();
   const progress = guild.getByText(/24\s*\/\s*40\s*字/);
   await progress.waitFor();
-  const offer = await guild.locator('.guild-offer').screenshot({ ...still, scale: 'device' });
   await page.mouse.move(0, 0);
   await page.screenshot({ path: save('guild-commission'), ...still });
-  await captureCover(page, path.join(root, 'preview.png'), offer);
 
   await page.locator('.showcase-draft').evaluate((element, end) => element.append(end), ending);
   await showGuild(page, true);
@@ -157,25 +155,6 @@ async function showGuild(page: Page, completed: boolean) {
     (guild) => demo.view.update({ state: demo.state, adventure: { guild } }),
     snapshot,
   );
-}
-
-async function captureCover(page: Page, output: string, offer: Buffer) {
-  const cover = await page.context().newPage();
-  try {
-    await cover.setViewportSize({ width: 1024, height: 768 });
-    await cover.setContent(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><style>
-      body { margin: 0; background: #1c1925; color: #f1edf7; text-align: center;
-        font-family: 'Segoe UI', 'Microsoft YaHei UI', sans-serif; }
-      main { display: grid; align-content: center; justify-items: center; height: 100vh; gap: 42px; }
-      h1 { margin: 0; font-size: 48px; font-weight: 650; }
-      img { display: block; width: 780px; max-height: 500px; object-fit: contain; }
-      </style><main><h1>Gamify for SiYuan</h1>
-      <img alt="进行中的续写委托" src="data:image/png;base64,${offer.toString('base64')}"></main></html>`);
-    await cover.locator('img').evaluate((image: HTMLImageElement) => image.decode());
-    await cover.screenshot({ path: output, ...still });
-  } finally {
-    await cover.close();
-  }
 }
 
 async function showReward(page: Page, output: string) {

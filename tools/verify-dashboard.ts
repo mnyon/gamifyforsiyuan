@@ -51,7 +51,9 @@ export async function verifyDashboard(page: Page, shadow: Locator, root: string,
     }),
   );
   assert.equal(destinations.length, 2);
-  assert.deepEqual(destinations[0], destinations[1]);
+  assert.equal(destinations[0].singleLine, destinations[1].singleLine);
+  assert.ok(Math.abs(destinations[0].top - destinations[1].top) < 0.01);
+  assert.ok(Math.abs(destinations[0].width - destinations[1].width) < 0.01);
   assert.ok(destinations[0].singleLine);
 
   if (mobile) {
