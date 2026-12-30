@@ -74,28 +74,6 @@ test('migrated use cases depend only on their application contracts and domain',
     );
 });
 
-test('migrated domain and application cannot reach browser or network globals', () => {
-  for (const feature of ['progress', 'connection', 'companion', 'task', 'story'])
-    for (const layer of ['domain', 'application']) {
-      const directory = 'src/features/' + feature + '/' + layer;
-      for (const file of fs.readdirSync(directory)) {
-        if (!file.endsWith('.ts')) continue;
-        const source = fs.readFileSync(path.join(directory, file), 'utf8');
-        assert.doesNotMatch(
-          source,
-          /\b(?:window|document|fetch|localStorage|indexedDB|XMLHttpRequest)\b/,
-          file,
-        );
-        const imports = [...source.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
-        for (const dependency of imports)
-          assert.ok(
-            dependency.startsWith('./') ||
-              (layer === 'application' && dependency.startsWith('../domain/')),
-            file + ': ' + dependency,
-          );
-      }
-    }
-});
 test('Habitica client and companion projections contain no legacy JS dependency', async () => {
   const result = await build({
     entryPoints: [
@@ -135,41 +113,62 @@ test('module imports use .js extensions', () => {
   }
 });
 
-test('world domain and application depend only inward', () => {
-  const base = 'src/features/world';
-  // Pure computational libraries may be used by the domain; host, I/O and UI
-  // packages may not. Keep this list explicit and small.
-  const pureDomainPackages = new Set(['delaunator']);
-  for (const layer of ['domain', 'application']) {
-    for (const file of walk(path.join(base, layer))) {
-      const source = fs.readFileSync(file, 'utf8');
-      const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-      assert.doesNotMatch(
-        code,
-        /\b(?:window|document|fetch|localStorage|indexedDB|XMLHttpRequest)\b/,
-        file,
-      );
-      const directory = path.dirname(file);
-      for (const match of source.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
-        const dependency = match[1];
-        if (layer === 'domain' && pureDomainPackages.has(dependency)) continue;
-        assert.ok(dependency.startsWith('.'), file + ' -> ' + dependency);
-        const relative = path
-          .relative(base, path.resolve(directory, dependency))
-          .replaceAll('\\', '/');
-        assert.ok(
-          relative.startsWith('domain/') ||
-            (layer === 'application' && relative.startsWith('application/')),
-          file + ' -> ' + dependency,
-        );
-      }
+function assertLayer(file: string, source: string, base: string, layer: string) {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(
+    code,
+    /\b(?:window|document|fetch|localStorage|sessionStorage|indexedDB|XMLHttpRequest)\b/,
+    file,
+  );
+  const specifiers =
+    /(?:\bfrom\s+|\bimport\s+(?:type\s+)?|\b(?:import|require)\s*\(\s*)['"]([^'"]+)['"]/g;
+  for (const [, dependency] of code.matchAll(specifiers)) {
+    if (path.basename(base) === 'world' && layer === 'domain' && dependency === 'delaunator')
+      continue;
+    assert.ok(dependency.startsWith('.'), file + ' -> ' + dependency);
+    const relative = path
+      .relative(base, path.resolve(path.dirname(file), dependency))
+      .replaceAll('\\', '/');
+    assert.ok(
+      relative.startsWith('domain/') ||
+        (layer === 'application' && relative.startsWith('application/')),
+      file + ' -> ' + dependency,
+    );
+  }
+}
+
+test('every feature keeps nested domain and application code independent of host and adapters', () => {
+  for (const feature of fs.readdirSync('src/features')) {
+    const base = path.join('src/features', feature);
+    for (const layer of ['domain', 'application']) {
+      const directory = path.join(base, layer);
+      if (!fs.existsSync(directory)) continue;
+      for (const file of walk(directory))
+        assertLayer(file, fs.readFileSync(file, 'utf8'), base, layer);
     }
   }
 });
 
-test('world browser composition bundles world sources and Delaunay dependencies', async () => {
+test('nested application code can reach domain types but cannot cross into adapters or host storage', () => {
+  const base = 'src/features/story';
+  const file = base + '/application/characters/CafePoses.ts';
+  assertLayer(file, "import type { Pose } from '../../domain/Pose.js';", base, 'application');
+  for (const code of [
+    "import type { Store } from '../../adapters/store.js';",
+    "import '../../adapters/store.js';",
+    "import('node:fs')",
+    "localStorage.getItem('key')",
+  ])
+    assert.throws(() => assertLayer(file, code, base, 'application'), assert.AssertionError);
+});
+
+test('world browser and worker entries bundle only world sources and Delaunay dependencies', async () => {
   const result = await build({
-    entryPoints: ['src/features/world/createWorldMapGenerator.ts'],
+    entryPoints: [
+      'src/features/world/createWorldMapGenerator.ts',
+      'src/features/world/worker/worldWorker.ts',
+    ],
+    outdir: 'unused',
     bundle: true,
     write: false,
     platform: 'browser',

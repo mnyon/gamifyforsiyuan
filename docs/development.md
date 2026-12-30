@@ -7,7 +7,6 @@
 | `src/`               | 正式插件源码；按功能划分 Domain、Application、Adapters、Presentation |
 | `tests/`             | 自动化测试、测试替身与虚构数据                                       |
 | `tools/`             | 构建、只读本地服务、浏览器检查及宣传图生成                           |
-| `third_party/`       | 固定版本的第三方源码及许可证；不参与自有 TypeScript 迁移             |
 | `docs/`              | 架构与开发流程说明                                                   |
 | `assets/`、`images/` | 插件使用的美术资源和说明截图                                         |
 | `dist/`              | 自动生成的安装包、调试模块和离线预览；不提交到仓库                   |
@@ -18,15 +17,19 @@
 
 ## 本地验证
 
-需要 Node.js 22.15+；首次执行 `npm ci`，日常命令都从项目根目录执行：
+开发基线为 Node.js 22，最低 22.15.0。`.nvmrc` 与 CI 选用 22。首次在仓库根目录运行 `npm ci`。详见[维护清单](maintenance.md)。
 
-```sh
-npm run check
-npm run build
-npm run build:test
-```
+| 时机 | 命令 | 范围 |
+| --- | --- | --- |
+| 改业务规则 | `npm run test:unit` | 最多三个测试文件并行，跳过插件集成测试和安装目录构建 |
+| 改单个模块 | `npm run test:unit -- tests/cafe-memory.test.ts` | 可追加文件路径和 `--test-name-pattern=memory` |
+| 改插件接线 | `npm test -- tests/plugin-lifecycle.test.ts` | 自动准备一对隔离构建 |
+| 提交前 | `npm run check` 通过后运行 `npm run build` | 规模提示、三组类型检查、完整测试、格式检查及正式构建 |
+| 合并与发布验收 | `npm run verify:all` | 地图基准、正式和测试构建、全部浏览器专项，含本地原画检查 |
 
-`npm test` 会先构建正式包和测试包，再串行执行测试；构建测试会清理 `dist`，因此不能与其他测试并行。插件级测试共享 `tests/plugin-harness.ts`，并按主题分在 `build`、`plugin-test-mode`、`plugin-lifecycle`、`connection-flow`、`reward-flow` 和 `adventure-flow` 中。
+`npm test` 递归发现 `tests/` 下的 `*.test.ts`，全量默认串行。插件级测试文件直接导入 `plugin-harness.js`。运行器识别到该导入时，在独立的 `dist/test-run-*` 下各构建一次正式版和测试版，复用同一对产物检查旧文件清理、安装内容和插件行为，退出时移除临时目录。单独执行插件测试也不读取旧安装包。使用 `test:unit` 指定插件测试时会提示改用 `npm test`。需要更新浏览器预览或安装包时请显式构建。
+
+`npm run check:size` 比较 `origin/main` 下的文件路径，找不到时使用 `HEAD`，没有 Git 元数据时按已有文件处理。TS 新增文件目标 300 行、已有文件 500 行，CSS 600 行。超过目标仅提示，像素数据另列。分层违规会使架构测试失败。
 
 运行 `npm run build` 还会生成独立的 `dist/echo-studio.html` 和示例 `dist/after-rain.json`，不进入安装包。执行 `npm run verify:studio` 检查离线编辑、备份恢复和未知版本保护，执行 `npm run verify:history` 测量虚构编辑器在 5 万条元数据整理期间的输入及分片耗时。性能值依赖运行机器，不代表真实思源编辑延迟。
 
@@ -76,19 +79,20 @@ npm run chronicle:editor
 npm run deploy -- --to "<工作空间>/data/plugins/gamify-for-siyuan"
 ```
 
-默认会先执行正式构建，再把 `dist/gamify-for-siyuan` 的文件同步到目标目录。
+实际部署默认会先执行正式构建，再把 `dist/gamify-for-siyuan` 的文件同步到目标目录。
 
 | 选项          | 作用                                       |
 | ------------- | ------------------------------------------ |
 | `--to <path>` | 目标插件目录；也可把路径作为第一个位置参数 |
 | `--no-build`  | 跳过构建，直接同步现有 `dist`              |
 | `--test`      | 使用测试构建 `dist/test/gamify-for-siyuan` |
-| `--dry-run`   | 只列出将同步的文件                         |
+| `--dry-run`   | 使用已有产物预演，不构建、不写入，搭配 `--clean` 会列出待清理文件                         |
 | `--clean`     | 删除目标中源构建不存在的旧文件             |
 | `--force`     | 目标目录不像插件目录时仍继续               |
 
 注意：
 
+- 预演前先执行 `npm run build`，测试版用 `npm run build:test`。预演命令为 `npm run deploy -- --dry-run --clean --to "<工作空间>/data/plugins/gamify-for-siyuan"`。核对后可用 `--no-build` 部署同一份产物。
 - 目标必须位于 `dist/` 之外，且不能是仓库根目录或磁盘根目录。
 - 如果目标文件被思源占用，脚本会提示先在思源中停用插件，或退出思源后重试。
 - `--clean` 会删除目标中的旧文件，但保留 `.git`、`.svn` 和 `node_modules`。
@@ -180,12 +184,12 @@ window.__gamifyMapDev.mapMode(); // 查看当前模式
 ## 发布
 
 1. 确认 `package.json`、`package-lock.json` 和 `plugin.json` 的版本一致；根据实际发布决定新版本号。
-2. 运行完整检查及构建，并完成上述浏览器验证；在思源中安装正式包，检查奖励入账、连接设置与角色面板。
+2. 运行 `npm run check`、`npm run build` 和 `npm run verify:all`，在思源中安装正式包，检查奖励入账、连接设置与角色面板。
 3. 检查待提交文件，提交源码、锁文件及文档，不提交 `dist`、`node_modules` 或 `.local`。
-4. 推送与版本一致的 `v版本号` 标签。Release 工作流会安装锁定依赖、执行完整检查、构建正式包，并创建附带安装包的草稿 Release。
+4. 确认同一提交的两类 CI 都已成功。推送与版本一致的 `v版本号` 标签。Release 工作流会安装锁定依赖、执行完整检查、构建正式包，并创建附带安装包的草稿 Release。
 5. 核对草稿内容和安装包后再发布。
 
-普通提交和 PR 在 Linux 和 Windows 上执行完整检查、地图基准、两种构建及使用虚构数据的浏览器检查。冒险面板的原画验证依赖 Habitica 公共素材服务器，保留为本地验证。CI 上传 Linux 构建的正式、测试两个安装包。本地打包不会创建标签或发布 Release。
+推送和 PR 在 Linux 和 Windows 上独立执行基础检查与浏览器任务。基础任务运行完整检查、地图基准和两种构建。浏览器任务先执行 `npm run build`，再执行 `npm run verify:browser`，使用 Edge 和虚构数据，包含角色及 `npm run verify:adventure:offline`。离线模式拦截公共角色素材请求并返回本地占位图，保留交互与布局断言。检查原画时运行 `npm run verify:adventure`，缺少缓存时需要访问公共素材服务器。CI 上传 Linux 构建的正式、测试两个安装包。本地打包不会创建标签或发布 Release。
 
 ## 本地诊断日志
 

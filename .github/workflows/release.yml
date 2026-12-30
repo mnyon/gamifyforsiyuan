@@ -14,7 +14,15 @@ jobs:
           node-version: 22
       - name: Check tag matches manifests
         run: |
-          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("plugin.json")); const n=JSON.parse(fs.readFileSync("package.json")); if (process.env.GITHUB_REF_NAME !== "v" + p.version || n.version !== p.version) process.exit(1);'
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+          const { version } = read('plugin.json');
+          const lock = read('package-lock.json');
+          if (process.env.GITHUB_REF_NAME !== 'v' + version ||
+              [read('package.json').version, lock.version, lock.packages[''].version].some(v => v !== version))
+            throw new Error('Tag, plugin manifest, npm manifest and lockfile versions must match');
+          NODE
       - run: npm ci
       - run: npm run check
       - run: npm run build

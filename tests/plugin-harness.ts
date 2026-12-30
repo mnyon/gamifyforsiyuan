@@ -1,11 +1,17 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
+import path from 'node:path';
+import { prepareTestBuilds } from './test-builds.js';
+import { pluginDirectory } from '../tools/plugin-build.js';
 import { invalidFixture } from './support.js';
 import type TestPlugin from './fixtures/plugin-simulation/TestPlugin.js';
 import type { HabiticaClient } from '../src/adapters/habitica/HabiticaClient.js';
 import type { GamifyView } from '../src/presentation/GamifyView.js';
 import type { SiYuanProgressRepository } from '../src/features/progress/adapters/SiYuanProgressRepository.js';
 import { newProgress } from '../src/features/progress/domain/TodoProgress.js';
+
+const directory = process.env.GAMIFY_TEST_BUILD_DIR ?? (await prepareTestBuilds());
+export const testOutput = (testBuild: boolean) => pluginDirectory(directory, testBuild);
 
 export const clientStub = (value: Partial<HabiticaClient>): HabiticaClient => invalidFixture(value);
 
@@ -48,10 +54,7 @@ export function plugin(testBuild = true, extra: Record<string, unknown> = {}) {
   };
   Object.assign(context, extra);
   vm.runInNewContext(
-    fs.readFileSync(
-      testBuild ? 'dist/test/gamify-for-siyuan/index.js' : 'dist/gamify-for-siyuan/index.js',
-      'utf8',
-    ),
+    fs.readFileSync(path.join(testOutput(testBuild), 'index.js'), 'utf8'),
     context,
   );
   const PluginClass = invalidFixture<new () => TestPlugin>(context.module.exports);

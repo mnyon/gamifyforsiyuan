@@ -26,8 +26,10 @@ const require = createRequire(
 );
 const { chromium } = require('playwright-core') as typeof import('playwright-core');
 const capture = process.argv.includes('--screenshots');
+const offline = process.argv.includes('--offline');
+if (offline && capture) throw new Error('Marketplace screenshots require original sprites');
 const cache = path.resolve(process.env.GAMIFY_ART_CACHE || path.join(root, '.local', 'art-cache'));
-fs.mkdirSync(cache, { recursive: true });
+if (!offline) fs.mkdirSync(cache, { recursive: true });
 const code = fs.readFileSync(path.join(root, 'dist/dev/preview.js'), 'utf8');
 const browser = await chromium.launch({
   channel: process.env.GAMIFY_BROWSER_CHANNEL || 'chrome',
@@ -49,6 +51,7 @@ try {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     let apiCalls = 0;
+    let simulatedImages = 0;
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
       if (url.hostname === 'habitica.com') {
@@ -56,6 +59,13 @@ try {
         return route.abort();
       }
       if (url.hostname === 'habitica-assets.s3.amazonaws.com') {
+        if (offline) {
+          simulatedImages++;
+          return route.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90"><rect width="90" height="90" fill="#888"/></svg>',
+          });
+        }
         const name = path.basename(url.pathname);
         const dest = path.join(cache, name);
         if (fs.existsSync(dest))
@@ -887,6 +897,7 @@ try {
     await page.evaluate(() => demo.view.destroy());
     assert.equal(await page.locator('#gamify-for-siyuan-view').count(), 0);
     assert.equal(apiCalls, 0);
+    if (offline) assert.ok(simulatedImages > 0, 'Offline sprite fixture was exercised');
     assert.deepEqual(errors, []);
     console.log('Adventure UI passed: ' + (mobile ? 'mobile' : 'desktop'));
     await page.unrouteAll({ behavior: 'ignoreErrors' });

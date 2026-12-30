@@ -68,7 +68,7 @@ dist/                 # 生成的安装包、离线预览与调试文件（不�
 - 只在需要身份和生命周期时使用实体；不为纯函数额外引入基类、事件总线或仓储。
 - 平台差异集中登记在 plugin/platform.ts（按能力探测，不做 UA 嗅探）；展示层读取组合根施加的 .mobile 投影，不反向依赖 plugin。移动视觉独立于 presentation/mobile.css。
 
-tests/architecture.test.ts 检查实际构建依赖图与源码导入，包括类型导入。正式插件不能导入 dev、tools 或 tests；领域与应用层不能通过适配器绕过分层。`features/world/` 的 Entity 映射、端口表和浏览器装配见 [world/architecture.md](world/architecture.md)，其思源采集链见 [world/note-atlas.md](world/note-atlas.md)。
+tests/architecture.test.ts 检查实际构建依赖图与源码导入，包括所有功能的子目录与类型导入。独立打包的地图 Worker 与浏览器地图入口共享依赖白名单。正式插件不能导入 dev、tools 或 tests；领域与应用层不能通过适配器绕过分层。`features/world/` 的 Entity 映射、端口表和浏览器装配见 [world/architecture.md](world/architecture.md)，其思源采集链见 [world/note-atlas.md](world/note-atlas.md)。
 
 ## 数据与行为边界
 
@@ -133,7 +133,7 @@ ProgressWriter 在调用时复制状态，按顺序保存。每次写入先保�
 开发需要 Node.js 22.15+，使用 npm ci 安装锁定依赖。
 
 ```sh
-npm run check              # strict 运行时 + 工具 + 测试、全部测试与格式检查
+npm run check              # 规模提示、strict 运行时 + 工具 + 测试、全部测试与格式检查
 npm run build              # dist/package.zip
 npm run build:test         # dist/package-test.zip
 npm run verify:activity    # 桌面/手机输入、IME、光标、金币与清理
@@ -147,7 +147,7 @@ npm run verify:chronicle   # 世界志配置与渲染
 
 check 分别使用 tsconfig.json、tsconfig.tools.json、tsconfig.tests.json，全部继承 strict。测试中的损坏 JSON 通过 unknown 或显式 invalidFixture 输入，不用 any、ts-ignore 或 ts-nocheck 隐藏错误；局部宿主替身只实现该场景实际使用的接口。
 
-构建通过 esbuild 的显式模块图打包，仅 siyuan 由宿主提供，CSS 作为文本资源。正式入口为 src/plugin/main.ts。模拟入口为 tests/fixtures/plugin-simulation/TestPlugin.ts，继承宿主装配并提供 TestGamifyView 和模拟动作。构建保持思源要求的 CommonJS 类导出。
+[测试与构建流程](development.md#本地验证)区分选测、全量检查与专项验收。测试安装目录与发布目录隔离。构建通过 esbuild 的显式模块图打包，仅 siyuan 由宿主提供，CSS 作为文本资源。正式入口为 src/plugin/main.ts。模拟入口为 tests/fixtures/plugin-simulation/TestPlugin.ts，继承宿主装配并提供 TestGamifyView 和模拟动作。构建保持思源要求的 CommonJS 类导出。
 
 浏览器验证依赖 Chrome 和 Playwright，可用 GAMIFY_RENDER_NODE_MODULES 指向已有依赖目录；playwright-core 提供浏览器自动化接口与类型。验证使用虚构账户，不请求真实 Habitica 账户接口。
 

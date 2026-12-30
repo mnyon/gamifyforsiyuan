@@ -5,6 +5,7 @@
 - [Vast Soul 设计原则](vision/vast-soul.md)与[交付路线图](roadmap.md)
 - [架构与维护](architecture.md)
 - [开发与发布](development.md)
+- [日常维护与验收清单](maintenance.md)
 - [AI 协作入口](../AGENTS.md)
 
 功能说明：

@@ -25,7 +25,7 @@ Gamify for SiYuan 把 Habitica 角色、奖励、任务委托和笔记地图放�
 | 主面板布局、场景与样式装配 | [GamifyView](src/presentation/GamifyView.ts)、[CSS 装配](src/presentation/css.ts) |
 | 金币动画与外观 | [CoinEffect](src/presentation/CoinEffect.ts)、[金币皮肤](src/presentation/coin-skins/) |
 | 角色立绘、表情、配色与画风探索 | [代码像素角色画风 Skill](.codex/skills/pixel-character-art/SKILL.md)、[代码像素角色](docs/features/pixel-characters.md) |
-| 构建、部署、专项验证与诊断 | [开发与发布](docs/development.md)、[npm 脚本](package.json) |
+| 构建、部署、专项验证与诊断 | [开发与发布](docs/development.md)、[维护清单](docs/maintenance.md)、[npm 脚本](package.json) |
 
 领域术语见[术语表](docs/glossary.md)，其余文档见[文档索引](docs/README.md)。
 
@@ -44,6 +44,13 @@ Gamify for SiYuan 把 Habitica 角色、奖励、任务委托和笔记地图放�
 - 新增业务概念使用完整、稳定的英文名称，在领域或应用层实现业务规则。
 - CSS 源码保持可读格式。
 - 测试名称描述可观察行为。
+
+## 日常维护
+
+- 每个独立功能使用短期分支。工程维护、业务功能、美术资源分开提交，保留可回溯的历史。
+- Node.js 使用 `.nvmrc` 指定的 22 系列，至少 22.15.0。优先用 `npm run test:unit -- tests/cafe-memory.test.ts` 一类的单文件选测。依赖插件的测试直接导入 `plugin-harness.js`，用 `npm test -- tests/plugin-lifecycle.test.ts`。
+- `npm run check:size` 只提示规模问题，分层违规会阻断检查。超限文件的后续拆分按[维护清单](docs/maintenance.md)跟踪。
+- 合并前运行 `npm run verify:all`，核对同一提交在 Linux 和 Windows 的基础与浏览器任务。发布前另做真机验收。
 
 ## 完成标准
 

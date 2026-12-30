@@ -1,22 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import { plugin } from './plugin-harness.js';
+import { plugin, testOutput } from './plugin-harness.js';
 
-const outputDirectories = ['dist/gamify-for-siyuan', 'dist/test/gamify-for-siyuan'];
-for (const directory of outputDirectories) {
-  fs.mkdirSync(directory, { recursive: true });
-  fs.writeFileSync(directory + '/obsolete-release-file.txt', 'stale');
-}
-execFileSync(process.execPath, [
-  '--import',
-  'tsx',
-  'tools/build.ts',
-  '--test-mode',
-  '--skip-package',
-]);
-execFileSync(process.execPath, ['--import', 'tsx', 'tools/build.ts', '--skip-package']);
+const outputDirectories = [testOutput(false), testOutput(true)];
 
 test('build removes stale release output while preserving development sources', () => {
   for (const directory of outputDirectories) {
@@ -40,7 +27,7 @@ test('production build excludes test controls and simulated action methods', () 
   const p = plugin(false);
   assert.equal(p.testAction, undefined);
   assert.equal(Reflect.get(p, 'setTestMode'), undefined);
-  const code = fs.readFileSync('dist/gamify-for-siyuan/index.js', 'utf8');
+  const code = fs.readFileSync(testOutput(false) + '/index.js', 'utf8');
   assert.doesNotMatch(code, /TEST_BUILD/);
   assert.doesNotMatch(code, /模拟完成 TODO|预览金币特效/);
   assert.equal(typeof plugin(true).testAction, 'function');

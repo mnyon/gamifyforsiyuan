@@ -27,7 +27,7 @@ function usage(): void {
   --to <path>   目标插件目录（通常以 gamify-for-siyuan 结尾）
   --no-build    不执行 build，直接同步已有 dist
   --test        使用测试构建 dist/test/gamify-for-siyuan
-  --dry-run     只打印将要同步的内容
+  --dry-run     按现有 dist 预览同步和清理，不构建、不写入
   --clean       删除目标中源构建不存在的旧文件（保留 .git/.svn/node_modules）
   --force       目标目录不像插件目录时仍继续
   --help        显示本帮助`);
@@ -96,7 +96,7 @@ if (target === path.resolve(root)) fail('拒绝部署到仓库根目录。');
 if (inside(source, target)) fail('目标不能位于构建产物目录内部。');
 if (inside(path.join(root, 'dist'), target)) fail('目标不能位于 dist 目录内部。');
 
-if (options.build) {
+if (options.build && !options.dryRun) {
   console.log(`正在构建${options.test ? '测试版' : '正式版'}……`);
   const args = ['--import', 'tsx', 'tools/build.ts'];
   if (options.test) args.push('--test-mode');
@@ -124,9 +124,16 @@ if (fs.existsSync(target)) {
 }
 
 const files = walk(source);
+const expected = new Set(files.map((file) => path.normalize(file)));
+const skip = new Set(['.git', '.svn', 'node_modules']);
+function obsoleteFiles() {
+  if (!fs.existsSync(target)) return [];
+  return walk(target).filter((file) => !skip.has(file.split(path.sep)[0]) && !expected.has(file));
+}
 if (options.dryRun) {
   console.log(`将同步 ${files.length} 个文件：\n${source}\n→ ${target}`);
   for (const file of files) console.log('  ' + file);
+  if (options.clean) for (const file of obsoleteFiles()) console.log('将清理 ' + file);
   process.exit(0);
 }
 
@@ -139,13 +146,8 @@ try {
   }
 
   if (options.clean) {
-    const expected = new Set(files.map((file) => path.normalize(file)));
-    const skip = new Set(['.git', '.svn', 'node_modules']);
     let removed = 0;
-    for (const file of walk(target)) {
-      const normalized = path.normalize(file);
-      if (skip.has(normalized.split(path.sep)[0])) continue;
-      if (expected.has(normalized)) continue;
+    for (const file of obsoleteFiles()) {
       fs.rmSync(path.join(target, file), { force: true });
       removed++;
     }
