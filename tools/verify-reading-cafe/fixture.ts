@@ -3,6 +3,7 @@ import type { Locator, Page } from 'playwright-core';
 import type { CafePresence } from '../../src/features/story/domain/ReadingPresence.js';
 
 export interface ReadingCafeWindow {
+  __openHabiticaPanel(): void;
   __setReadingPresence(value: CafePresence | null): void;
   __setCafePages(value: Record<string, { title: string; text: string }>): void;
   __deliverCafeNotice(text: string, expression?: string): Promise<boolean> | undefined;
@@ -26,6 +27,10 @@ export interface ReadingCafeWindow {
     export(options?: { notes?: boolean; diagnostics?: boolean }): string;
     download(options?: { notes?: boolean; diagnostics?: boolean }): void;
   };
+}
+
+export function openHabiticaPanel(page: Page): Promise<void> {
+  return page.evaluate(() => (window as unknown as ReadingCafeWindow).__openHabiticaPanel());
 }
 
 export async function verifyGirlPortrait(room: Locator): Promise<void> {

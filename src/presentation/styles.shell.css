@@ -73,6 +73,9 @@ a:focus-visible {
   background: radial-gradient(ellipse at 10% 0, #9b7de112, transparent 65%);
   pointer-events: none;
 }
+.card:not([hidden]) ~ .story-lamp {
+  display: none;
+}
 header {
   height: 58px;
   display: flex;

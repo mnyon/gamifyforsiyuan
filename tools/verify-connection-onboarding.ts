@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
+import { openHabiticaPanel } from './verify-reading-cafe/fixture.js';
 
 /** Uses the map harness's fictional session and never opens the official link. */
 export async function verifyConnectionOnboarding(page: Page): Promise<void> {
@@ -15,15 +16,18 @@ export async function verifyConnectionOnboarding(page: Page): Promise<void> {
     assert.ok(bounds && bounds.height >= 44, 'The mobile café entry has a full tap target');
     await cafe.tap();
     await room.waitFor();
+    assert.equal(await page.locator('.card').isVisible(), false);
     await room.getByRole('button', { name: '出门' }).tap();
     await room.waitFor({ state: 'hidden' });
-    await cafe.waitFor();
+    assert.equal(await cafe.isVisible(), false);
+    assert.equal(await lamp.boundingBox(), null);
   };
   await page.setViewportSize({ width: 360, height: 720 });
   await host.evaluate((element) => element.classList.add('mobile'));
   assert.equal(await lamp.boundingBox(), null);
   await visitCafe();
 
+  await openHabiticaPanel(page);
   await character.click();
   const guide = settings.getByRole('link', { name: '打开 Habitica API 设置' });
   assert.equal(await guide.getAttribute('href'), 'https://habitica.com/user/settings/api');
@@ -83,9 +87,6 @@ export async function verifyConnectionOnboarding(page: Page): Promise<void> {
   assert.equal(await character.isVisible(), false);
   assert.equal(await page.getByRole('button', { name: '展开世界地图' }).isVisible(), true);
   await visitCafe();
-  await page.getByRole('button', { name: '收起卡片' }).tap();
-  assert.equal(await cafe.isVisible(), false);
-  assert.equal(await lamp.boundingBox(), null);
 
   await page.setViewportSize({ width: 1280, height: 1000 });
   await host.evaluate((element) => element.classList.remove('mobile'));
@@ -93,4 +94,5 @@ export async function verifyConnectionOnboarding(page: Page): Promise<void> {
   await room.waitFor();
   await room.getByRole('button', { name: '出门' }).click();
   await room.waitFor({ state: 'hidden' });
+  await openHabiticaPanel(page);
 }

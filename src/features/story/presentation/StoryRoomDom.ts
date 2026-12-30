@@ -47,11 +47,11 @@ export function captureEditorFocus(): EditorFocus | undefined {
   };
 }
 
-export function reflectStoryLamp(lamp: HTMLButtonElement, open: boolean, notice = false): void {
-  const label = open ? '收起咖啡屋' : notice ? '她有事想说' : '进入咖啡屋';
+export function reflectStoryLamp(lamp: HTMLButtonElement, unread: boolean): void {
+  const label = unread ? '她有事想说' : '进入咖啡屋';
   lamp.setAttribute('aria-label', label);
   lamp.title = label;
-  lamp.classList.toggle('story-lamp--notice', notice && !open);
+  lamp.classList.toggle('story-lamp--notice', unread);
   const text = lamp.querySelector('.story-lamp-label');
   if (text) text.textContent = label;
 }

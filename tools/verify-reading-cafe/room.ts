@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { type CafeFixture, verifyGirlPortrait } from './fixture.js';
+import { type CafeFixture, openHabiticaPanel, verifyGirlPortrait } from './fixture.js';
 
 export async function verifyCafeEntrance({
   page,
@@ -16,21 +16,30 @@ export async function verifyCafeEntrance({
 }: CafeFixture): Promise<void> {
   await setPresence(presence());
   await remount('verify-reading-cafe-lamp');
+  const card = page.locator('.card');
+  const entry = page.locator('.cafe-entry');
+  assert.ok(await card.isVisible());
+  assert.equal(await page.locator('.story-lamp').isVisible(), false);
+  assert.equal(await entry.locator('svg.cafe-lamp-icon').count(), 1);
+  assert.notEqual(
+    await entry.locator('.story-lamp__glow').evaluate((glow) => getComputedStyle(glow).opacity),
+    '0',
+  );
+  const desktopViewport = page.viewportSize();
+  assert.ok(desktopViewport);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await entry.screenshot({ path: path.join(previewDirectory, 'story-lamp-mobile.png') });
+  await page.setViewportSize(desktopViewport);
+  await page.getByRole('button', { name: '收起卡片' }).click();
+
   const lamp = page.getByRole('button', { name: '进入咖啡屋' });
   await lamp.waitFor();
   assert.equal(await lamp.locator('svg.story-lamp-icon').count(), 1);
-  assert.equal(await page.locator('.cafe-entry svg.cafe-lamp-icon').count(), 1);
   await page.mouse.move(0, 0);
   const lampGlow = lamp.locator('.story-lamp__glow');
   const lampTransform = (element: Element) => getComputedStyle(element).transform;
   assert.equal(await lampGlow.evaluate((glow) => getComputedStyle(glow).opacity), '0');
   assert.equal(await lamp.evaluate(lampTransform), 'none');
-  assert.notEqual(
-    await page
-      .locator('.cafe-lamp-icon .story-lamp__glow')
-      .evaluate((glow) => getComputedStyle(glow).opacity),
-    '0',
-  );
   await lamp.screenshot({ path: path.join(previewDirectory, 'story-lamp-idle.png') });
   await lamp.hover();
   const lampLabel = lamp.locator('.story-lamp-label');
@@ -41,15 +50,10 @@ export async function verifyCafeEntrance({
   assert.equal(await lamp.evaluate(lampTransform), 'none');
   await lamp.screenshot({ path: path.join(previewDirectory, 'story-lamp-lit.png') });
   await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-entry.png') });
-  const desktopViewport = page.viewportSize();
-  assert.ok(desktopViewport);
-  await page.setViewportSize({ width: 320, height: 720 });
-  await page
-    .locator('.cafe-entry')
-    .screenshot({ path: path.join(previewDirectory, 'story-lamp-mobile.png') });
-  await page.setViewportSize(desktopViewport);
   await lamp.click();
   await room.getByText('她抬头看见了你，把杯子往旁边挪了挪。').waitFor();
+  assert.equal(await card.isVisible(), false);
+  assert.equal(await page.locator('.story-lamp').isVisible(), false);
   await verifyGirlPortrait(room);
   assert.equal(
     await room
@@ -60,6 +64,8 @@ export async function verifyCafeEntrance({
   assert.equal(await room.locator('.story-room-scene .story-ambience').count(), 1);
   await room.screenshot({ path: path.join(previewDirectory, 'story-cafe-reading-girl.png') });
   await room.getByRole('button', { name: '出门' }).click();
+  assert.equal(await card.isVisible(), false);
+  await lamp.waitFor();
 }
 
 export async function verifyCafeSidebarAndPanorama({
@@ -76,6 +82,8 @@ export async function verifyCafeSidebarAndPanorama({
   await remount('verify-reading-cafe-girl');
   await page.getByRole('button', { name: '去咖啡屋' }).press('Enter');
   await echo.getByText('她抬头看见了你，把杯子往旁边挪了挪。').waitFor();
+  assert.equal(await page.locator('.card').isVisible(), false);
+  assert.equal(await page.locator('.story-lamp').isVisible(), false);
   await echo
     .locator('.cafe-echo-girl')
     .getByText(/你也喜欢靠窗坐吗/)
@@ -185,8 +193,13 @@ export async function verifyCafeSidebarAndPanorama({
   assert.equal(await echo.isVisible(), false);
   await room.screenshot({ path: path.join(previewDirectory, 'cafe-window-journal.png') });
   await room.getByRole('button', { name: '合上手记' }).click();
-  await page.getByRole('button', { name: '收起咖啡屋' }).click();
+  await openHabiticaPanel(page);
   assert.equal(await room.isVisible(), false);
+  assert.ok(await page.locator('.card').isVisible());
+  assert.equal(await page.locator('.story-lamp').isVisible(), false);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.card').isVisible(), false);
+  await page.getByRole('button', { name: '进入咖啡屋' }).waitFor();
 }
 
 export async function verifyCafeAmbience({

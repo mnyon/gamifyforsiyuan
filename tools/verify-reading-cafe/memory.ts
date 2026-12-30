@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import type { CafeFixture, ReadingCafeWindow } from './fixture.js';
+import { type CafeFixture, type ReadingCafeWindow, openHabiticaPanel } from './fixture.js';
 
 export async function verifyRecalledMemory({
   page,
@@ -119,6 +119,7 @@ export async function verifyReadingHistoryAndPrivacy({
   await room.getByRole('button', { name: '出门' }).click();
 
   // Connection settings hold cafe records, visibility and the opt-in developer tool.
+  await openHabiticaPanel(page);
   await page.getByRole('button', { name: '连接设置' }).click();
   const settings = page.locator('.cafe-settings');
   await settings.getByRole('heading', { name: '咖啡屋记录' }).waitFor();
@@ -202,6 +203,7 @@ export async function verifyReadingHistoryAndPrivacy({
   await room.getByRole('button', { name: '出门' }).click();
 
   // Whole-visit deletion stays in settings; the cafe itself never shows it.
+  await openHabiticaPanel(page);
   await page.getByRole('button', { name: '连接设置' }).click();
   await settings.getByRole('heading', { name: '咖啡屋记录' }).waitFor();
   const beforeVisitDelete = await summary();

@@ -30,7 +30,7 @@ import {
   type EditorFocus,
 } from './StoryRoomDom.js';
 
-/** The wall light opens a modal room. A conversation has its own local cursor. */
+/** The wall light opens the room. A conversation has its own local cursor. */
 export class StoryRoom {
   private readonly lamp: HTMLButtonElement;
   private readonly room = document.createElement('dialog');
@@ -49,7 +49,6 @@ export class StoryRoom {
   private openAttempt = 0;
   private readingDialogueSave?: Promise<void>;
   private cafeConversation?: CafeConversation;
-  private cafeNoticeUnread = false;
   private speaker?: { guest: StoryGuest; sprite?: Element; idleArt: StoryCodePortrait };
   private dialoguePortrait?: Element;
   private editorFocus?: EditorFocus;
@@ -59,10 +58,7 @@ export class StoryRoom {
     private readonly story: Story,
     private readonly actions: StoryRoomActions = {},
   ) {
-    this.lamp = button('', 'story-lamp', () => {
-      if (this.room.open) this.room.close();
-      else void this.open();
-    });
+    this.lamp = button('', 'story-lamp', () => void this.open());
     this.lamp.innerHTML =
       storyLampIcon('story-desktop-lamp', 'story-lamp-icon') +
       '<span class="story-lamp-label">进入咖啡屋</span>';
@@ -103,7 +99,6 @@ export class StoryRoom {
       if (this.room.open) return;
       this.closeDialogue(false);
       this.room.classList.remove('story-room-sidebar');
-      reflectStoryLamp(this.lamp, false, false);
       this.actions.onCafeNoticeChange?.();
       this.guestActions.replaceChildren();
       this.reading.hidden = true;
@@ -118,7 +113,12 @@ export class StoryRoom {
         selection?.addRange(focus.range);
       }
     };
-    root.append(this.lamp, this.room);
+    root.append(this.room, this.lamp);
+  }
+
+  close(): void {
+    this.editorFocus = undefined;
+    if (this.room.open) this.room.close();
   }
 
   destroy(): void {
@@ -128,7 +128,7 @@ export class StoryRoom {
   }
 
   async open(): Promise<void> {
-    if (this.room.open) return;
+    if (this.room.open || this.actions.beforeOpen?.() === false) return;
     const attempt = ++this.openAttempt;
     const previousCafe = this.cafeConversation;
     this.editorFocus ??= captureEditorFocus();
@@ -139,7 +139,6 @@ export class StoryRoom {
       this.room.classList.remove('story-room-sidebar');
       this.room.showModal();
     }
-    reflectStoryLamp(this.lamp, true, this.cafeNoticeUnread);
     this.closeRoom.focus({ preventScroll: true });
     this.scene.replaceChildren();
     this.guestActions.replaceChildren();
@@ -318,8 +317,7 @@ export class StoryRoom {
   }
 
   setCafeNotice(unread: boolean): void {
-    this.cafeNoticeUnread = unread;
-    reflectStoryLamp(this.lamp, this.room.open, unread);
+    reflectStoryLamp(this.lamp, unread);
   }
 
   private addReadingNote(text: string): void {

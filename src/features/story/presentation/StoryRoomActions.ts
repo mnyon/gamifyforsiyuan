@@ -10,6 +10,7 @@ import type { CafeReply } from '../application/CafeReply.js';
 import type { StoryConversation, StoryGuest } from '../application/StoryContent.js';
 import type { CafePresence } from '../domain/ReadingPresence.js';
 export interface StoryRoomActions {
+  beforeOpen?: () => boolean;
   weather?: () => string;
   inspiration?: import('../application/CafeDirector.js').CafeInspiration;
   cafeJournal?: CafeJournalStore;

@@ -13,6 +13,9 @@
   filter: drop-shadow(0 4px 9px #130d16b8);
   transition: filter 220ms ease;
 }
+.story-room[open] + .story-lamp {
+  display: none;
+}
 .story-lamp-icon {
   display: block;
   width: 100%;

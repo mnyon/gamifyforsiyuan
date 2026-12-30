@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { CafeFixture } from './fixture.js';
+import { type CafeFixture, openHabiticaPanel } from './fixture.js';
 
 export async function verifyStoryCorrection({
   page,
@@ -57,6 +57,7 @@ export async function verifyStoryPackAndKeepsake({
   room,
   remount,
 }: CafeFixture): Promise<void> {
+  await openHabiticaPanel(page);
   await page.getByRole('button', { name: '连接设置' }).click();
   const shelf = page.locator('.pack-shelf');
   await shelf.locator('summary').click();
@@ -98,6 +99,7 @@ export async function verifyStoryPackAndKeepsake({
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await room.getByText('两座桥之间有一条河。').waitFor();
   await room.getByRole('button', { name: '出门' }).click();
+  await openHabiticaPanel(page);
   await page.getByRole('button', { name: '连接设置' }).click();
   await shelf.locator('summary').first().click();
   await shelf.getByRole('button', { name: '停用' }).click();
@@ -111,6 +113,7 @@ export async function verifyStoryPackAndKeepsake({
   await room.locator('.window-journal').getByText('两座桥之间有一条河。').waitFor();
   await room.screenshot({ path: path.join(previewDirectory, 'cafe-keepsake.png') });
   await room.getByRole('button', { name: '出门' }).click();
+  await openHabiticaPanel(page);
   await page.locator('.map-toggle').click();
   await page.getByRole('button', { name: '世界志', exact: true }).click();
   await page.locator('.travel-notes summary').click();

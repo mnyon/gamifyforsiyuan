@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { type CafeFixture, type ReadingCafeWindow, verifyGirlPortrait } from './fixture.js';
+import {
+  type CafeFixture,
+  type ReadingCafeWindow,
+  openHabiticaPanel,
+  verifyGirlPortrait,
+} from './fixture.js';
 
 export async function verifyUnreadNotice({
   page,
@@ -13,6 +18,8 @@ export async function verifyUnreadNotice({
   // A real browser edit lights the lamp; opening her corner reads it once.
   await remount('verify-reading-cafe-notice');
   await setPresence(presence());
+  const closeCard = page.getByRole('button', { name: '收起卡片' });
+  await closeCard.click();
   await page.evaluate(() => {
     const editor = document.createElement('div');
     editor.id = 'notice-test-editor';
@@ -40,30 +47,28 @@ export async function verifyUnreadNotice({
         .evaluate((node) => getComputedStyle(node).opacity),
     ) > 0.5,
   );
-  assert.equal(
-    await page
-      .locator('.cafe-entry')
-      .evaluate((node) => node.classList.contains('cafe-entry--notice')),
-    true,
-  );
+  await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-notice.png') });
+  await openHabiticaPanel(page);
+  assert.equal(await page.locator('.story-lamp').isVisible(), false);
   const cafeEntry = page.getByRole('button', { name: /去咖啡屋.*她有话想说/ });
   await cafeEntry.screenshot({ path: path.join(previewDirectory, 'cafe-entry-notice.png') });
-  await page.screenshot({ path: path.join(previewDirectory, 'story-lamp-notice.png') });
-  await page.getByRole('button', { name: '去咖啡屋' }).click();
+  await closeCard.click();
+  await noticeLamp.click();
   await room.getByText('刚才那一页又长了一截。我的咖啡还没凉呢。').waitFor();
   assert.equal(
     await room.locator('.cafe-echo-girl').first().textContent(),
     '刚才那一页又长了一截。我的咖啡还没凉呢。',
   );
   await room.getByRole('button', { name: '出门' }).click();
+  await page.getByRole('button', { name: '进入咖啡屋' }).waitFor();
   assert.equal(
     await page
       .locator('.cafe-entry')
       .evaluate((node) => node.classList.contains('cafe-entry--notice')),
     false,
   );
-  assert.equal(await page.getByRole('button', { name: '进入咖啡屋' }).count(), 1);
   assert.equal(await page.getByRole('button', { name: '她有事想说' }).count(), 0);
+  await openHabiticaPanel(page);
   assert.equal(await cafeEntry.count(), 0);
   assert.equal(await page.getByRole('button', { name: /去咖啡屋.*窗边留了座/ }).isVisible(), true);
   await page.locator('#notice-test-editor').evaluate((editor) => editor.remove());

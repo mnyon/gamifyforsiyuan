@@ -205,6 +205,7 @@ export async function mountMapHost(page: Page, code: string) {
       }
       Object.assign(window, {
         __mapView: openView(),
+        __openHabiticaPanel: () => view?.open(),
         __remountMapView: openView,
         __refreshSky: (hour?: number) =>
           view?.sky.refresh(hour === undefined ? new Date() : new Date(2026, 11, 16, hour)),

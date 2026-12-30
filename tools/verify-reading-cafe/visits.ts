@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import type { CafeFixture, ReadingCafeWindow } from './fixture.js';
+import { type CafeFixture, type ReadingCafeWindow, openHabiticaPanel } from './fixture.js';
 
 export async function verifyReturnVisits({
   page,
@@ -81,7 +81,8 @@ export async function verifyDelayedVisit({
     );
   await openCafe.click();
   await waitForLoad(1);
-  await room.getByRole('button', { name: '出门' }).click();
+  await openHabiticaPanel(page);
+  assert.equal(await room.isVisible(), false);
   await openCafe.click();
   await waitForLoad(2);
   const currentCue = echo.getByText('她注意到你翻开了她在地图上推荐的那一页。');

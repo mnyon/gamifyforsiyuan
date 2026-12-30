@@ -208,6 +208,10 @@ export class GamifyView {
     );
     if (story) {
       this.storyRoom = new StoryRoom(this.root, story, {
+        beforeOpen: () => {
+          if (!this.card.hidden) this.close();
+          return Boolean(this.card.hidden);
+        },
         weather: () => this.sky.weather,
         inspiration,
         cafeJournal,
@@ -299,6 +303,7 @@ export class GamifyView {
     required(this.root, '.map-panel').hidden = !mapOpen;
   }
   open(opener?: HTMLElement) {
+    this.storyRoom?.close();
     this.opener = opener;
     this.card.hidden = false;
     this.chat.setOpen(true);

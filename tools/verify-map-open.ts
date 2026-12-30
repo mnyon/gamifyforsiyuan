@@ -11,6 +11,7 @@ import { verifyMapReadingRoute } from './verify-map-reading-route.js';
 import { verifyMapEvolution } from './verify-map-evolution.js';
 import { verifyIslandAtlas, verifyMapAtlas } from './verify-map-atlas.js';
 import { verifyReadingCafe } from './verify-reading-cafe.js';
+import { openHabiticaPanel } from './verify-reading-cafe/fixture.js';
 import { verifyReadingMap, verifyGuidedRoute } from './verify-reading-map.js';
 import { verifyConnectionOnboarding } from './verify-connection-onboarding.js';
 import { verifyEmptyLibrary, verifySingleNoteLibrary } from './verify-story-small-library.js';
@@ -84,6 +85,7 @@ try {
   });
   await page.locator('.map-panel [data-close]').click();
   await verifyReadingCafe(page, pages[0], path.join(root, 'dist/dev'));
+  await openHabiticaPanel(page);
   await verifyReadingMap(page, path.join(root, 'dist/dev'));
   const mapLog = await page.evaluate(
     () => (window as unknown as { __gamifyMapLog?: string[] }).__gamifyMapLog?.join('\n') ?? '',
