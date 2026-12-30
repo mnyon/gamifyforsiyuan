@@ -7,6 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { pixelCharacters } from '../src/features/story/application/PixelCharacters.js';
 import { pixelGlyphRole, type PixelPalette } from '../src/features/story/domain/PixelCharacter.js';
 
@@ -141,28 +142,48 @@ function suggestFill(
 
 export function applyFix(file: string, edits: readonly Edit[]): number {
   const source = fs.readFileSync(file, 'utf8');
-  const lines = source.split('\n');
-  let applied = 0;
+  const matrixFiles = new Map<string, string[]>();
+  const root = source.split('\n');
+  // Resolve only explicitly imported parts of the production portrait.
+  // Validate every edit before writing any changed file.
   for (const edit of edits) {
-    const key = new RegExp(`^\\s*['"]?${edit.part}['"]?\\s*:\\s*\\[`);
-    const start = lines.findIndex((line) => key.test(line));
-    if (start < 0) throw new Error(`找不到部件 ${edit.part}`);
+    if (
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(edit.part) ||
+      !Number.isSafeInteger(edit.x) ||
+      !Number.isSafeInteger(edit.y) ||
+      edit.x < 0 ||
+      edit.y < 0
+    )
+      throw new Error('无效的部件或像素坐标');
+    const split =
+      path.basename(file) === 'cafeRegularV2.ts' &&
+      source.includes("from './cafeRegularV2/" + edit.part + ".js'");
+    const target = split ? path.join(path.dirname(file), 'cafeRegularV2', edit.part + '.ts') : file;
+    const lines =
+      matrixFiles.get(target) ?? (split ? fs.readFileSync(target, 'utf8').split('\n') : root);
+    matrixFiles.set(target, lines);
+    const start = lines.findIndex(
+      (line) => line.match(/^\s*['"]?([a-z0-9-]+)['"]?\s*:\s*\[/)?.[1] === edit.part,
+    );
+    if (start < 0) throw new Error('找不到部件 ' + edit.part);
+    const end = lines.findIndex((line, i) => i > start && /^\s*\]/.test(line));
+    if (end < 0 || start + 1 + edit.y >= end) throw new Error('像素行越界');
     const rowLine = start + 1 + edit.y;
     const row = lines[rowLine];
     const match = row?.match(/^(\s*')(.*)(',?)$/);
     if (!match) throw new Error(`部件 ${edit.part} 第 ${edit.y} 行不是矩阵行`);
     const glyphs = match[2]!;
     if (edit.x >= glyphs.length) throw new Error(`部件 ${edit.part} 第 ${edit.y} 行越界`);
-    if (!pixelGlyphRole(edit.glyph)) throw new Error(`未知字符 ${edit.glyph}`);
+    if (typeof edit.glyph !== 'string' || edit.glyph.length !== 1 || !pixelGlyphRole(edit.glyph))
+      throw new Error(`未知字符 ${edit.glyph}`);
     lines[rowLine] =
       match[1]! + glyphs.slice(0, edit.x) + edit.glyph + glyphs.slice(edit.x + 1) + match[3]!;
-    applied++;
   }
-  fs.writeFileSync(file, lines.join('\n'), 'utf8');
-  return applied;
+  for (const [target, lines] of matrixFiles) fs.writeFileSync(target, lines.join('\n'), 'utf8');
+  return edits.length;
 }
 
-if (import.meta.main) {
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const argv = process.argv.slice(2);
   const value = (key: string): string | undefined => {
     const index = argv.indexOf(`--${key}`);

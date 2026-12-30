@@ -22,16 +22,18 @@
 
 部署前按[部署说明](development.md#直接部署到思源插件目录)检查目标与清理范围。`--dry-run` 使用已有构建。要部署同一份文件，核对后使用 `--no-build`。
 
-## 拆分计划
+## 已拆分的维护入口
 
-用 `npm run check:size` 复查超限清单。规模仅提示，优先处理频繁修改且承担多种职责的文件。每次提取一组行为，保留原入口和回归测试。
+- [冒险面板](../tools/verify-adventure.ts)、[地图](../tools/verify-map-open.ts)和[阅读咖啡屋](../tools/verify-reading-cafe.ts)保留验证顺序。对应的同名目录分别维护虚构环境与场景断言。
+- [宿主导航](../src/plugin/navigation.ts)负责桌面停靠栏、移动端顶栏和设置入口。[反馈资源](../src/presentation/FeedbackResources.ts)管理视图音频与定时器。
+- [来访记忆](../src/features/story/application/CafeVisitMemory.ts)管理阅读摘录和许可，[开场选择](../src/features/story/application/CafeVisitOpening.ts)组织开场内容。`CafeChat.ts` 保留来访流程和记录顺序。
+- [生产立绘部件](../src/features/story/application/characters/cafeRegularV2/)按头像、底图、表情和眨眼分别维护。改动后检查 `npm run art:audit`、`npm run verify:character`、`npm run verify:story` 和 `npm run verify:map`。
+
+## 后续拆分计划
+
+用 `npm run check:size` 复查超限清单。规模仅提示。每次提取一组行为，保留原入口和回归测试。
 
 | 文件 | 下次修改时优先提取 | 验证 |
 | --- | --- | --- |
-| `tools/verify-adventure.ts` | 素材拦截与虚构账户准备，再分离技能、商店和委托场景 | `npm run verify:adventure:offline` 与原画专项 |
-| `tools/verify-reading-cafe.ts`、`tools/verify-map-open.ts` | 阅读邀约、记忆与通知场景，独立维护模拟 SQL 和地图装配 | `npm run verify:map` |
-| `CafeChat.ts` | 来访编排、记忆许可、回应选择 | `npm run test:unit -- tests/cafe-chat.test.ts` |
-| `GamifyView.ts`、`src/plugin/main.ts` | 声音与反馈资源生命周期、视图装配和宿主事件绑定 | 插件生命周期测试、活动与冒险面板专项 |
 | `Wardrobe.ts`、`NoteAtlasCollector.ts`、`SvgMapDrawingRenderer.ts` | 分别提取试穿投影、采集分页和绘制图层 | 冒险面板与地图专项 |
 | `cafe-chat`、`cafe-notice`、`guild-round`、`plugin-lifecycle`、`storage` 测试和 `adventure-fixture.ts` | 按场景拆测试，按数据类型拆虚构样本 | `npm test` |
-| `cafeRegularV2.ts` | 像素矩阵单独审阅，后续随部件更新拆分 | `npm run verify:character` |

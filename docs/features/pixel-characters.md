@@ -22,7 +22,8 @@ Habitica 角色面板里的官方远程图层属于玩家账户外观，不在�
 | `src/features/story/application/PixelCharacters.ts` | 代码角色注册表，按角色、姿势、表情编译立绘或头像 |
 | `src/features/story/application/PixelBackgrounds.ts` | 代码背景注册表，按编号编译整幅背景 |
 | `src/features/story/application/backgrounds/cafeNight.ts` | 雨夜咖啡屋背景矩阵（转换器生成，480×270、56 色） |
-| `src/features/story/application/characters/cafeRegularV2.ts` | 少女的生产立绘：192×208 高精度矩阵、六个表情、眨眼与头像（转换器生成） |
+| `src/features/story/application/characters/cafeRegularV2.ts` | 生产角色注册、56 色调色板、姿势与表情配置 |
+| [cafeRegularV2 部件目录](../../src/features/story/application/characters/cafeRegularV2/) | 192×208 立绘、六个表情、眨眼与 32×32 头像 |
 | `src/features/story/application/characters/cafeRegular.ts` | 旧 v1 窗边常客装配，仅保留在预览页作对照，不再进入默认故事 |
 | `src/features/story/application/characters/cafeRegularPalette.ts` | 少女的调色板：粉色主色、绿色点缀 |
 | `src/features/story/application/characters/cafeRegularPortrait*.ts` | 坐姿立绘的部件矩阵分组（椅子、头发、服装、手臂、书等） |
@@ -83,11 +84,13 @@ npm run character:preview
 
 ```sh
 npm run art:convert -- --input .local/art-references/explorations/candidate-06-cat-ribbon.png \
-  --out src/features/story/application/characters/cafeRegularV2.ts \
+  --out .local/art-references/cafeRegularV2Draft.ts \
   --width 192 --height 208 --colors 56 --avatar-size 32 --avatar-crop 0.51,0.39,0.72 \
   --face-rect 0.31,0.24,0.42,0.36 \
   --expressions "quiet=<母版.png>,smiling=<微笑.png>,..." --blink <闭眼.png>
 ```
+
+转换器输出单文件草稿。审阅后将选定部件更新到同名目录，保留生产注册文件。修像素时，`--file` 可指定 `cafeRegularV2.ts` 或单独的部件文件。批量编辑先校验全部坐标和色位，再写入涉及的部件。
 
 转换器使用本机 Chrome 解码位图并做背景移除与高质量降采样，再在 Node 中做确定性的加权调色板量化；输出只保留透明像素与 56 个代码内色阶。基础 `portrait` 层在五官区域留空，各表情只保存该矩形内的 `face-<表情>` 覆盖部件，因此换表情、眨眼和呼吸不需要复制整张立绘。画风、角色设定与验收清单见 `.codex/skills/pixel-character-art/SKILL.md`。
 
