@@ -20,7 +20,7 @@ import type { BlockEdit, TaskRow } from '../features/progress/domain/types.js';
 import type { ActivityLedgerSnapshot } from '../features/progress/domain/ActivityLedger.js';
 import type { FeedbackContext, ViewOptions } from '../presentation/types.js';
 import { required } from '../presentation/elements.js';
-import { Plugin, toggleRightDock } from 'siyuan';
+import { Plugin } from 'siyuan';
 import { ProgressWriter } from '../features/progress/application/persistence.js';
 import { LocalCredentialsRepository } from '../features/connection/adapters/LocalCredentialsRepository.js';
 import { GamifyView } from '../presentation/GamifyView.js';
@@ -33,7 +33,7 @@ import {
   applyMobileTaskQuirk,
   openSiYuanBlock,
 } from './platform.js';
-import { HABITICA_ICON } from '../presentation/icon.js';
+import { registerNavigation } from './navigation.js';
 import { CoinSkinPreferences } from '../presentation/coin-skins/CoinSkinPreferences.js';
 import { TodoProgress } from '../features/progress/domain/TodoProgress.js';
 import { ActivityProgress } from '../features/progress/domain/ActivityProgress.js';
@@ -297,56 +297,7 @@ export default class GamifyForSiYuan extends Plugin {
     if (this.isMobile) this.mobileTaskStyle = applyMobileTaskQuirk();
     this.message = '';
     this.status = 'offline';
-    this.addIcons(
-      HABITICA_ICON.replace('<svg ', '<symbol id="iconGamifyHabitica" ').replace(
-        '</svg>',
-        '</symbol>',
-      ),
-    );
-    if (!this.isMobile) {
-      this.dockClick = (event) => {
-        const entry = (event.target instanceof Element ? event.target : null)?.closest<HTMLElement>(
-          '.dock__item',
-        );
-        if (entry?.getAttribute('data-type') !== this.name + 'companion' || event.button > 0)
-          return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (this.view.card.hidden) this.open(entry);
-        else this.view.close();
-      };
-      document.addEventListener('click', this.dockClick, true);
-      const plugin = this;
-      this.addDock({
-        type: 'companion',
-        config: {
-          position: 'RightBottom',
-          size: { width: 0, height: 0 },
-          icon: 'iconGamifyHabitica',
-          title: 'Gamify for SiYuan',
-          show: false,
-        },
-        data: {},
-        init() {
-          queueMicrotask(() => {
-            if (!plugin.disposed) toggleRightDock(false);
-          });
-        },
-      });
-    } else {
-      this.addTopBar({
-        icon: 'iconGamifyHabitica',
-        title: 'Gamify for SiYuan',
-        position: 'right',
-        callback: () => this.open(),
-      });
-    }
-    this.setting = {
-      open: () => {
-        this.open();
-        this.view.settings(true);
-      },
-    };
+    registerNavigation(this);
     // One writer per local workspace/browser profile. Other windows only display.
     this.lockAbort = new AbortController();
     if (supportsWebLocks()) {

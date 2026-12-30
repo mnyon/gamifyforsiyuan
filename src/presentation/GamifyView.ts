@@ -41,6 +41,7 @@ const MAP_ART = `<svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="cr
 
 import { editingApproach } from '../features/progress/domain/ActivityProgress.js';
 import { CaretLight } from './CaretLight.js';
+import { FeedbackResources } from './FeedbackResources.js';
 import { RewardEffects } from './RewardEffects.js';
 import { SceneFeedback } from './SceneFeedback.js';
 import { FLOW_DISCLOSURE, SilkWaves } from './flow/SilkWaves.js';
@@ -80,15 +81,13 @@ export class GamifyView {
   scene: SceneFeedback;
   chat: PetChat;
   sky: SceneSky;
-  effectTimers: Set<number>;
+  private readonly resources = new FeedbackResources();
   outside: (event: PointerEvent) => void;
   escape: (event: KeyboardEvent) => void;
   soundEnabled = true;
   isSettings = false;
   testMode = false;
   destroyed = false;
-  audio?: AudioContext;
-  lastSound = 0;
   opener?: HTMLElement;
   private readonly storyRoom?: StoryRoom;
   avatarKey: string | null = null;
@@ -141,7 +140,6 @@ export class GamifyView {
       </section><div class="toast" role="status" hidden>${STAR_ICON}<span></span></div><div class="particles" aria-hidden="true"></div><div class="line-effects" aria-hidden="true"></div><div class="announcer" role="status"></div>`;
     this.caret = new CaretLight(this);
     this.effects = new RewardEffects(this);
-    this.effectTimers = new Set();
     this.chat = new PetChat(this);
     this.sky = new SceneSky(this, landscapeScope);
     document.body.append(this.host);
@@ -356,65 +354,17 @@ export class GamifyView {
     }
     this.adventure.update({ user, testMode, ...adventure });
   }
-  async unlockSound() {
-    try {
-      const Audio =
-        globalThis.AudioContext ||
-        (globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext;
-      if (Audio) {
-        this.audio ||= new Audio();
-        if (this.audio.state === 'suspended') await this.audio.resume();
-      }
-    } catch {
-      /* Audio is optional. */
-    }
+  get audio() {
+    return this.resources.audio;
+  }
+  unlockSound() {
+    return this.resources.unlockSound();
   }
   chime(celebrate: boolean) {
-    if (
-      !this.soundEnabled ||
-      !this.audio ||
-      this.audio.state !== 'running' ||
-      Date.now() - (this.lastSound || 0) < 350
-    )
-      return;
-    this.lastSound = Date.now();
-    (celebrate ? [659.25, 830.61, 987.77, 1318.51] : [880, 1318.51]).forEach((frequency, i) => {
-      const start = this.audio!.currentTime + i * 0.065,
-        oscillator = this.audio!.createOscillator(),
-        gain = this.audio!.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(0.055, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.32);
-      oscillator.connect(gain);
-      gain.connect(this.audio!.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.35);
-    });
-    if (celebrate)
-      [1568, 2093, 2637].forEach((frequency, i) => {
-        const start = this.audio!.currentTime + 0.42 + i * 0.09;
-        const tone = this.audio!.createOscillator(),
-          gain = this.audio!.createGain();
-        tone.type = 'triangle';
-        tone.frequency.value = frequency;
-        gain.gain.setValueAtTime(0, start);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
-        tone.connect(gain);
-        gain.connect(this.audio!.destination);
-        tone.start(start);
-        tone.stop(start + 0.18);
-      });
+    this.resources.chime(celebrate, this.soundEnabled);
   }
   later(callback: () => void, delay: number) {
-    const timer = window.setTimeout(() => {
-      this.effectTimers.delete(timer);
-      callback();
-    }, delay);
-    this.effectTimers.add(timer);
-    return timer;
+    return this.resources.later(callback, delay);
   }
   // Stable delegating surface. Previews may override these methods; internal
   // subsystems call them through the host so overrides keep taking effect.
@@ -492,8 +442,7 @@ export class GamifyView {
     this.caret.nativeCaretStyle?.remove();
     this.effects.destroy();
     this.flow.destroy();
-    for (const timer of this.effectTimers) clearTimeout(timer);
-    this.audio?.close();
+    this.resources.destroy();
     document.removeEventListener('pointerdown', this.outside);
     document.removeEventListener('keydown', this.escape);
     this.host.remove();
