@@ -171,11 +171,25 @@ test('local preferences default to on and fall back safely when corrupt', async 
   const store = storage();
   const preferences = new LocalCafePreferences('workspace', store);
   assert.deepEqual(preferences.read(), {
+    richReplyEnabled: false,
     replyEnabled: true,
     shareMemory: true,
     shareReadingWindow: true,
     developerTools: false,
   });
+  store.data.set(
+    'workspace:cafe-preferences',
+    JSON.stringify({
+      version: 1,
+      replyEnabled: true,
+      shareMemory: true,
+      shareReadingWindow: true,
+      developerTools: false,
+    }),
+  );
+  assert.equal(preferences.read().richReplyEnabled, false);
+  await preferences.update((current) => ({ ...current, richReplyEnabled: true }));
+  assert.equal(preferences.read().richReplyEnabled, true);
   await preferences.update((current) => ({ ...current, replyEnabled: false }));
   assert.equal(preferences.read().replyEnabled, false);
   store.data.set('workspace:cafe-preferences', '{not json');

@@ -190,6 +190,13 @@ type DiagnosticEventBase =
       kind?: DiagnosticErrorKind;
     }
   | {
+      event: 'cafe.richReplyFailed';
+      moment: 'first-visit' | 'reunion' | 'recall' | 'opened-page' | 'recent-writing';
+      kind: DiagnosticErrorKind;
+      durationMs: number;
+      status?: number;
+    }
+  | {
       event: 'connection.state';
       status: string;
       online: boolean;

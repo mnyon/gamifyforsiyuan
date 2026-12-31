@@ -38,6 +38,28 @@ export async function mountMapHost(page: Page, code: string) {
       let pendingCafeLoads: ((value: CafePresence) => void)[] | undefined;
       let failReadingConsumption = false;
       let readingMapPresences: ReadingPresenceState['map'] = {};
+      let cafeAiConfig = { baseUrl: '', model: '', apiKey: '' };
+      let cafeAiReplyText = '雨声让我想起你写下的那一行。';
+      let cafeAiReplyExpression: 'quiet' | 'smiling' | 'shy-blush' | 'surprised' | 'looking-room' =
+        'shy-blush';
+      let cafeAiFailure: {
+        kind: 'http' | 'network' | 'schema' | 'timeout';
+        status?: number;
+      } | null = null;
+      let cafeAiQuotaAllowed = true;
+      let cafeAiReplyBlocked = false;
+      let cafeAiLastTurn: unknown = null;
+      let cafeAiLastTest: unknown = null;
+      const cafeAiCalls = { reply: 0, test: 0, quota: 0 };
+      const cafeAiReplyWaiters: (() => void)[] = [];
+      const releaseCafeAiReply = () => {
+        cafeAiReplyBlocked = false;
+        for (const resolve of cafeAiReplyWaiters.splice(0)) resolve();
+      };
+      const awaitCafeAiReply = async () => {
+        if (!cafeAiReplyBlocked) return;
+        await new Promise<void>((resolve) => cafeAiReplyWaiters.push(resolve));
+      };
       const fakeReadingDirector = {
         async resolveMap(pageIds?: readonly string[]): Promise<ReadingPresenceState> {
           const current = readingMapPresences['cafe-regular'];
@@ -120,6 +142,39 @@ export async function mountMapHost(page: Page, code: string) {
           version: '0.11.0',
           testMode: true,
         });
+        const cafeAi = {
+          config: {
+            read: async () => ({ ...cafeAiConfig }),
+            write: async (value: { baseUrl: string; model: string; apiKey: string }) => {
+              cafeAiConfig = { ...value };
+            },
+          },
+          connection: {
+            test: async (value: { baseUrl: string; model: string; apiKey: string }) => {
+              cafeAiCalls.test++;
+              cafeAiLastTest = { ...value };
+              if (value.apiKey === 'reject-key') throw new lib.CafeModelRequestError('http', 401);
+            },
+          },
+          reply: {
+            ready: async () =>
+              Boolean(cafeAiConfig.baseUrl && cafeAiConfig.model && cafeAiConfig.apiKey),
+            reply: async (turn: unknown) => {
+              cafeAiCalls.reply++;
+              cafeAiLastTurn = turn;
+              await awaitCafeAiReply();
+              if (cafeAiFailure)
+                throw new lib.CafeModelRequestError(cafeAiFailure.kind, cafeAiFailure.status);
+              return { reply: cafeAiReplyText, expression: cafeAiReplyExpression };
+            },
+          },
+          quota: {
+            consume: async () => {
+              cafeAiCalls.quota++;
+              return cafeAiQuotaAllowed;
+            },
+          },
+        };
         return new lib.GamifyView({
           css: lib.PLUGIN_CSS,
           coinSkinPreferences: new lib.CoinSkinPreferences('gamify-for-siyuan', 'verify-map'),
@@ -131,6 +186,7 @@ export async function mountMapHost(page: Page, code: string) {
           cafeMemory,
           cafeReactionLog,
           cafePreferences,
+          cafeAi,
           cafeNotice,
           cafePageReader,
           cafeReadingWindow: () => Object.keys(cafePages),
@@ -227,6 +283,33 @@ export async function mountMapHost(page: Page, code: string) {
         __setReadingMapPresences: (value: ReadingPresenceState['map']) =>
           (readingMapPresences = value),
         __mapLayout: () => layout,
+        __setCafeAiReply: (
+          text: string,
+          expression:
+            'quiet' | 'smiling' | 'shy-blush' | 'surprised' | 'looking-room' = 'shy-blush',
+        ) => {
+          cafeAiReplyText = text;
+          cafeAiReplyExpression = expression;
+        },
+        __setCafeAiFailure: (
+          value: { kind: 'http' | 'network' | 'schema' | 'timeout'; status?: number } | null,
+        ) => {
+          cafeAiFailure = value;
+        },
+        __setCafeAiQuota: (allowed: boolean) => {
+          cafeAiQuotaAllowed = allowed;
+        },
+        __deferCafeAiReply: (enabled: boolean) => {
+          if (enabled) cafeAiReplyBlocked = true;
+          else releaseCafeAiReply();
+        },
+        __releaseCafeAiReply: releaseCafeAiReply,
+        __cafeAiState: () => ({
+          calls: { ...cafeAiCalls },
+          config: { ...cafeAiConfig },
+          lastTurn: cafeAiLastTurn,
+          lastTest: cafeAiLastTest,
+        }),
       });
     },
     { code },

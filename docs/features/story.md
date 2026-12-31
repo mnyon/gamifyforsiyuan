@@ -39,6 +39,10 @@
 
 **模型边界。** 正式插件默认关闭实时模型调用。保留编辑模型适配器及虚构数据测试，进店、地图邀约和本地故事都不需要网络推理。
 
+**丰富回应 API（实验）。** 连接设置页的 Habitica 凭据下方提供 Base URL、模型名称和 API Key，以及独立的「保存配置」「测试连接」按钮。三项配置明文保存在工作空间的 `/data/storage/petal/gamify-for-siyuan/cafe-ai.json`，随工作空间同步。API Key 使用密码输入框，不进入诊断、日志或咖啡屋导出。测试连接只发送固定短提示，不含记忆、页面或笔记，也不占用每日生成额度。
+
+「咖啡屋记录」中的「请她用更丰富的话回应（实验）」默认关闭。开启后，只对初遇、重逢、回忆、地图页已读和近期写作五类本地开场调用一次非流式 OpenAI-compatible Chat Completions 接口；30 分钟内重进、未读修订纸条和编年史故事不调用。请求经思源 `/api/network/forwardProxy` 转发。界面先显示本地动作、表情和短句，成功后原位替换为模型的 1–3 句对白和表情，保留本地动作，不写入模型返回的新记忆。每台设备每个本地日期最多发出 8 次咖啡屋生成请求，测试连接不计入。失败、配置不完整或转发不可用时保留本地台词，不弹出错误，只记录脱敏诊断。
+
 **主动开场。** 初见、时段问候、旧话回忆和地图读后感由 `src/features/story/domain/CafeVoice.ts` 提供。地图邀约带回打开时间和缘由，已回应的邀约不会持续占据下次开场。已有未读修订提醒时不再加第二句。普通重逢间隔不到 30 分钟时只保留动作，最近写作提示 6 小时内不重复。
 
 **记忆。** 来访记录和读到的页面会生成结构化记忆条目
@@ -83,6 +87,7 @@
 
 - `Story.ts` 使用 `defaultStory.json` 投影咖啡屋场景、少女头像和编辑器交谈。
   `ParseStoryContent.ts` 校验台词、分支、素材与场景引用。
+- `SiYuanOpenAiCompatibleCafeReply.ts` 经思源转发接口调用 OpenAI-compatible Chat Completions。`CafeAiSettings.ts` 管理同步配置和连接测试，`LocalCafeReplyQuota.ts` 限制每台设备的每日生成次数。
 - `StoryRoom.ts` 管理场景和焦点。`CafeConversation.ts` 和 `CafeEchoStream.ts`
   渲染当前一幕。[WindowJournal.ts](../../src/features/story/application/WindowJournal.ts) 选出手记摘录，[WindowBook.ts](../../src/features/story/presentation/WindowBook.ts) 负责翻页。
 - `StoryProgress.ts` 登记已完成的交谈。当前故事进度保存在工作空间的

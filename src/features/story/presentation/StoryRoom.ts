@@ -272,6 +272,9 @@ export class StoryRoom {
           pages: this.actions.cafePageReader,
           readingWindow: this.actions.cafeReadingWindow,
           reply: this.actions.cafeReply,
+          richReply: this.actions.cafeAi?.reply,
+          replyQuota: this.actions.cafeAi?.quota,
+          onRichReplyFailed: this.actions.cafeAi?.onReplyFailed,
           notice: this.actions.cafeNotice,
         },
         (sprite) => {

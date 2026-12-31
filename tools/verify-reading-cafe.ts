@@ -15,6 +15,7 @@ import {
   verifyReadingHistoryAndPrivacy,
 } from './verify-reading-cafe/memory.js';
 import { verifyUnreadNotice, verifyLiveNotice } from './verify-reading-cafe/notices.js';
+import { verifyRichReplyApi } from './verify-reading-cafe/rich-reply.js';
 import {
   verifyStoryCorrection,
   verifyStoryPackAndKeepsake,
@@ -42,5 +43,6 @@ export async function verifyReadingCafe(
   await verifyStoryPackAndKeepsake(cafe);
   await verifyVisitWithoutReadingItem(cafe);
   await verifyDelayedVisit(cafe);
+  await verifyRichReplyApi(cafe);
   await cafe.setPresence(null);
 }

@@ -11,6 +11,19 @@ export interface ReadingCafeWindow {
   __deferCafeLoads(enabled: boolean): void;
   __pendingCafeLoadCount(): number;
   __resolveCafeLoad(index: number, value: CafePresence): void;
+  __setCafeAiReply(text: string, expression?: string): void;
+  __setCafeAiFailure(
+    value: { kind: 'http' | 'network' | 'schema' | 'timeout'; status?: number } | null,
+  ): void;
+  __setCafeAiQuota(allowed: boolean): void;
+  __deferCafeAiReply(enabled: boolean): void;
+  __releaseCafeAiReply(): void;
+  __cafeAiState(): {
+    calls: { reply: number; test: number; quota: number };
+    config: { baseUrl: string; model: string; apiKey: string };
+    lastTurn: unknown;
+    lastTest: unknown;
+  };
   __gamifyCafe: {
     summary(): {
       visits: number;
@@ -18,6 +31,7 @@ export interface ReadingCafeWindow {
       memories: number;
       traces: number;
       preferences: {
+        richReplyEnabled?: boolean;
         replyEnabled: boolean;
         shareMemory: boolean;
         shareReadingWindow: boolean;

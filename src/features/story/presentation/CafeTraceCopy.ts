@@ -32,9 +32,15 @@ export function describeCafeTrace(
     const page = pages.find((item) => item.pageId === trace.matchedPageId);
     lines.push(`页面：${page?.title ?? trace.matchedPageId}`);
   } else lines.push('记忆：没有命中');
-  lines.push(`来源：${trace.source === 'model' ? '思源 AI' : '本地统计'}`);
+  const source =
+    trace.source === 'openai-compatible'
+      ? 'OpenAI-compatible API'
+      : trace.source === 'model'
+        ? '思源 AI'
+        : '本地统计';
+  lines.push(`来源：${source}`);
   lines.push(
-    trace.source === 'model'
+    trace.source === 'model' || trace.source === 'openai-compatible'
       ? `回应：${trace.expression} · ${trace.reply ?? ''}${trace.action ? ' · ' + trace.action : ''}`
       : `回应：${trace.expression} · ${trace.emoji}${trace.action ? ' · ' + trace.action : ''}`,
   );

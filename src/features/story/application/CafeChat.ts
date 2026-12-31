@@ -2,7 +2,7 @@ import { CafeVisitMemory } from './CafeVisitMemory.js';
 import { planCafeOpening } from './CafeVisitOpening.js';
 import type { CafeDecision } from './CafeDirector.js';
 import type { CafeMemoryEntry, CafePageExcerpt } from '../domain/CafeMemory.js';
-import { reactToCafeMessage } from '../domain/CafeReaction.js';
+import { reactToCafeMessage, type CafeReaction } from '../domain/CafeReaction.js';
 import { CafeJournalVisit, type CafeEntry, type CafeVisit } from './CafeJournal.js';
 import type {
   CafeChatContext,
@@ -12,7 +12,14 @@ import type {
   CafeSayResult,
   CafeNoticePending,
 } from './CafeChatPorts.js';
-import { buildCafeReplyTurn, type CafeModelReply } from './CafeReply.js';
+import {
+  buildCafeOpeningReplyTurn,
+  buildCafeReplyTurn,
+  CafeModelRequestError,
+  cafeRichOpeningMoments,
+  type CafeModelReply,
+  type CafeRichOpeningMoment,
+} from './CafeReply.js';
 import { createCafeTrace } from './CafeChatTrace.js';
 import { forgetCafeJournal } from './CafeJournalAdmin.js';
 
@@ -22,10 +29,25 @@ export type { CafeChatContext, CafeChatDeps, CafeSayResult } from './CafeChatPor
 
 const sitAction = '她把杯子挪近了些。你们一起听了一会儿窗外的雨。';
 
+interface RichOpeningCandidate {
+  voiceId: string;
+  moment: CafeRichOpeningMoment;
+  action: string;
+  draft: string;
+}
+
+function richOpeningMoment(event: string | undefined): CafeRichOpeningMoment | undefined {
+  const moment = event?.slice('moment:'.length);
+  return (cafeRichOpeningMoments as readonly string[]).includes(moment ?? '')
+    ? (moment as CafeRichOpeningMoment)
+    : undefined;
+}
+
 /** One cafe visit: journal entries, derived memories, statistical reactions and traces. */
 export class CafeChat {
   readonly visitId: string;
   private decision?: CafeDecision;
+  private richOpening?: RichOpeningCandidate;
   private readonly visit: CafeJournalVisit;
   private readonly now: () => number;
   private readonly newId: () => string;
@@ -72,6 +94,7 @@ export class CafeChat {
 
   async start(context: CafeChatContext = {}): Promise<readonly CafeVisit[]> {
     const now = this.now();
+    this.richOpening = undefined;
     await this.memory.refreshPages(this.deps.preferences.read());
     const pending = await this.consumeNotice();
     const preferences = this.deps.preferences.read();
@@ -105,9 +128,59 @@ export class CafeChat {
       if (!pending) this.visits = this.deps.journal.read();
       return this.visits;
     }
-    await this.record(opening.lines, opening.recalledId);
+    const recorded = await this.record(opening.lines, opening.recalledId);
     if (opening.decision) this.decision = opening.decision;
-    else this.recalledId = opening.recalledId;
+    else {
+      this.recalledId = opening.recalledId;
+      if (!pending) this.richOpening = this.richOpeningCandidate(recorded);
+    }
+    return this.visits;
+  }
+
+  async enrichOpening(): Promise<readonly CafeVisit[]> {
+    const candidate = this.richOpening;
+    this.richOpening = undefined;
+    if (!candidate || !this.deps.preferences.read().richReplyEnabled) return this.visits;
+    const replyPort = this.deps.richReply;
+    const quota = this.deps.replyQuota;
+    if (!replyPort || !quota) return this.visits;
+    try {
+      if (!(await replyPort.ready())) return this.visits;
+    } catch {
+      return this.visits;
+    }
+    const now = this.now();
+    try {
+      if (!(await quota.consume(now))) return this.visits;
+    } catch {
+      this.reportRichFailure(candidate.moment, 'unknown', now);
+      return this.visits;
+    }
+    const turn = buildCafeOpeningReplyTurn({
+      moment: candidate.moment,
+      action: candidate.action,
+      draft: candidate.draft,
+      now,
+      entries: this.currentEntries,
+      memories: this.memoryList(),
+      pages: this.pageList(),
+    });
+    const started = this.now();
+    let reply: CafeModelReply;
+    try {
+      reply = await replyPort.reply(turn);
+    } catch (error) {
+      this.reportRichFailure(candidate.moment, error, started);
+      return this.visits;
+    }
+    if (!this.deps.preferences.read().richReplyEnabled) return this.visits;
+    const current = this.currentEntries.find((entry) => entry.id === candidate.voiceId);
+    if (!current || current.event !== 'opening-voice') return this.visits;
+    try {
+      await this.replaceRichOpening(candidate, current, reply);
+    } catch (error) {
+      this.reportRichFailure(candidate.moment, error, started);
+    }
     return this.visits;
   }
 
@@ -158,6 +231,79 @@ export class CafeChat {
     );
     await this.deps.traces.remove(ids);
     return this.visits;
+  }
+
+  private richOpeningCandidate(entries: readonly CafeEntry[]): RichOpeningCandidate | undefined {
+    const voice = entries.find((entry) => entry.kind === 'girl' && entry.event === 'opening-voice');
+    const moment = richOpeningMoment(
+      entries.find((entry) => entry.event?.startsWith('moment:'))?.event,
+    );
+    if (!voice || !moment) return;
+    return {
+      voiceId: voice.id,
+      moment,
+      action: entries.find((entry) => entry.kind === 'action')?.text ?? '',
+      draft: voice.text,
+    };
+  }
+
+  private async replaceRichOpening(
+    candidate: RichOpeningCandidate,
+    current: CafeEntry,
+    reply: CafeModelReply,
+  ): Promise<void> {
+    let updated: readonly CafeVisit[] = this.visits;
+    let replaced = false;
+    await this.deps.journal.update((visits) => {
+      updated = visits.map((visit) => {
+        if (visit.id !== this.visitId) return visit;
+        return {
+          ...visit,
+          entries: visit.entries.map((entry) => {
+            if (entry.id !== candidate.voiceId) return entry;
+            replaced = true;
+            return { ...entry, text: reply.reply, expression: reply.expression };
+          }),
+        };
+      });
+      return updated;
+    });
+    this.visits = updated;
+    if (!replaced) return;
+    await this.memory.replaceOpening(candidate.voiceId, reply.reply);
+    const local: CafeReaction = {
+      expression: current.expression === 'smiling' ? 'smiling' : 'quiet',
+      emoji: '',
+      action: candidate.action,
+      emotion: 'neutral',
+      emotionScore: 0,
+      keywords: [],
+    };
+    await this.deps.traces.append(
+      createCafeTrace({
+        id: this.newId(),
+        visitId: this.visitId,
+        entryId: candidate.voiceId,
+        at: this.now(),
+        text: '主动开场',
+        local,
+        source: 'openai-compatible',
+        expression: reply.expression,
+        emoji: '',
+        reply: reply.reply,
+      }),
+    );
+  }
+
+  private reportRichFailure(moment: CafeRichOpeningMoment, error: unknown, started: number): void {
+    const failure = error instanceof CafeModelRequestError ? error : undefined;
+    const kind = failure && failure.kind !== 'config' ? failure.kind : ('unknown' as const);
+    this.deps.onRichReplyFailed?.({
+      moment,
+      kind,
+      durationMs: Math.max(0, this.now() - started),
+      ...(failure?.status !== undefined && { status: failure.status }),
+    });
   }
 
   async say(text: string): Promise<CafeSayResult> {

@@ -7,6 +7,9 @@ import { LocalCafeMemory } from '../features/story/adapters/LocalCafeMemory.js';
 import { LocalCafeNotice } from '../features/story/adapters/LocalCafeNotice.js';
 import { LocalCafePreferences } from '../features/story/adapters/LocalCafePreferences.js';
 import { LocalCafeReactionLog } from '../features/story/adapters/LocalCafeReactionLog.js';
+import { LocalCafeReplyQuota } from '../features/story/adapters/LocalCafeReplyQuota.js';
+import { SiYuanCafeAiConfig } from '../features/story/adapters/SiYuanCafeAiConfig.js';
+import { SiYuanOpenAiCompatibleCafeReply } from '../adapters/siyuan/SiYuanOpenAiCompatibleCafeReply.js';
 import { CafeMapNarrator } from '../features/story/application/CafeMapNarrator.js';
 import { CafeNoticeTracker } from '../features/story/application/CafeNotice.js';
 import type { CafeJournalStore } from '../features/story/application/CafeJournal.js';
@@ -19,6 +22,7 @@ export interface CafeRuntime {
   memory: LocalCafeMemory;
   reactionLog: LocalCafeReactionLog;
   preferences: LocalCafePreferences;
+  aiConfig: SiYuanCafeAiConfig;
   mapLines: LocalCafeMapLines;
   notice: LocalCafeNotice;
   noticeTracker: CafeNoticeTracker;
@@ -30,6 +34,7 @@ export interface CafeRuntime {
     | 'cafeMemory'
     | 'cafeReactionLog'
     | 'cafePreferences'
+    | 'cafeAi'
     | 'cafePageReader'
     | 'cafeReadingWindow'
     | 'cafeReply'
@@ -40,6 +45,7 @@ export interface CafeRuntime {
 
 export interface CafeRuntimeOptions {
   key: string;
+  workspaceName: string;
   locks?: LockManager;
   storage: Pick<Storage, 'getItem' | 'setItem'>;
   journal?: CafeJournalStore;
@@ -48,6 +54,7 @@ export interface CafeRuntimeOptions {
   readingWindow: import('../features/story/application/CafeChatPorts.js').CafeReadingWindow;
   diagnostics: () => unknown;
   model?: boolean;
+  onRichReplyFailed?: import('../features/story/application/CafeChatPorts.js').CafeAiIntegration['onReplyFailed'];
 }
 
 /** Builds the cafe stores, their view ports and the console-only export API. */
@@ -57,6 +64,9 @@ export function createCafeRuntime(options: CafeRuntimeOptions): CafeRuntime {
   const memory = new LocalCafeMemory(options.key, options.storage, options.locks);
   const reactionLog = new LocalCafeReactionLog(options.key, options.storage, options.locks);
   const preferences = new LocalCafePreferences(options.key, options.storage, options.locks);
+  const aiConfig = new SiYuanCafeAiConfig(options.workspaceName);
+  const openAiReply = new SiYuanOpenAiCompatibleCafeReply(aiConfig);
+  const replyQuota = new LocalCafeReplyQuota(options.key, options.storage, options.locks);
   const mapLines = new LocalCafeMapLines(options.key, options.storage, options.locks);
   const notice = new LocalCafeNotice(options.key, options.storage, options.locks);
   const noticeTracker = new CafeNoticeTracker({
@@ -89,6 +99,7 @@ export function createCafeRuntime(options: CafeRuntimeOptions): CafeRuntime {
     memory,
     reactionLog,
     preferences,
+    aiConfig,
     mapLines,
     notice,
     noticeTracker,
@@ -99,6 +110,13 @@ export function createCafeRuntime(options: CafeRuntimeOptions): CafeRuntime {
       cafeMemory: memory,
       cafeReactionLog: reactionLog,
       cafePreferences: preferences,
+      cafeAi: {
+        config: aiConfig,
+        connection: openAiReply,
+        reply: openAiReply,
+        quota: replyQuota,
+        onReplyFailed: options.onRichReplyFailed,
+      },
       cafePageReader: pageReader,
       cafeReadingWindow: options.readingWindow,
       cafeReply: model ? (turn) => model.reply(turn) : undefined,

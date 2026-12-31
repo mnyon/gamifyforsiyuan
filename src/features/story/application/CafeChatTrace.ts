@@ -9,7 +9,7 @@ export function createCafeTrace(input: {
   at: number;
   text: string;
   local: CafeReaction;
-  source: 'local' | 'model';
+  source: 'local' | 'model' | 'openai-compatible';
   expression: string;
   emoji: string;
   reply?: string;

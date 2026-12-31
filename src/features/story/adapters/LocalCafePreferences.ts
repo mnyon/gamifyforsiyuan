@@ -21,6 +21,10 @@ function parsePreferences(value: unknown): CafePreferences | undefined {
     (value.cadence === 'quiet' || value.cadence === 'natural' || value.cadence === 'lively')
       ? { cadence: value.cadence }
       : {}),
+    richReplyEnabled:
+      'richReplyEnabled' in value && typeof value.richReplyEnabled === 'boolean'
+        ? value.richReplyEnabled
+        : false,
     replyEnabled: value.replyEnabled,
     shareMemory: value.shareMemory,
     shareReadingWindow: value.shareReadingWindow,

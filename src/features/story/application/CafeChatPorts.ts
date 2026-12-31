@@ -1,7 +1,14 @@
 import type { CafeMemoryEntry, CafePageExcerpt } from '../domain/CafeMemory.js';
 import type { CafeReaction } from '../domain/CafeReaction.js';
 import type { CafeVisit, CafeJournalStore } from './CafeJournal.js';
-import type { CafeReply } from './CafeReply.js';
+import type {
+  CafeModelReply,
+  CafeModelRequestErrorKind,
+  CafeOpeningReplyTurn,
+  CafeReply,
+  CafeRichOpeningMoment,
+} from './CafeReply.js';
+import type { CafeAiConfig } from '../domain/CafeAiConfig.js';
 
 export interface CafeMemoryStore {
   read(): readonly CafeMemoryEntry[];
@@ -16,7 +23,7 @@ export interface CafeReactionTrace {
   entryId: string;
   at: number;
   text: string;
-  source?: 'local' | 'model';
+  source?: 'local' | 'model' | 'openai-compatible';
   reply?: string;
   emotion: string;
   emotionScore: number;
@@ -37,6 +44,7 @@ export interface CafeReactionLogStore {
 
 export interface CafePreferences {
   cadence?: import('./CafeDirector.js').Cadence;
+  richReplyEnabled?: boolean;
   replyEnabled: boolean;
   shareMemory: boolean;
   shareReadingWindow: boolean;
@@ -44,6 +52,7 @@ export interface CafePreferences {
 }
 
 export const defaultCafePreferences: CafePreferences = {
+  richReplyEnabled: false,
   replyEnabled: true,
   shareMemory: true,
   shareReadingWindow: true,
@@ -96,6 +105,39 @@ export interface CafeNoticeStore {
   update(change: (current: CafeNoticeState) => CafeNoticeState): Promise<void>;
 }
 
+export interface CafeAiConfigStore {
+  read(): Promise<CafeAiConfig>;
+  write(config: CafeAiConfig): Promise<void>;
+}
+
+export interface CafeRichReplyPort {
+  ready(): Promise<boolean>;
+  reply(turn: CafeOpeningReplyTurn): Promise<CafeModelReply>;
+}
+
+export interface CafeAiConnectionTester {
+  test(config: CafeAiConfig): Promise<void>;
+}
+
+export interface CafeReplyQuota {
+  consume(now: number): Promise<boolean>;
+}
+
+export interface CafeRichReplyFailure {
+  moment: CafeRichOpeningMoment;
+  kind: Exclude<CafeModelRequestErrorKind, 'config'> | 'unknown';
+  durationMs: number;
+  status?: number;
+}
+
+export interface CafeAiIntegration {
+  config: CafeAiConfigStore;
+  connection: CafeAiConnectionTester;
+  reply: CafeRichReplyPort;
+  quota: CafeReplyQuota;
+  onReplyFailed?: (failure: CafeRichReplyFailure) => void;
+}
+
 export type CafeReadingWindow = () => readonly (string | { pageId: string; lastAt: number })[];
 
 export interface CafeChatDeps {
@@ -107,6 +149,9 @@ export interface CafeChatDeps {
   pages?: CafePageReader;
   readingWindow?: CafeReadingWindow;
   reply?: CafeReply;
+  richReply?: CafeRichReplyPort;
+  replyQuota?: CafeReplyQuota;
+  onRichReplyFailed?: (failure: CafeRichReplyFailure) => void;
   notice?: CafeNoticeStore;
   now?: () => number;
   newId: () => string;

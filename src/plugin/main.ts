@@ -227,6 +227,16 @@ export default class GamifyForSiYuan extends Plugin {
           ? (JSON.parse(this.diagnostics.export(this.diagnosticFlow.context())) as unknown)
           : undefined,
       model: false,
+      workspaceName: this.name,
+      onRichReplyFailed: (failure) => {
+        this.diagnostics?.record({
+          event: 'cafe.richReplyFailed',
+          moment: failure.moment,
+          kind: failure.kind,
+          durationMs: failure.durationMs,
+          ...(failure.status !== undefined && { status: failure.status }),
+        });
+      },
     });
     this.cafeNoticeFlow = attachCafeNotice(this, this.readingStore!, this.cafe);
     this.readingFlow.start();

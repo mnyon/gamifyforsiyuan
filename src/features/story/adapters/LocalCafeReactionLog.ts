@@ -24,7 +24,10 @@ function isTrace(value: unknown): value is CafeReactionTrace {
     Number.isFinite(value.at) &&
     'text' in value &&
     typeof value.text === 'string' &&
-    (!('source' in value) || value.source === 'local' || value.source === 'model') &&
+    (!('source' in value) ||
+      value.source === 'local' ||
+      value.source === 'model' ||
+      value.source === 'openai-compatible') &&
     (!('reply' in value) || optionalString(value.reply)) &&
     'emotion' in value &&
     typeof value.emotion === 'string' &&

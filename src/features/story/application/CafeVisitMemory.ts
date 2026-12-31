@@ -51,6 +51,16 @@ export class CafeVisitMemory {
     });
   }
 
+  async replaceOpening(entryId: string, text: string): Promise<void> {
+    if (!this.deps.preferences.read().shareMemory) return;
+    const tags = extractKeywords(text, [], 3);
+    await this.deps.memory.update((current) =>
+      current.map((entry) =>
+        entry.entryId === entryId && entry.kind === 'opening' ? { ...entry, text, tags } : entry,
+      ),
+    );
+  }
+
   async rememberNote(text: string, now: number, entryId?: string): Promise<void> {
     const entry: CafeMemoryEntry = {
       id: this.newId(),

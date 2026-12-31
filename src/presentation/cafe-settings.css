@@ -131,3 +131,43 @@
 .cafe-conversation:has(.cafe-bookmark[open]) .cafe-status {
   display: none;
 }
+
+.cafe-ai-settings {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #ffffff20;
+}
+.settings .cafe-ai-settings h2,
+.settings .cafe-ai-settings p {
+  margin: 0;
+}
+.settings .cafe-ai-settings label:not(.sound) {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.cafe-ai-settings code {
+  color: var(--ink);
+  font-size: 0.95em;
+}
+.cafe-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cafe-ai-actions button {
+  flex: 1 1 120px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+}
+.cafe-ai-actions button:enabled:hover {
+  border-color: var(--mint);
+}
+.cafe-ai-actions button:disabled {
+  opacity: 0.55;
+}

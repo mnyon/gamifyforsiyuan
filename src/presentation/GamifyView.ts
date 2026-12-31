@@ -8,6 +8,7 @@ import { mountWorldContent } from './WorldContent.js';
 import { required } from './elements.js';
 import { ConnectionSettings } from './ConnectionSettings.js';
 import { CafeSettings } from './CafeSettings.js';
+import { CafeAiSettings } from './CafeAiSettings.js';
 import { CafeNoticeUi } from './CafeNoticeView.js';
 import type { Credentials } from '../features/connection/domain/credentials.js';
 import type {
@@ -72,6 +73,7 @@ export class GamifyView {
   flow: SilkWaves;
   private readonly coinSkinSettings: CoinSkinSettings;
   private readonly connectionSettings: ConnectionSettings;
+  private readonly cafeAiSettings?: CafeAiSettings;
   private readonly cafeSettings?: CafeSettings;
   cafeNoticeUi?: CafeNoticeUi;
   private readonly mapPanel: MapPanel;
@@ -110,6 +112,7 @@ export class GamifyView {
     cafeMemory,
     cafeReactionLog,
     cafePreferences,
+    cafeAi,
     cafePageReader,
     cafeReadingWindow,
     cafeReply,
@@ -160,6 +163,8 @@ export class GamifyView {
       onSound,
       onExportDiagnostics,
     });
+    this.cafeAiSettings = cafeAi ? new CafeAiSettings(cafeAi.config, cafeAi.connection) : undefined;
+    if (this.cafeAiSettings) required(this.root, 'form').append(this.cafeAiSettings.element);
     this.cafeSettings =
       cafeJournal && cafeMemory && cafeReactionLog && cafePreferences
         ? new CafeSettings(cafeJournal, cafeMemory, cafeReactionLog, cafePreferences, () =>
@@ -218,6 +223,7 @@ export class GamifyView {
         cafeMemory,
         cafeReactionLog,
         cafePreferences,
+        cafeAi,
         cafePageReader,
         cafeReadingWindow,
         cafeReply,
@@ -297,7 +303,10 @@ export class GamifyView {
   }
   private renderCardSection(appearanceOpen: boolean, mapOpen = this.mapPanel?.isOpen ?? false) {
     this.connectionSettings.setVisible(this.isSettings);
-    if (this.isSettings) this.cafeSettings?.refresh();
+    if (this.isSettings) {
+      this.cafeSettings?.refresh();
+      void this.cafeAiSettings?.refresh();
+    }
     required(this.root, '.settings-toggle').setAttribute('aria-expanded', String(this.isSettings));
     required(this.root, '.dashboard').hidden = this.isSettings || appearanceOpen || mapOpen;
     required(this.root, '.map-panel').hidden = !mapOpen;

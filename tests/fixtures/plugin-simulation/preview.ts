@@ -20,6 +20,7 @@ export { CafeNoticeFlow } from '../../../src/plugin/cafeNoticeFlow.js';
 export { emptyReadingState } from '../../../src/features/story/domain/ReadingState.js';
 export { LocalCafeReactionLog } from '../../../src/features/story/adapters/LocalCafeReactionLog.js';
 export { LocalCafePreferences } from '../../../src/features/story/adapters/LocalCafePreferences.js';
+export { CafeModelRequestError } from '../../../src/features/story/application/CafeReply.js';
 export { LocalCafeMapLines } from '../../../src/features/story/adapters/LocalCafeMapLines.js';
 export { CafeMapNarrator } from '../../../src/features/story/application/CafeMapNarrator.js';
 export { createCafeExportApi } from '../../../src/plugin/cafeExport.js';

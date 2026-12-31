@@ -25,6 +25,7 @@ export class CafeSettings {
   readonly element = document.createElement('section');
   private readonly memoryToggle: HTMLInputElement;
   private readonly readingToggle: HTMLInputElement;
+  private readonly richToggle: HTMLInputElement;
   private readonly developerToggle: HTMLInputElement;
   private readonly cadence = document.createElement('select');
   private readonly records = document.createElement('div');
@@ -54,16 +55,24 @@ export class CafeSettings {
       '来访记录可随思源工作空间同步，记忆和反应保存在当前设备。可以调整她能看到什么，或删除一句话、一次来访。';
     const memory = this.toggle('cafeShareMemory', '她的记忆');
     const reading = this.toggle('cafeShareReadingWindow', '最近读写的页面');
+    const rich = this.toggle('cafeRichReply', '请她用更丰富的话回应（实验）');
     const developer = this.toggle('cafeDeveloperTools', '显示开发工具');
     this.memoryToggle = memory.input;
     this.readingToggle = reading.input;
+    this.richToggle = rich.input;
     this.developerToggle = developer.input;
     this.memoryToggle.onchange = () =>
       this.save({ ...this.preferences, shareMemory: this.memoryToggle.checked });
     this.readingToggle.onchange = () =>
       this.save({ ...this.preferences, shareReadingWindow: this.readingToggle.checked });
+    this.richToggle.onchange = () =>
+      this.save({ ...this.preferences, richReplyEnabled: this.richToggle.checked });
     this.developerToggle.onchange = () =>
       this.save({ ...this.preferences, developerTools: this.developerToggle.checked });
+    const richNote = document.createElement('p');
+    richNote.className = 'privacy';
+    richNote.textContent =
+      '打开后，进店等有效开场会通过上方配置的 OpenAI-compatible API 生成 1–3 句回应，失败时保留本地台词。';
     const developerNote = document.createElement('p');
     developerNote.className = 'privacy';
     developerNote.textContent =
@@ -86,6 +95,8 @@ export class CafeSettings {
       note,
       memory.label,
       reading.label,
+      rich.label,
+      richNote,
       cadenceLabel,
       developer.label,
       developerNote,
@@ -100,6 +111,7 @@ export class CafeSettings {
     this.cadence.value = this.preferences.cadence ?? 'natural';
     this.memoryToggle.checked = this.preferences.shareMemory;
     this.readingToggle.checked = this.preferences.shareReadingWindow;
+    this.richToggle.checked = this.preferences.richReplyEnabled === true;
     this.developerToggle.checked = this.preferences.developerTools;
     this.renderRecords();
   }
@@ -129,6 +141,7 @@ export class CafeSettings {
       this.cadence.value = previous.cadence ?? 'natural';
       this.memoryToggle.checked = previous.shareMemory;
       this.readingToggle.checked = previous.shareReadingWindow;
+      this.richToggle.checked = previous.richReplyEnabled === true;
       this.developerToggle.checked = previous.developerTools;
       this.status.setAttribute('data-error', '');
       this.status.textContent = '设置暂时没能保存。';

@@ -136,6 +136,12 @@ export class CafeConversation {
       this.render(true);
       this.showLatestPortrait();
       this.onStarted?.();
+      const enriched = await this.chat.enrichOpening();
+      if (enriched !== this.visits) {
+        this.visits = enriched;
+        this.render(false);
+        this.showLatestPortrait();
+      }
     }, '咖啡屋暂时没能打开这次来访。');
   }
 
