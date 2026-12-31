@@ -69,6 +69,12 @@ export class LocalCafeJournal implements CafeJournalStore {
     return value.visits;
   }
 
+  async clear(): Promise<void> {
+    const clear = () => this.storage.setItem(this.key, JSON.stringify({ version: 1, visits: [] }));
+    if (this.locks) await this.locks.request(this.key, clear);
+    else clear();
+  }
+
   async update(change: (visits: readonly CafeVisit[]) => readonly CafeVisit[]): Promise<void> {
     const save = () => {
       const current = this.read();

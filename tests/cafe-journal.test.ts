@@ -9,6 +9,7 @@ import { LocalCafeJournal } from '../src/features/story/adapters/LocalCafeJourna
 import { SiYuanCafeJournal } from '../src/features/story/adapters/SiYuanCafeJournal.js';
 import { SiYuanStoryStore } from '../src/features/story/adapters/SiYuanStoryStore.js';
 import { completeConversation } from '../src/features/story/domain/StoryProgress.js';
+import { openCafeWorkspace } from '../src/plugin/cafeWorkspace.js';
 
 function memoryStorage() {
   const values = new Map<string, string>();
@@ -59,7 +60,7 @@ test('the workspace cafe journal imports a missing local record and keeps delete
   });
   const continued = new CafeJournalVisit(store, 'visit-one', 100, () => 'entry-' + ++entryId);
   await continued.record([{ kind: 'action', text: '她把杯子往旁边挪了挪。' }]);
-  assert.equal(store.hasLocalConflict(), false);
+  assert.deepEqual(local.read(), []);
 
   const reopened = new SiYuanCafeJournal(
     'gamify-for-siyuan',
@@ -119,26 +120,69 @@ test('workspace cafe story progress imports current local progress and survives 
   assert.equal((workspace.read() as { version: number }).version, 1);
 });
 
-test('a device with old local dialogue can choose to replace an empty workspace record', async () => {
+test('legacy browser visits merge into the workspace without replacing workspace data or reviving deletions', async () => {
   const storage = memoryStorage();
-  const local = new LocalCafeJournal('workspace', storage);
-  const visit = new CafeJournalVisit(local, 'old-device', 50, () => 'old-entry');
-  await visit.record([{ kind: 'player', text: '旧设备上的那句话。' }]);
-
-  const workspace = workspaceFile();
-  const remote = {
+  storage.setItem(
+    'workspace:cafe-journal',
+    JSON.stringify({
+      version: 1,
+      visits: [
+        {
+          id: 'shared-visit',
+          startedAt: 100,
+          entries: [
+            { id: 'legacy-before', kind: 'girl', text: '旧设备开头。' },
+            { id: 'keep-a', kind: 'action', text: '旧版同名内容。' },
+            { id: 'legacy-middle', kind: 'action', text: '旧设备中间。' },
+            { id: 'deleted-entry', kind: 'girl', text: '这条已经删除。' },
+            {
+              id: 'recalls-deleted',
+              kind: 'girl',
+              text: '这条引用了已删除内容。',
+              recalls: 'deleted-entry',
+            },
+            { id: 'keep-zero', kind: 'girl', text: '旧版不同文案。' },
+          ],
+        },
+        {
+          id: 'legacy-visit',
+          startedAt: 200,
+          entries: [{ id: 'legacy-entry', kind: 'girl', text: '旧设备独有访问。' }],
+        },
+        {
+          id: 'deleted-visit',
+          startedAt: 250,
+          entries: [{ id: 'ghost-entry', kind: 'girl', text: '这条访问已经删除。' }],
+        },
+      ],
+    }),
+  );
+  let stored: unknown = {
     version: 1,
-    visits: [],
-    deletedEntryIds: [],
-    deletedVisitIds: [],
+    visits: [
+      {
+        id: 'shared-visit',
+        startedAt: 100,
+        entries: [
+          { id: 'keep-a', kind: 'action', text: '工作空间里的第一句。' },
+          { id: 'keep-zero', kind: 'girl', text: '工作空间独有文案。' },
+        ],
+      },
+      {
+        id: 'workspace-only',
+        startedAt: 300,
+        entries: [{ id: 'workspace-entry', kind: 'girl', text: '别处的新访问。' }],
+      },
+    ],
+    deletedEntryIds: ['deleted-entry'],
+    deletedVisitIds: ['deleted-visit'],
   };
+  let writes = 0;
   const fetcher: FileFetcher = async (path, options) => {
-    if (path.endsWith('getFile')) {
-      return { ok: true, status: 200, json: async () => workspace.read() ?? remote };
-    }
+    if (path.endsWith('getFile')) return { ok: true, status: 200, json: async () => stored };
+    writes++;
     const file = (options.body as FormData).get('file') as Blob;
-    const value = JSON.parse(await file.text());
-    Object.assign(remote, value);
+    stored = JSON.parse(await file.text());
     return { ok: true, status: 200, json: async () => ({ code: 0 }) };
   };
   const store = new SiYuanCafeJournal(
@@ -149,9 +193,47 @@ test('a device with old local dialogue can choose to replace an empty workspace 
     fetcher,
   );
   await store.initialize();
-  assert.equal(store.hasLocalConflict(), true);
-  await store.importLocalRecord();
-  assert.equal(store.read()[0]?.entries[0]?.text, '旧设备上的那句话。');
+  assert.deepEqual(store.read(), [
+    {
+      id: 'shared-visit',
+      startedAt: 100,
+      entries: [
+        { id: 'legacy-before', kind: 'girl', text: '旧设备开头。' },
+        { id: 'keep-a', kind: 'action', text: '工作空间里的第一句。' },
+        { id: 'legacy-middle', kind: 'action', text: '旧设备中间。' },
+        { id: 'keep-zero', kind: 'girl', text: '工作空间独有文案。' },
+      ],
+    },
+    {
+      id: 'legacy-visit',
+      startedAt: 200,
+      entries: [{ id: 'legacy-entry', kind: 'girl', text: '旧设备独有访问。' }],
+    },
+    {
+      id: 'workspace-only',
+      startedAt: 300,
+      entries: [{ id: 'workspace-entry', kind: 'girl', text: '别处的新访问。' }],
+    },
+  ]);
+  assert.deepEqual(stored, {
+    version: 1,
+    visits: store.read(),
+    deletedEntryIds: ['deleted-entry'],
+    deletedVisitIds: ['deleted-visit'],
+  });
+  assert.deepEqual(new LocalCafeJournal('workspace', storage).read(), []);
+  assert.equal(writes, 1);
+
+  const reopened = new SiYuanCafeJournal(
+    'gamify-for-siyuan',
+    'workspace',
+    storage,
+    undefined,
+    fetcher,
+  );
+  await reopened.initialize();
+  assert.deepEqual(reopened.read(), store.read());
+  assert.equal(writes, 1);
 });
 
 test('overlapping echo and revision notice writes survive reopening the workspace journal', async () => {
@@ -179,4 +261,88 @@ test('overlapping echo and revision notice writes survive reopening the workspac
     { id: 'entry-1', kind: 'reaction', text: '☕', expression: 'quiet' },
     { id: 'entry-2', kind: 'girl', text: '你把刚才那一段改了又改。', expression: 'looking-room' },
   ]);
+});
+
+test('opening the café workspace merges legacy browser visits without asking to replace workspace data', async () => {
+  const storage = memoryStorage();
+  storage.setItem(
+    'workspace:cafe-journal',
+    JSON.stringify({
+      version: 1,
+      visits: [
+        {
+          id: 'legacy',
+          startedAt: 10,
+          entries: [{ id: 'legacy-entry', kind: 'girl', text: '旧本机的访问。' }],
+        },
+      ],
+    }),
+  );
+  const files = new Map<string, unknown>([
+    [
+      '/data/storage/petal/gamify-for-siyuan/cafe-journal.json',
+      {
+        version: 1,
+        visits: [
+          {
+            id: 'workspace',
+            startedAt: 20,
+            entries: [{ id: 'workspace-entry', kind: 'girl', text: '工作空间的访问。' }],
+          },
+        ],
+        deletedEntryIds: [],
+        deletedVisitIds: [],
+      },
+    ],
+  ]);
+  const originalFetch = globalThis.fetch;
+  const originalConfirm = globalThis.confirm;
+  let prompted = false;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path === '/api/file/getFile') {
+      const target = String(JSON.parse(String(init?.body)).path);
+      const value = files.get(target);
+      return value === undefined ? new Response(null, { status: 202 }) : Response.json(value);
+    }
+    if (path === '/api/file/putFile') {
+      const form = init?.body as FormData;
+      const file = form.get('file') as Blob;
+      files.set(String(form.get('path')), JSON.parse(await file.text()));
+      return Response.json({ code: 0 });
+    }
+    throw new Error('unexpected request');
+  }) as typeof fetch;
+  globalThis.confirm = () => {
+    prompted = true;
+    return true;
+  };
+  try {
+    const { journal } = await openCafeWorkspace(
+      'gamify-for-siyuan',
+      'workspace',
+      storage,
+      undefined,
+      () => {
+        throw new Error('workspace should not report an error');
+      },
+    );
+    assert.equal(prompted, false);
+    assert.deepEqual(journal?.read(), [
+      {
+        id: 'legacy',
+        startedAt: 10,
+        entries: [{ id: 'legacy-entry', kind: 'girl', text: '旧本机的访问。' }],
+      },
+      {
+        id: 'workspace',
+        startedAt: 20,
+        entries: [{ id: 'workspace-entry', kind: 'girl', text: '工作空间的访问。' }],
+      },
+    ]);
+    assert.deepEqual(new LocalCafeJournal('workspace', storage).read(), []);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.confirm = originalConfirm;
+  }
 });

@@ -27,13 +27,6 @@ export async function openCafeWorkspace(
     (async () => {
       const store = new SiYuanCafeJournal(name, key, storage, locks);
       await store.initialize();
-      if (
-        store.hasLocalConflict() &&
-        globalThis.confirm(
-          '发现本机旧咖啡屋记录和工作空间记录。确定用本机记录替换工作空间记录吗？取消将保留工作空间记录。',
-        )
-      )
-        await store.importLocalRecord();
       return store;
     })().catch((error: unknown) => {
       report(error);
