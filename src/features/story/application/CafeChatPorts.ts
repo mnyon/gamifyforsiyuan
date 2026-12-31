@@ -52,7 +52,7 @@ export interface CafePreferences {
 }
 
 export const defaultCafePreferences: CafePreferences = {
-  richReplyEnabled: false,
+  richReplyEnabled: true,
   replyEnabled: true,
   shareMemory: true,
   shareReadingWindow: true,

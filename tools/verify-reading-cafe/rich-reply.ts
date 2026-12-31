@@ -25,26 +25,34 @@ async function openSettings(page: Page) {
   return { settings, toggle };
 }
 
-async function enableRichReplies(page: Page): Promise<void> {
+async function expectRichRepliesEnabled(page: Page): Promise<void> {
   const { settings, toggle } = await openSettings(page);
   const rich = settings.getByLabel('请她用更丰富的话回应（实验）');
-  assert.equal(await rich.isChecked(), false);
-  await settings
-    .locator('.cafe-ai-settings .form-status')
-    .getByText('API 已配置；请在下方开启「请她用更丰富的话回应（实验）」。')
-    .waitFor();
-  await rich.check();
+  assert.equal(await rich.isChecked(), true);
   await page.waitForFunction(
     () =>
       (window as unknown as ReadingCafeWindow).__gamifyCafe.summary().preferences
         .richReplyEnabled === true,
   );
+  assert.equal(await settings.locator('.cafe-ai-settings .form-status').innerText(), '');
+  await toggle.click();
+  assert.equal(await settings.isVisible(), false);
+}
+
+async function disableRichReplies(page: Page): Promise<void> {
+  const { settings, toggle } = await openSettings(page);
+  const rich = settings.getByLabel('请她用更丰富的话回应（实验）');
+  assert.equal(await rich.isChecked(), true);
+  await rich.uncheck();
   await page.waitForFunction(
     () =>
-      document
-        .querySelector('#gamify-for-siyuan-view')
-        ?.shadowRoot?.querySelector('.cafe-ai-settings .form-status')?.textContent === '',
+      (window as unknown as ReadingCafeWindow).__gamifyCafe.summary().preferences
+        .richReplyEnabled === false,
   );
+  await settings
+    .locator('.cafe-ai-settings .form-status')
+    .getByText('API 已配置；请在下方开启「请她用更丰富的话回应（实验）」。')
+    .waitFor();
   await toggle.click();
   assert.equal(await settings.isVisible(), false);
 }
@@ -109,11 +117,13 @@ export async function verifyRichReplyApi(fixture: CafeFixture): Promise<void> {
     model: 'verify-model',
     apiKey: 'secret-test-key',
   });
+  assert.equal((await summary()).preferences.richReplyEnabled, true);
   await toggle.click();
 
   await remount('verify-reading-cafe-rich-off');
-  await setPresence(presence());
   await openHabiticaPanel(page);
+  await disableRichReplies(page);
+  await setPresence(presence());
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await echo.getByText(/你也喜欢靠窗坐吗/).waitFor();
   assert.equal((await cafeAiState(page)).calls.reply, 0);
@@ -121,7 +131,7 @@ export async function verifyRichReplyApi(fixture: CafeFixture): Promise<void> {
 
   await remount('verify-reading-cafe-rich-on');
   await openHabiticaPanel(page);
-  await enableRichReplies(page);
+  await expectRichRepliesEnabled(page);
   await page.evaluate(() => {
     const api = window as unknown as ReadingCafeWindow;
     api.__deferCafeAiReply(true);
@@ -157,7 +167,7 @@ export async function verifyRichReplyApi(fixture: CafeFixture): Promise<void> {
 
   await remount('verify-reading-cafe-rich-failure');
   await openHabiticaPanel(page);
-  await enableRichReplies(page);
+  await expectRichRepliesEnabled(page);
   await page.evaluate(() => {
     const api = window as unknown as ReadingCafeWindow;
     api.__setCafeAiFailure({ kind: 'http', status: 503 });

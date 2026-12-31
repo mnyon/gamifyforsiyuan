@@ -171,7 +171,7 @@ test('local preferences default to on and fall back safely when corrupt', async 
   const store = storage();
   const preferences = new LocalCafePreferences('workspace', store);
   assert.deepEqual(preferences.read(), {
-    richReplyEnabled: false,
+    richReplyEnabled: true,
     replyEnabled: true,
     shareMemory: true,
     shareReadingWindow: true,
@@ -187,6 +187,8 @@ test('local preferences default to on and fall back safely when corrupt', async 
       developerTools: false,
     }),
   );
+  assert.equal(preferences.read().richReplyEnabled, true);
+  await preferences.update((current) => ({ ...current, richReplyEnabled: false }));
   assert.equal(preferences.read().richReplyEnabled, false);
   await preferences.update((current) => ({ ...current, richReplyEnabled: true }));
   assert.equal(preferences.read().richReplyEnabled, true);

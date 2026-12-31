@@ -101,10 +101,13 @@ export class CafeAiSettings {
     this.setStatus('正在保存……', false);
     try {
       await this.config.write(value);
+      const enabled = this.preferences?.read().richReplyEnabled !== false;
       this.setStatus(
         empty
           ? '已清空丰富回应 API 配置。'
-          : '已保存，将随思源工作空间同步。请在下方开启「请她用更丰富的话回应（实验）」。',
+          : enabled
+            ? '已保存，将随思源工作空间同步。'
+            : '已保存，将随思源工作空间同步。请在下方开启「请她用更丰富的话回应（实验）」。',
         false,
       );
     } catch {

@@ -24,7 +24,7 @@ function parsePreferences(value: unknown): CafePreferences | undefined {
     richReplyEnabled:
       'richReplyEnabled' in value && typeof value.richReplyEnabled === 'boolean'
         ? value.richReplyEnabled
-        : false,
+        : defaultCafePreferences.richReplyEnabled === true,
     replyEnabled: value.replyEnabled,
     shareMemory: value.shareMemory,
     shareReadingWindow: value.shareReadingWindow,
