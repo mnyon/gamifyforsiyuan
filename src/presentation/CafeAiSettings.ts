@@ -1,6 +1,7 @@
 import type {
   CafeAiConfigStore,
   CafeAiConnectionTester,
+  CafePreferencesStore,
 } from '../features/story/application/CafeChatPorts.js';
 import { cafeRequestErrorMessage } from '../features/story/application/CafeReply.js';
 import {
@@ -25,6 +26,7 @@ export class CafeAiSettings {
   constructor(
     private readonly config: CafeAiConfigStore,
     private readonly tester: CafeAiConnectionTester,
+    private readonly preferences?: Pick<CafePreferencesStore, 'read'>,
   ) {
     this.element.className = 'cafe-ai-settings';
     this.element.innerHTML = `
@@ -75,7 +77,12 @@ export class CafeAiSettings {
       const config = await this.config.read();
       if (sequence !== this.refreshSequence) return;
       this.fill(config);
-      this.setStatus('', false);
+      const configured = cafeAiConfigIssue(config) === undefined;
+      const enabled = this.preferences?.read().richReplyEnabled === true;
+      this.setStatus(
+        configured && !enabled ? 'API 已配置；请在下方开启「请她用更丰富的话回应（实验）」。' : '',
+        false,
+      );
     } catch {
       if (sequence !== this.refreshSequence) return;
       this.setStatus('无法读取已同步的 API 配置，请检查工作区文件。', true);
@@ -94,7 +101,12 @@ export class CafeAiSettings {
     this.setStatus('正在保存……', false);
     try {
       await this.config.write(value);
-      this.setStatus(empty ? '已清空丰富回应 API 配置。' : '已保存，将随思源工作空间同步。', false);
+      this.setStatus(
+        empty
+          ? '已清空丰富回应 API 配置。'
+          : '已保存，将随思源工作空间同步。请在下方开启「请她用更丰富的话回应（实验）」。',
+        false,
+      );
     } catch {
       this.setStatus('丰富回应 API 配置暂时没能保存。', true);
     } finally {

@@ -93,7 +93,15 @@ export async function verifyReadingHistoryAndPrivacy({
   await setPresence(presence());
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await room.getByText('她抬头看见了你，把杯子往旁边挪了挪。').waitFor();
-  assert.equal(await room.locator('.cafe-status-main').textContent(), '她正看着《雨天》');
+  const weather = await room.locator('.story-room-scene').getAttribute('data-weather');
+  assert.equal(
+    await room.locator('.cafe-status-main').textContent(),
+    weather === 'rain'
+      ? '她合上书，正在看雨。'
+      : weather === 'snow'
+        ? '她在看窗外落雪。'
+        : '她合上书，望向街角。',
+  );
   const exported = await page.evaluate(() => {
     const api = (window as unknown as ReadingCafeWindow).__gamifyCafe;
     return {

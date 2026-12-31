@@ -218,14 +218,13 @@ export class CafeConversation {
   }
 
   private updateStatus(): void {
-    const pages = this.chat.pageList();
     const moment = this.chat.currentEntries.find((entry) =>
       entry.event?.startsWith('moment:'),
     )?.event;
     if (moment === 'moment:recall') this.statusMain.textContent = '她把书摊在桌上，指尖压着页角。';
     else if (moment === 'moment:opened-page')
       this.statusMain.textContent = '她把地图折好，往你这边挪了挪。';
-    else this.statusMain.textContent = pages.length ? `她正看着《${pages[0].title}》` : this.idle;
+    else this.statusMain.textContent = this.idle;
     const prior = this.visits.filter(
       (visit) => visit.id !== this.chat.visitId && visit.entries.length > 0,
     );

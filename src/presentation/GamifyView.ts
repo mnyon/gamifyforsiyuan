@@ -163,13 +163,16 @@ export class GamifyView {
       onSound,
       onExportDiagnostics,
     });
-    this.cafeAiSettings = cafeAi ? new CafeAiSettings(cafeAi.config, cafeAi.connection) : undefined;
+    this.cafeAiSettings = cafeAi
+      ? new CafeAiSettings(cafeAi.config, cafeAi.connection, cafePreferences)
+      : undefined;
     if (this.cafeAiSettings) required(this.root, 'form').append(this.cafeAiSettings.element);
     this.cafeSettings =
       cafeJournal && cafeMemory && cafeReactionLog && cafePreferences
-        ? new CafeSettings(cafeJournal, cafeMemory, cafeReactionLog, cafePreferences, () =>
-            this.storyRoom?.refreshRecords(),
-          )
+        ? new CafeSettings(cafeJournal, cafeMemory, cafeReactionLog, cafePreferences, () => {
+            this.storyRoom?.refreshRecords();
+            void this.cafeAiSettings?.refresh();
+          })
         : undefined;
     if (this.cafeSettings) required(this.root, 'form').append(this.cafeSettings.element);
     this.coinSkinSettings = new CoinSkinSettings(

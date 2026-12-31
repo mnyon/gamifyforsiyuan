@@ -51,6 +51,10 @@ const greetings = {
   dusk: '你来得正好，街上的灯刚亮。我最喜欢这几分钟。',
   night: '窗上起雾了。我刚擦出一小块，正好能看见路灯。',
 };
+const quickReunions = [
+  '你回来了。书还翻在刚才那一页，我也没走。',
+  '又见面了。杯子还温着，正好再坐一会儿。',
+] as const;
 
 export function openingWords(input: {
   weather?: string;
@@ -88,7 +92,7 @@ export function openingWords(input: {
       return '有些话，隔一阵子再读，听起来又有一点不一样。';
     case 'reunion':
       if (input.lastVisitAt !== undefined && now - input.lastVisitAt < 30 * 60_000)
-        return undefined;
+        return previous === quickReunions[0] ? quickReunions[1] : quickReunions[0];
       return previous === greeting ? '你来了。今天要不要换个方向，坐我这边看看窗外？' : greeting;
   }
 }

@@ -31,6 +31,15 @@ export async function verifyReturnVisits({
   await setPresence({ ...presence(), hasRecentWriting: true });
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await echo.getByText('她看见你最近又写了一些。').waitFor();
+  const weather = await room.locator('.story-room-scene').getAttribute('data-weather');
+  assert.equal(
+    await room.locator('.cafe-status-main').innerText(),
+    weather === 'rain'
+      ? '她合上书，正在看雨。'
+      : weather === 'snow'
+        ? '她在看窗外落雪。'
+        : '她合上书，望向街角。',
+  );
   assert.equal(await book.isVisible(), false);
   await activateTemporarilyHidden(book);
   const earlier = room.getByRole('button', { name: '更早', exact: true });
@@ -48,6 +57,7 @@ export async function verifyReturnVisits({
   await page.getByRole('button', { name: '去咖啡屋' }).click();
   await echo.getByText('她朝你笑了笑。').waitFor();
   await echo.locator('.cafe-echo-emoji').getByText('🙂', { exact: true }).waitFor();
+  await echo.getByText(/你回来了|又见面了/).waitFor();
   assert.equal(await room.locator('.cafe-status-extra').isVisible(), false);
   await room.getByRole('button', { name: '出门' }).click();
 }

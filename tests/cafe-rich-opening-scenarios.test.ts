@@ -4,13 +4,14 @@ import type { CafeNoticeState } from '../src/features/story/application/CafeChat
 import type { CafeOpeningReplyTurn } from '../src/features/story/application/CafeReply.js';
 import { fakeReplyPort, openChat, stores } from './fixtures/cafe-rich-chat.js';
 
-test('quick re-entry, pending notices and authored chronicle scenes never call the rich endpoint', async () => {
+test('quick re-entry enriches while pending notices and authored chronicle scenes stay local', async () => {
   const quick = stores({ richReplyEnabled: true });
   await openChat(quick).start();
   quick.advance(60_000);
   let quickCalls = 0;
+  const quickTurns: CafeOpeningReplyTurn[] = [];
   const second = openChat(quick, {
-    richReply: fakeReplyPort([]),
+    richReply: fakeReplyPort(quickTurns),
     replyQuota: {
       consume: async () => {
         quickCalls++;
@@ -19,8 +20,10 @@ test('quick re-entry, pending notices and authored chronicle scenes never call t
     },
   });
   await second.start();
+  assert.ok(second.currentEntries.some((entry) => entry.kind === 'girl'));
   await second.enrichOpening();
-  assert.equal(quickCalls, 0);
+  assert.equal(quickCalls, 1);
+  assert.equal(quickTurns[0]?.moment, 'reunion');
 
   const pendingState = stores({ richReplyEnabled: true });
   let notice: CafeNoticeState = {

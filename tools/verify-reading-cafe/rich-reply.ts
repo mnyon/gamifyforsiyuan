@@ -29,11 +29,21 @@ async function enableRichReplies(page: Page): Promise<void> {
   const { settings, toggle } = await openSettings(page);
   const rich = settings.getByLabel('请她用更丰富的话回应（实验）');
   assert.equal(await rich.isChecked(), false);
+  await settings
+    .locator('.cafe-ai-settings .form-status')
+    .getByText('API 已配置；请在下方开启「请她用更丰富的话回应（实验）」。')
+    .waitFor();
   await rich.check();
   await page.waitForFunction(
     () =>
       (window as unknown as ReadingCafeWindow).__gamifyCafe.summary().preferences
         .richReplyEnabled === true,
+  );
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#gamify-for-siyuan-view')
+        ?.shadowRoot?.querySelector('.cafe-ai-settings .form-status')?.textContent === '',
   );
   await toggle.click();
   assert.equal(await settings.isVisible(), false);

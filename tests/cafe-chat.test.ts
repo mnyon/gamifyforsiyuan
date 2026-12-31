@@ -403,7 +403,11 @@ test('a consumed map invitation gets one matching line and leaves room for other
   const third = openChat(state);
   await third.start(context);
   assert.equal(third.currentEntries[0]?.event, 'moment:reunion');
-  assert.ok(!third.currentEntries.some((entry) => entry.kind === 'girl'));
+  assert.ok(
+    third.currentEntries.some(
+      (entry) => entry.kind === 'girl' && /你回来了|又见面了/.test(entry.text),
+    ),
+  );
 });
 
 test('forgetting the source removes her later recollection and its derived memories', async () => {
